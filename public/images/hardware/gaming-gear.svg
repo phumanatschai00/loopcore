@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" fill="none">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#FF842F" stop-opacity="0.24"/>
+      <stop offset="55%" stop-color="#0A2344" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#07172D" stop-opacity="1"/>
+    </radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E3554"/>
+      <stop offset="50%" stop-color="#0E2038"/>
+      <stop offset="100%" stop-color="#071528"/>
+    </linearGradient>
+    <linearGradient id="orangeGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF9E57"/>
+      <stop offset="100%" stop-color="#FF842F"/>
+    </linearGradient>
+    <linearGradient id="blueGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#56AEFF"/>
+      <stop offset="100%" stop-color="#168BFF"/>
+    </linearGradient>
+    <linearGradient id="greenGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3AE89C"/>
+      <stop offset="100%" stop-color="#13C879"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="800" height="800" fill="#07172D"/>
+  <rect width="800" height="800" fill="url(#bgGlow)"/>
+  <!-- Subtle Circuit Traces -->
+  <g stroke="#168BFF" stroke-opacity="0.16" stroke-width="2">
+    <path d="M60 120 H180 L220 160 H320"/>
+    <path d="M740 160 H620 L580 200 H500"/>
+    <path d="M80 680 H220 L260 640 H360"/>
+    <path d="M720 640 H590 L550 600 H460"/>
+    <circle cx="320" cy="160" r="4" fill="#168BFF"/>
+    <circle cx="500" cy="200" r="4" fill="#FF842F"/>
+    <circle cx="360" cy="640" r="4" fill="#13C879"/>
+    <circle cx="460" cy="600" r="4" fill="#168BFF"/>
+  </g>
+  <!-- Pedestal Reflection -->
+  <ellipse cx="400" cy="635" rx="220" ry="26" fill="#FF842F" fill-opacity="0.15"/>
+  <ellipse cx="400" cy="635" rx="170" ry="14" stroke="#FF842F" stroke-opacity="0.45" stroke-width="1.5"/>
+  
+    <g transform="translate(115,200)">
+      <!-- Keyboard -->
+      <rect x="30" y="95" width="370" height="175" rx="18" fill="url(#metal)" stroke="#FF842F" stroke-width="2.5"/>
+      <rect x="52" y="118" width="326" height="128" rx="10" fill="#07172D" stroke="#168BFF" stroke-opacity="0.5"/>
+      <g fill="#1E3A5F">
+        <rect x="66" y="132" width="34" height="24" rx="4"/><rect x="108" y="132" width="34" height="24" rx="4"/>
+        <rect x="150" y="132" width="34" height="24" rx="4"/><rect x="192" y="132" width="34" height="24" rx="4"/>
+        <rect x="234" y="132" width="34" height="24" rx="4"/><rect x="276" y="132" width="84" height="24" rx="4" fill="#FF842F"/>
+        <rect x="66" y="166" width="52" height="24" rx="4"/><rect x="126" y="166" width="34" height="24" rx="4"/>
+        <rect x="168" y="166" width="34" height="24" rx="4"/><rect x="210" y="166" width="150" height="24" rx="4"/>
+        <rect x="115" y="202" width="180" height="24" rx="4" fill="#168BFF"/>
+      </g>
+      <!-- Mouse -->
+      <rect x="435" y="80" width="110" height="190" rx="52" fill="url(#metal)" stroke="#168BFF" stroke-width="3"/>
+      <rect x="482" y="105" width="16" height="36" rx="8" fill="#FF842F" filter="url(#glow)"/>
+    </g>
+  <!-- Spec Tag -->
+  <g transform="translate(48, 706)">
+    <rect width="310" height="46" rx="10" fill="#071D38" fill-opacity="0.88" stroke="#FFFFFF" stroke-opacity="0.12"/>
+    <circle cx="24" cy="23" r="6" fill="#FF842F"/>
+    <text x="44" y="21" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700" letter-spacing="1.5">PRO GAMING PERIPHERALS</text>
+    <text x="44" y="36" fill="#94A3B8" font-family="monospace" font-size="11">OPTICAL MECHANICAL + 8K WIRELESS</text>
+  </g>
+</svg>

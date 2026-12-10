@@ -1,0 +1,265 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  ShoppingBag,
+  CheckCircle2,
+  XCircle,
+  Truck,
+  Printer,
+  Eye,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useApp } from "@/components/providers/AppProvider";
+import { formatDateTime, formatTHB, ORDER_STATUS_LABELS } from "@/lib/format";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+interface AdminOrder {
+  id: string;
+  order_number: string;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string;
+  total_amount: number;
+  order_status: string;
+  payment_status: string;
+  carrier: string;
+  tracking_number: string | null;
+  created_at: string;
+  shipping_address_snapshot: Record<string, string>;
+  items: Array<{ product_name_snapshot: string; sku_snapshot: string; quantity: number; line_total: number }>;
+  payments: Array<{
+    payment_method: string;
+    amount: number;
+    slip_image_url: string | null;
+    transfer_reference: string | null;
+    status: string;
+  }>;
+}
+
+export default function AdminOrdersPage() {
+  const { lang, t } = useApp();
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [selected, setSelected] = useState<AdminOrder | null>(null);
+  const [nextStatus, setNextStatus] = useState("");
+  const [carrier, setCarrier] = useState("Kerry Express");
+  const [trackingNumber, setTrackingNumber] = useState("");
+
+  const loadOrders = async () => {
+    const res = await fetch("/api/admin/orders");
+    if (res.ok) {
+      const d = await res.json();
+      setOrders(d.orders || []);
+    }
+  };
+
+  useEffect(() => {
+    loadOrders();
+  }, []);
+
+  const openOrder = (o: AdminOrder) => {
+    setSelected(o);
+    setNextStatus(o.order_status);
+    setCarrier(o.carrier || "Kerry Express");
+    setTrackingNumber(o.tracking_number || "");
+  };
+
+  const mutateOrder = async (payload: Record<string, unknown>) => {
+    const res = await fetch("/api/admin/orders", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const d = await res.json();
+    if (!res.ok) toast.error(d.error || "Update failed");
+    else {
+      toast.success(d.message);
+      setSelected(null);
+      loadOrders();
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-white flex items-center gap-2">
+          <ShoppingBag className="w-6 h-6 text-[#FF842F]" />
+          {t("จัดการคำสั่งซื้อและการชำระเงิน", "Order & Payment Management")}
+        </h1>
+        <p className="text-xs text-[#8FA8C8]">
+          {t("ตรวจสอบสลิปโอนเงิน อนุมัติชำระเงิน อัปเดตสถานะ ใส่เลข Tracking หรือคืนสินค้า/คืนสต็อก", "Verify payment slips, update order statuses, assign tracking numbers, and manage cancellations/refunds")}
+        </p>
+      </div>
+
+      <div className="loop-glass rounded-2xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs sm:text-sm">
+            <thead className="bg-[#071D38] border-b border-white/10 text-[#8FA8C8] text-left">
+              <tr>
+                <th className="p-3.5">{t("เลขที่คำสั่งซื้อ", "Order #")}</th>
+                <th className="p-3.5">{t("ลูกค้า", "Customer")}</th>
+                <th className="p-3.5">{t("สถานะชำระเงิน", "Payment")}</th>
+                <th className="p-3.5">{t("สถานะคำสั่งซื้อ", "Order Status")}</th>
+                <th className="p-3.5">{t("Tracking", "Tracking")}</th>
+                <th className="p-3.5 text-right">{t("ยอดสุทธิ", "Total")}</th>
+                <th className="p-3.5 text-right">{t("จัดการ", "Action")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/8">
+              {orders.map((o) => {
+                const st = ORDER_STATUS_LABELS[o.order_status] || ORDER_STATUS_LABELS.pending_payment;
+                return (
+                  <tr key={o.id} className="hover:bg-white/4">
+                    <td className="p-3.5">
+                      <div className="font-mono font-bold text-[#FF842F]">{o.order_number}</div>
+                      <div className="text-[11px] text-[#7E98BB]">{formatDateTime(o.created_at, lang)}</div>
+                    </td>
+                    <td className="p-3.5">
+                      <div className="font-semibold text-white">{o.customer_name}</div>
+                      <div className="text-[11px] text-[#8FA8C8]">{o.customer_phone}</div>
+                    </td>
+                    <td className="p-3.5">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          o.payment_status === "paid"
+                            ? "bg-[#13C879]/15 text-[#13C879]"
+                            : o.payment_status === "pending_verification"
+                              ? "bg-amber-500/15 text-amber-300"
+                              : "bg-rose-500/15 text-rose-300"
+                        }`}
+                      >
+                        {o.payment_status}
+                      </span>
+                    </td>
+                    <td className="p-3.5">
+                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${st.color}`}>
+                        {st[lang]}
+                      </span>
+                    </td>
+                    <td className="p-3.5 font-mono text-xs text-[#62B2FF]">
+                      {o.tracking_number || "-"}
+                    </td>
+                    <td className="p-3.5 text-right font-mono font-bold text-white">
+                      {formatTHB(o.total_amount)}
+                    </td>
+                    <td className="p-3.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => openOrder(o)}
+                        className="px-3 py-1.5 rounded-lg bg-[#168BFF]/20 hover:bg-[#168BFF]/35 text-[#62B2FF] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        {t("ตรวจสอบ", "Manage")}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Order Detail & Slip Verification Modal */}
+      <Dialog open={Boolean(selected)} onOpenChange={(o) => !o && setSelected(null)}>
+        <DialogContent className="max-w-2xl bg-[#071D38] border-white/15 text-white max-h-[88vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span>{t("จัดการคำสั่งซื้อ", "Order Details")}: <span className="text-[#FF842F] font-mono">{selected?.order_number}</span></span>
+              <button type="button" onClick={() => window.print()} className="text-xs px-3 py-1.5 rounded-lg bg-white/10 inline-flex items-center gap-1 cursor-pointer">
+                <Printer className="w-3.5 h-3.5" /> {t("พิมพ์ใบสั่งซื้อ", "Print")}
+              </button>
+            </DialogTitle>
+          </DialogHeader>
+
+          {selected && (
+            <div className="space-y-5 pt-2 text-xs sm:text-sm">
+              {/* Items */}
+              <div className="rounded-xl bg-[#07172D] border border-white/10 p-4 space-y-2">
+                {selected.items.map((it, idx) => (
+                  <div key={idx} className="flex justify-between">
+                    <span>{it.product_name_snapshot} x{it.quantity}</span>
+                    <span className="font-mono font-bold">{formatTHB(it.line_total)}</span>
+                  </div>
+                ))}
+                <div className="border-t border-white/10 pt-2 flex justify-between font-bold text-[#FF842F]">
+                  <span>{t("ยอดสุทธิ", "Grand Total")}</span>
+                  <span className="font-mono">{formatTHB(selected.total_amount)}</span>
+                </div>
+              </div>
+
+              {/* Payment Slip Verification */}
+              {selected.payments?.[0] && (
+                <div className="rounded-xl bg-[#07172D] border border-white/10 p-4 space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="font-bold">{t("หลักฐานการชำระเงิน", "Payment Proof")} ({selected.payments[0].payment_method})</span>
+                    <span className="font-mono text-xs text-[#62B2FF]">Ref: {selected.payments[0].transfer_reference || "-"}</span>
+                  </div>
+                  {selected.payments[0].slip_image_url && (
+                    <img src={selected.payments[0].slip_image_url} alt="Payment Slip" className="max-h-56 rounded-lg border border-white/15 object-contain" />
+                  )}
+                  {selected.payments[0].status === "pending" && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => mutateOrder({ orderId: selected.id, paymentDecision: "verified" })}
+                        className="py-2 rounded-xl bg-[#13C879] text-[#051B11] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        {t("ยืนยันยอดเงินถูกต้อง", "Verify Payment")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => mutateOrder({ orderId: selected.id, paymentDecision: "rejected", rejectionReason: "ยอดเงิน/สลิปไม่ถูกต้อง" })}
+                        className="py-2 rounded-xl bg-rose-500/20 text-rose-300 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <XCircle className="w-4 h-4" />
+                        {t("ปฏิเสธสลิป", "Reject Slip")}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Order Status & Tracking Update */}
+              <div className="rounded-xl bg-[#07172D] border border-white/10 p-4 space-y-3">
+                <div className="font-bold flex items-center gap-2">
+                  <Truck className="w-4 h-4 text-[#168BFF]" />
+                  {t("อัปเดตสถานะจัดส่ง & เลข Tracking", "Fulfillment & Tracking")}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <select value={nextStatus} onChange={(e) => setNextStatus(e.target.value)} className="px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 text-xs">
+                    {Object.entries(ORDER_STATUS_LABELS).map(([k, v]) => (
+                      <option key={k} value={k}>{v.th} ({v.en})</option>
+                    ))}
+                  </select>
+                  <input value={carrier} onChange={(e) => setCarrier(e.target.value)} placeholder="Kerry / Flash" className="px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 text-xs" />
+                  <input value={trackingNumber} onChange={(e) => setTrackingNumber(e.target.value)} placeholder="Tracking Number" className="px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 text-xs font-mono" />
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    mutateOrder({
+                      orderId: selected.id,
+                      orderStatus: nextStatus,
+                      carrier,
+                      trackingNumber,
+                    })
+                  }
+                  className="w-full py-2.5 rounded-xl bg-[#FF842F] text-[#07172D] font-bold text-xs cursor-pointer"
+                >
+                  {t("บันทึกสถานะคำสั่งซื้อ (คืนสต็อกอัตโนมัติหากยกเลิก/คืนเงิน)", "Save Order Status")}
+                </button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,0 +1,515 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  Cpu,
+  Heart,
+  Package,
+  Scale,
+  ShoppingCart,
+  Star,
+} from "lucide-react";
+import { toast } from "sonner";
+import { StoreNavbar } from "@/components/layout/StoreNavbar";
+import { StoreFooter } from "@/components/layout/StoreFooter";
+import { ProductCard, type ProductCardData } from "@/components/product/ProductCard";
+import { CompareBar } from "@/components/product/CompareBar";
+import { StatusBadge } from "@/components/shared/StatusBadge";
+import { AlertBox } from "@/components/shared/AlertBox";
+import { StickyCtaBar } from "@/components/shared/StickyCtaBar";
+import { Button } from "@/components/ui/button";
+import { useApp } from "@/components/providers/AppProvider";
+import { formatDate, formatTHB } from "@/lib/format";
+
+interface ProductDetailPayload {
+  product: ProductCardData & {
+    model: string;
+    description: string;
+    inspection_summary?: string;
+    test_results?: Record<string, unknown>;
+    shipping?: { weight_kg: number; dimensions_cm: string; fragile: boolean };
+    warehouse_location?: string;
+    category_slug: string;
+  };
+  images: Array<{ id: string; url: string; alt_text: string; is_actual_photo: boolean }>;
+  specs: Array<{ id: string; spec_label: string; spec_value: string }>;
+  reviews: Array<{
+    id: string;
+    reviewer_name: string;
+    rating: number;
+    title: string;
+    comment: string;
+    is_verified_purchase: boolean;
+    created_at: string;
+  }>;
+  related: ProductCardData[];
+}
+
+export function ProductDetailClient() {
+  const { slug } = useParams<{ slug: string }>();
+  const {
+    lang,
+    t,
+    user,
+    addToCart,
+    wishlistIds,
+    toggleWishlist,
+    compareIds,
+    toggleCompare,
+  } = useApp();
+
+  const [data, setData] = useState<ProductDetailPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [activeImage, setActiveImage] = useState(0);
+  const [qty, setQty] = useState(1);
+  const [labExpanded, setLabExpanded] = useState(false);
+
+  const [revRating, setRevRating] = useState(5);
+  const [revTitle, setRevTitle] = useState("");
+  const [revComment, setRevComment] = useState("");
+  const [submittingRev, setSubmittingRev] = useState(false);
+
+  const reloadProduct = useCallback(async () => {
+    const res = await fetch(`/api/products/${slug}`);
+    if (res.ok) {
+      const d = await res.json();
+      setData(d);
+    }
+  }, [slug]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/products/${slug}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (active && d) setData(d);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  const submitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) {
+      toast.error(t("กรุณาเข้าสู่ระบบก่อนเขียนรีวิว", "Please sign in to submit a review"));
+      return;
+    }
+    setSubmittingRev(true);
+    try {
+      const res = await fetch(`/api/products/${slug}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rating: revRating,
+          title: revTitle,
+          comment: revComment,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error || "Error");
+      } else {
+        toast.success(t("ส่งรีวิวเรียบร้อยแล้ว", "Review published"));
+        setRevTitle("");
+        setRevComment("");
+        await reloadProduct();
+      }
+    } finally {
+      setSubmittingRev(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <StoreNavbar />
+        <div className="flex-1 max-w-7xl w-full mx-auto px-4 py-12">
+          <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] h-96 animate-pulse" />
+        </div>
+        <StoreFooter />
+      </div>
+    );
+  }
+
+  if (!data?.product) {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <StoreNavbar />
+        <div className="flex-1 max-w-3xl mx-auto px-4 py-20 text-center space-y-4">
+          <h1 className="type-h1 text-[var(--text)]">{t("ไม่พบสินค้า", "Product Not Found")}</h1>
+          <Button asChild>
+            <Link href="/shop">{t("กลับไปหน้ารายการสินค้า", "Back to Marketplace")}</Link>
+          </Button>
+        </div>
+        <StoreFooter />
+      </div>
+    );
+  }
+
+  const p = data.product;
+  const gallery =
+    data.images.length > 0
+      ? data.images
+      : [{ id: "0", url: "/images/hardware/cpu.svg", alt_text: p.name_th, is_actual_photo: false }];
+
+  const isClearance = p.condition_type === "clearance" || p.condition_grade === "Clearance";
+  const isUsed = isClearance || p.condition_type === "used_certified" || p.is_loop_certified;
+  const isWishlisted = wishlistIds.includes(p.id);
+  const isCompared = compareIds.includes(p.id);
+
+  const handleAddToCart = () => {
+    addToCart(
+      {
+        productId: p.id,
+        slug: p.slug,
+        sku: p.sku,
+        name: p.name,
+        nameTh: p.name_th,
+        salePrice: p.sale_price,
+        imageUrl: gallery[0].url,
+        conditionType: p.condition_type,
+        conditionGrade: p.condition_grade,
+        warrantyDays: p.warranty_days,
+        requiresConsent: p.requires_consent ?? isClearance,
+        stockQty: p.stock_qty,
+      },
+      qty
+    );
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <StoreNavbar />
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 pb-28 lg:pb-16 space-y-12">
+        <div className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
+          <Link href="/shop" className="hover:text-[var(--text)] inline-flex items-center gap-1">
+            <ArrowLeft className="w-4 h-4" />
+            {t("สินค้าทั้งหมด", "Shop")}
+          </Link>
+          <span>/</span>
+          <Link href={`/shop?category=${p.category_slug}`} className="hover:text-[var(--text)]">
+            {p.category_name_th}
+          </Link>
+          <span>/</span>
+          <span className="text-[var(--text)] truncate">{p.brand} {p.model}</span>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-6 space-y-3">
+            <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden aspect-[4/3] relative">
+              <img
+                key={gallery[activeImage]?.url || activeImage}
+                src={gallery[activeImage]?.url}
+                alt={gallery[activeImage]?.alt_text || p.name_th}
+                className={
+                  gallery[activeImage]?.url.endsWith(".svg")
+                    ? "loop-blur-in w-full h-full object-contain p-6"
+                    : "loop-blur-in w-full h-full object-cover"
+                }
+              />
+              {gallery[activeImage]?.is_actual_photo && (
+                <span className="loop-fade-up absolute bottom-3 left-3 px-3 py-1 rounded-full badge-grade-a text-xs font-medium backdrop-blur-md">
+                  รูปถ่ายสินค้าจริงจาก Lab
+                </span>
+              )}
+            </div>
+
+            {gallery.length > 1 && (
+              <div className="flex gap-3 overflow-x-auto pb-1">
+                {gallery.map((img, i) => (
+                  <button
+                    key={img.id}
+                    type="button"
+                    onClick={() => setActiveImage(i)}
+                    className={`loop-press w-20 h-16 rounded-[var(--radius-btn)] overflow-hidden border-2 cursor-pointer shrink-0 bg-[var(--surface)] ${
+                      activeImage === i
+                        ? "border-[var(--accent)] scale-[1.03]"
+                        : "border-[var(--border)] opacity-75 hover:opacity-100 hover:scale-[1.02]"
+                    }`}
+                  >
+                    <img src={img.url} alt={img.alt_text} className="w-full h-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-6 space-y-5">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <StatusBadge
+                  conditionType={p.condition_type}
+                  conditionGrade={p.condition_grade}
+                  warrantyType={p.warranty_type}
+                  warrantyDays={p.warranty_days}
+                />
+                <span className="text-xs font-mono text-[var(--text-muted)]">
+                  SKU: {p.sku}
+                  {p.serial_masked ? ` · S/N: ${p.serial_masked}` : ""}
+                </span>
+              </div>
+
+              <h1 className="type-h1 text-[var(--text)] leading-snug">
+                {lang === "th" ? p.name_th : p.name}
+              </h1>
+              <p className="text-sm text-[var(--text-muted)] leading-relaxed">
+                {p.description || p.short_description}
+              </p>
+            </div>
+
+            {isClearance && (
+              <AlertBox variant="warning" title="เงื่อนไขสินค้า Clearance">
+                สินค้าสภาพตามจริง มีตำหนิหรืออุปกรณ์ไม่ครบ ไม่มีประกันร้าน (คืนได้ภายใน 7 วันหากใช้งานไม่ได้) ต้องกดยืนยันเงื่อนไขในหน้าชำระเงิน
+              </AlertBox>
+            )}
+
+            <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-5 space-y-4">
+              <div className="flex flex-wrap items-baseline gap-3">
+                <span className="font-mono text-3xl font-bold text-[var(--accent)]">
+                  {formatTHB(p.sale_price)}
+                </span>
+                {p.compare_at_price && p.compare_at_price > p.sale_price && (
+                  <span className="text-sm text-[var(--text-muted)] line-through font-mono">
+                    ราคามือหนึ่ง {formatTHB(p.compare_at_price)}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                <Package className="w-4 h-4 text-[var(--grade-b)] shrink-0" />
+                <span className={p.stock_qty > 0 ? "text-[#6EE7A2] font-medium" : "text-[#F48387] font-medium"}>
+                  {p.stock_qty > 0 ? `พร้อมส่ง ${p.stock_qty} ชิ้น` : "สินค้าหมดชั่วคราว"}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="flex items-center rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)]">
+                  <button
+                    type="button"
+                    onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    className="px-3.5 py-2.5 text-[var(--text)] hover:text-[var(--accent)] font-bold cursor-pointer"
+                  >
+                    -
+                  </button>
+                  <span className="px-3 font-mono text-sm font-bold">{qty}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQty((q) => Math.min(Math.max(1, p.stock_qty), q + 1))}
+                    className="px-3.5 py-2.5 text-[var(--text)] hover:text-[var(--accent)] font-bold cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={p.stock_qty <= 0}
+                  onClick={handleAddToCart}
+                  className="flex-1 h-11 cursor-pointer"
+                >
+                  <ShoppingCart className="w-4 h-4 mr-1.5" />
+                  {t("เพิ่มลงตะกร้า", "Add to Cart")}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-lg"
+                  onClick={() => toggleWishlist(p.id)}
+                  aria-label="รายการโปรด"
+                  className={isWishlisted ? "border-[var(--danger)] text-[#F48387] cursor-pointer" : "cursor-pointer"}
+                >
+                  <Heart className={`w-4 h-4 ${isWishlisted ? "fill-current" : ""}`} />
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-lg"
+                  onClick={() => toggleCompare(p.id)}
+                  aria-label="เปรียบเทียบ"
+                  className={isCompared ? "border-[var(--grade-b)] text-[#7DB8EC] cursor-pointer" : "cursor-pointer"}
+                >
+                  <Scale className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+
+            {isUsed && (
+              <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-5 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setLabExpanded((v) => !v)}
+                  className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <div className="space-y-0.5">
+                    <div className="font-semibold text-sm text-[var(--text)]">
+                      ผลเทสต์ Lab 32 จุด {p.inspection_score ? `(${p.inspection_score}/100 คะแนน)` : ""}
+                    </div>
+                    <div className="font-mono text-xs text-[#6EE7A2]">
+                      {p.qc?.burn_in_hours ? `Burn-in ${p.qc.burn_in_hours} ชม.` : "Burn-in 24 ชม."}
+                      {p.qc?.max_temp_c ? ` · อุณหภูมิสูงสุด ${p.qc.max_temp_c}°C` : ""}
+                      {p.qc?.time_spy ? ` · Time Spy ${p.qc.time_spy.toLocaleString()} คะแนน` : ""}
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)] shrink-0">
+                    {labExpanded ? "ย่อ" : "ดูรายละเอียด"}
+                    {labExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  </span>
+                </button>
+
+                {labExpanded && (
+                  <div className="pt-3 border-t border-[var(--border)] space-y-3">
+                    {p.inspection_summary && (
+                      <p className="text-xs text-[var(--text-muted)]">{p.inspection_summary}</p>
+                    )}
+                    {p.test_results && Object.keys(p.test_results).length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {Object.entries(p.test_results).map(([k, v]) => (
+                          <div
+                            key={k}
+                            className="rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] px-3 py-2 text-xs flex justify-between gap-2"
+                          >
+                            <span className="text-[var(--text-muted)] capitalize">{k.replace(/_/g, " ")}</span>
+                            <span className="font-mono font-semibold text-[var(--text)]">
+                              {v === null ? "-" : String(v)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <section className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-4">
+          <h2 className="type-h2 text-[var(--text)] flex items-center gap-2">
+            <Cpu className="w-5 h-5 text-[var(--text-muted)]" />
+            รายละเอียดสเปกทางเทคนิค
+          </h2>
+          <div className="divide-y divide-[var(--border)] text-sm">
+            {data.specs.length === 0 ? (
+              <p className="text-[var(--text-muted)] py-3">สเปกมาตรฐานจากผู้ผลิต</p>
+            ) : (
+              data.specs.map((s) => (
+                <div key={s.id} className="py-3 flex justify-between gap-4">
+                  <span className="text-[var(--text-muted)]">{s.spec_label}</span>
+                  <span className="text-[var(--text)] font-mono text-right">{s.spec_value}</span>
+                </div>
+              ))
+            )}
+            {p.shipping && (
+              <div className="py-3 flex justify-between gap-4">
+                <span className="text-[var(--text-muted)]">ข้อมูลจัดส่ง (น้ำหนัก / ขนาดกล่อง)</span>
+                <span className="text-[var(--text)] font-mono text-right">
+                  {p.shipping.weight_kg} กก. / {p.shipping.dimensions_cm} ซม.
+                  {p.shipping.fragile ? " (แพ็กกันกระแทกพิเศษ)" : ""}
+                </span>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {data.related.length > 0 && (
+          <section className="space-y-5">
+            <h2 className="type-h2 text-[var(--text)]">สินค้าที่ใช้คู่กันได้ในหมวดเดียวกัน</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {data.related.map((rel) => (
+                <ProductCard key={rel.id} product={rel} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-5">
+          <h2 className="type-h2 text-[var(--text)]">
+            รีวิวจากผู้ซื้อ ({data.reviews.length})
+          </h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {data.reviews.map((r) => (
+              <div
+                key={r.id}
+                className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] p-4 space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1 text-[var(--accent)]">
+                    {Array.from({ length: r.rating }).map((_, idx) => (
+                      <Star key={idx} className="w-3.5 h-3.5 fill-current" />
+                    ))}
+                  </div>
+                  <span className="text-xs text-[var(--text-muted)]">{formatDate(r.created_at, lang)}</span>
+                </div>
+                <div className="font-semibold text-sm text-[var(--text)]">{r.title}</div>
+                <p className="text-xs text-[var(--text-muted)]">{r.comment}</p>
+                <div className="text-[11px] text-[#6EE7A2]">{r.reviewer_name} • สั่งซื้อจริง</div>
+              </div>
+            ))}
+          </div>
+
+          <form onSubmit={submitReview} className="border-t border-[var(--border)] pt-4 space-y-3 max-w-xl">
+            <div className="text-sm font-semibold text-[var(--text)]">เขียนรีวิวสินค้านี้</div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-[var(--text-muted)]">คะแนน:</span>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => setRevRating(star)}
+                  className={`cursor-pointer ${star <= revRating ? "text-[var(--accent)]" : "text-[var(--border)]"}`}
+                >
+                  <Star className="w-5 h-5 fill-current" />
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              required
+              value={revTitle}
+              onChange={(e) => setRevTitle(e.target.value)}
+              placeholder="หัวข้อรีวิว..."
+              className="w-full px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)]"
+            />
+            <textarea
+              required
+              rows={2}
+              value={revComment}
+              onChange={(e) => setRevComment(e.target.value)}
+              placeholder="เล่าประสบการณ์การใช้งาน..."
+              className="w-full px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)]"
+            />
+            <Button type="submit" variant="outline" disabled={submittingRev} className="cursor-pointer">
+              {submittingRev ? "กำลังบันทึก..." : "ส่งรีวิว"}
+            </Button>
+          </form>
+        </section>
+      </main>
+
+      <StickyCtaBar
+        priceLabel="ราคาสินค้า"
+        price={p.sale_price}
+        sublabel={p.stock_qty > 0 ? `พร้อมส่ง ${p.stock_qty} ชิ้น` : "สินค้าหมดชั่วคราว"}
+        ctaLabel={p.stock_qty > 0 ? "เพิ่มลงตะกร้า" : "สินค้าหมด"}
+        disabled={p.stock_qty <= 0}
+        onCtaClick={handleAddToCart}
+      />
+
+      <CompareBar />
+      <StoreFooter />
+    </div>
+  );
+}

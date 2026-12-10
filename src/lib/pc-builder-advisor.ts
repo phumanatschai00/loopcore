@@ -1,0 +1,536 @@
+import {
+  evaluatePcCompatibility,
+  type BuilderSlotKey,
+  type CompatibilityIssue,
+  type CompatibilityReport,
+  type PcPartItem,
+} from "./pc-compatibility";
+
+export type BuilderUseCase = "gaming" | "streaming" | "creator";
+
+export interface BuilderAddonsState {
+  assembly: boolean;
+  windows: boolean;
+  tradeIn: boolean;
+}
+
+export const DEFAULT_BUILDER_ADDONS: BuilderAddonsState = {
+  assembly: true,
+  windows: false,
+  tradeIn: false,
+};
+
+export const BUILDER_ADDON_PRICING = {
+  assemblyBaseFee: 1200,
+  assemblyFreeMinParts: 6,
+  windowsFee: 590,
+} as const;
+
+export interface AddonBreakdown {
+  assemblyFee: number;
+  assemblyFree: boolean;
+  windowsFee: number;
+  totalAddonFee: number;
+  summaryLinesTh: string[];
+}
+
+export function calculateBuilderAddons(
+  addons: BuilderAddonsState,
+  partCount: number
+): AddonBreakdown {
+  const assemblyFree = partCount >= BUILDER_ADDON_PRICING.assemblyFreeMinParts;
+  const assemblyFee = addons.assembly
+    ? assemblyFree
+      ? 0
+      : BUILDER_ADDON_PRICING.assemblyBaseFee
+    : 0;
+  const windowsFee = addons.windows ? BUILDER_ADDON_PRICING.windowsFee : 0;
+
+  const summaryLinesTh: string[] = [];
+  if (addons.assembly) {
+    summaryLinesTh.push(
+      assemblyFree
+        ? "บริการเสริม: ประกอบและจัดสาย + Stress Test 24 ชม. (ฟรี)"
+        : `บริการเสริม: ประกอบและจัดสาย + Stress Test 24 ชม. (+฿${assemblyFee.toLocaleString()})`
+    );
+  }
+  if (addons.windows) {
+    summaryLinesTh.push(
+      `บริการเสริม: ลง Windows 11 + ไดรเวอร์พร้อมใช้ (+฿${windowsFee.toLocaleString()})`
+    );
+  }
+  if (addons.tradeIn) {
+    summaryLinesTh.push("บริการเสริม: ต้องการเทิร์นเครื่องเก่าลดเพิ่ม");
+  }
+
+  return {
+    assemblyFee,
+    assemblyFree,
+    windowsFee,
+    totalAddonFee: assemblyFee + windowsFee,
+    summaryLinesTh,
+  };
+}
+
+export interface AutoBuildResult {
+  selected: Partial<Record<BuilderSlotKey, PcPartItem>>;
+  report: CompatibilityReport;
+  buildName: string;
+  targetBudget: number;
+  descriptionTh: string;
+  budgetNoteTh: string | null;
+}
+
+export type AutoBuildOptions =
+  | { mode: "budget"; budget: number }
+  | { mode: "use_case"; useCase: BuilderUseCase };
+
+interface ScoredBuild {
+  selected: Partial<Record<BuilderSlotKey, PcPartItem>>;
+  report: CompatibilityReport;
+  score: number;
+}
+
+function getBuildPerfScore(
+  selected: Partial<Record<BuilderSlotKey, PcPartItem>>,
+  useCase?: BuilderUseCase
+): number {
+  const cpu = selected.cpu;
+  const gpu = selected.gpu;
+  const ram = selected.ram;
+  const storage = selected.storage;
+  const cooling = selected.cooling;
+  const pcCase = selected.case;
+
+  const cpuScore = Number(cpu?.sale_price ?? 0) * (cpu?.condition_type === "used_certified" ? 1.25 : 1.0);
+  const gpuScore = Number(gpu?.sale_price ?? 0) * (gpu?.condition_type === "used_certified" ? 1.35 : 1.0);
+  const ssdGb = Number(storage?.compatibility_meta?.capacity_gb ?? 500);
+  const ramType = String(ram?.compatibility_meta?.ram_type || "");
+
+  if (useCase === "gaming") {
+    const x3dBonus = cpu?.sku.includes("X3D") ? 18000 : 0;
+    return gpuScore * 1.45 + cpuScore * 0.9 + x3dBonus + (ramType === "DDR5" ? 2500 : 0);
+  }
+
+  if (useCase === "streaming") {
+    const nvencBonus = gpu && !gpu.sku.includes("6700XT") ? 8000 : 0;
+    const multiCoreBonus =
+      cpu?.sku.includes("14700K") || cpu?.sku.includes("9800X3D") ? 9000 : 0;
+    const ssdBonus = ssdGb >= 1000 ? 4500 : 0;
+    return gpuScore * 1.2 + cpuScore * 1.15 + nvencBonus + multiCoreBonus + ssdBonus;
+  }
+
+  if (useCase === "creator") {
+    const nvencCudaBonus = gpu && !gpu.sku.includes("6700XT") ? 10000 : 0;
+    const ssdBonus = ssdGb >= 2000 ? 12000 : ssdGb >= 1000 ? 4000 : 0;
+    const fullCaseBonus = pcCase?.sku.includes("O11V") ? 2500 : 0;
+    const coolingBonus =
+      cooling?.sku.includes("360AIO") || cooling?.sku.includes("NHD15") ? 3000 : 0;
+    return (
+      gpuScore * 1.25 +
+      cpuScore * 1.2 +
+      nvencCudaBonus +
+      ssdBonus +
+      fullCaseBonus +
+      coolingBonus
+    );
+  }
+
+  return gpuScore * 1.25 + cpuScore + (ramType === "DDR5" ? 1800 : 0) + ssdGb * 2;
+}
+
+/**
+ * Constraint-solving build generator over real in-stock DB parts.
+ * Guarantees evaluatePcCompatibility(selected).isCompatible === true.
+ */
+export function generateRecommendedBuild(
+  allParts: PcPartItem[],
+  options: AutoBuildOptions
+): AutoBuildResult {
+  const byRole = (role: BuilderSlotKey) =>
+    allParts
+      .filter((p) => p.pc_builder_role === role && p.stock_qty > 0)
+      .sort((a, b) => a.sale_price - b.sale_price);
+
+  const cpus = byRole("cpu");
+  const mbs = byRole("mainboard");
+  const rams = byRole("ram");
+  const gpus = byRole("gpu");
+  const storages = byRole("storage");
+  const coolings = byRole("cooling");
+  const psus = byRole("psu");
+  const cases = byRole("case");
+
+  const validBuilds: ScoredBuild[] = [];
+
+  for (const cpu of cpus) {
+    const cpuSocket = String(cpu.compatibility_meta?.socket || "");
+    const cpuMem = cpu.compatibility_meta?.supported_memory as string[] | undefined;
+
+    for (const mb of mbs) {
+      const mbSocket = String(mb.compatibility_meta?.socket || "");
+      if (cpuSocket && mbSocket && cpuSocket !== mbSocket) continue;
+      const mbMem = String(mb.compatibility_meta?.ram_type || mb.compatibility_meta?.memory_type || "");
+      const mbForm = String(mb.compatibility_meta?.form_factor || "");
+
+      for (const ram of rams) {
+        const ramMem = String(ram.compatibility_meta?.ram_type || ram.compatibility_meta?.memory_type || "");
+        if (mbMem && ramMem && mbMem !== ramMem) continue;
+        if (Array.isArray(cpuMem) && ramMem && !cpuMem.includes(ramMem)) continue;
+
+        for (const pcCase of cases) {
+          const supportedForms = pcCase.compatibility_meta?.supported_form_factors as string[] | undefined;
+          if (Array.isArray(supportedForms) && mbForm && !supportedForms.includes(mbForm)) continue;
+
+          const maxGpuMm = Number(pcCase.compatibility_meta?.max_gpu_length_mm ?? 999);
+
+          for (const gpu of gpus) {
+            const gpuMm = Number(gpu.compatibility_meta?.length_mm ?? 0);
+            if (gpuMm > maxGpuMm) continue;
+
+            for (const cooling of coolings) {
+              const coolerType = String(cooling.compatibility_meta?.cooler_type || "");
+              const radMm = Number(cooling.compatibility_meta?.radiator_mm ?? 0);
+              const maxRadMm = Number(pcCase.compatibility_meta?.max_radiator_mm ?? 360);
+              if (coolerType === "liquid" && radMm > maxRadMm) continue;
+              const coolerHeight = Number(cooling.compatibility_meta?.cooler_height_mm ?? 0);
+              const maxCoolerHeight = Number(pcCase.compatibility_meta?.max_cooler_height_mm ?? 999);
+              if (coolerHeight > maxCoolerHeight) continue;
+
+              for (const storage of storages) {
+                for (const psu of psus) {
+                  const candidate: Partial<Record<BuilderSlotKey, PcPartItem>> = {
+                    cpu,
+                    mainboard: mb,
+                    ram,
+                    gpu,
+                    storage,
+                    cooling,
+                    psu,
+                    case: pcCase,
+                  };
+                  const report = evaluatePcCompatibility(candidate);
+                  if (!report.isCompatible) continue;
+
+                  const hasWarnings = report.issues.some((i) => i.severity === "warning");
+                  const useCase = options.mode === "use_case" ? options.useCase : undefined;
+                  const perf = getBuildPerfScore(candidate, useCase) - (hasWarnings ? 15000 : 0);
+                  validBuilds.push({ selected: candidate, report, score: perf });
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (validBuilds.length === 0) {
+    const empty: Partial<Record<BuilderSlotKey, PcPartItem>> = {};
+    return {
+      selected: empty,
+      report: evaluatePcCompatibility(empty),
+      buildName: "สเปกคอม LOOPCORE",
+      targetBudget: options.mode === "budget" ? options.budget : 50000,
+      descriptionTh: "ไม่พบชุดอุปกรณ์ที่พร้อมส่งครบ 8 ชิ้นในขณะนี้",
+      budgetNoteTh: null,
+    };
+  }
+
+  if (options.mode === "budget") {
+    const withinBudget = validBuilds.filter((b) => b.report.totalPrice <= options.budget);
+    const labelK = options.budget >= 80000 ? "80K+" : `${Math.round(options.budget / 1000)}K`;
+
+    if (withinBudget.length > 0) {
+      withinBudget.sort((a, b) => {
+        const warnDiff =
+          a.report.issues.filter((i) => i.severity === "warning").length -
+          b.report.issues.filter((i) => i.severity === "warning").length;
+        if (warnDiff !== 0) return warnDiff;
+        if (b.score !== a.score) return b.score - a.score;
+        return b.report.totalPrice - a.report.totalPrice;
+      });
+      const best = withinBudget[0];
+      return {
+        selected: best.selected,
+        report: best.report,
+        buildName: `สเปกจัดตามงบ ${labelK}`,
+        targetBudget: options.budget,
+        descriptionTh: `จัดสเปกคุ้มสุดภายใต้งบ ฿${options.budget.toLocaleString()} (เช็กเข้ากันได้ 7 จุดแล้ว)`,
+        budgetNoteTh: null,
+      };
+    }
+
+    // Budget is below minimum complete 8-part build currently in stock
+    const cheapest = [...validBuilds].sort((a, b) => {
+      const priceDiff = a.report.totalPrice - b.report.totalPrice;
+      if (priceDiff !== 0) return priceDiff;
+      return b.score - a.score;
+    })[0];
+
+    return {
+      selected: cheapest.selected,
+      report: cheapest.report,
+      buildName: `สเปกเริ่มต้นประหยัดสุด (เป้างบ ${labelK})`,
+      targetBudget: options.budget,
+      descriptionTh: `ชุดสเปกครบ 8 ชิ้นที่ประหยัดที่สุดในคลังตอนนี้ (฿${cheapest.report.totalPrice.toLocaleString()})`,
+      budgetNoteTh: `งบตั้งต้น ฿${options.budget.toLocaleString()} ต่ำกว่าราคาชุดครบ 8 ชิ้นต่ำสุดในคลังตอนนี้ (฿${cheapest.report.totalPrice.toLocaleString()}) — ระบบเลือกชุดเริ่มต้นที่เข้ากันได้ 100% ให้แล้ว สามารถใช้คูปองหรือเทิร์นของเก่าลดเพิ่มได้`,
+    };
+  }
+
+  // Use-case mode
+  const useCaseMeta: Record<
+    BuilderUseCase,
+    { name: string; desc: string; preferredBudget: number; maxCap: number }
+  > = {
+    gaming: {
+      name: "สเปกสายเล่นเกม (Gaming)",
+      desc: "เน้นเฟรมเรตสูง การ์ดจอแรง + ซีพียูเกมมิ่ง ระบายความร้อนดีเยี่ยม",
+      preferredBudget: 85000,
+      maxCap: 98000,
+    },
+    streaming: {
+      name: "สเปกสายสตรีม (Streaming)",
+      desc: "ซีพียูหลายคอร์คู่การ์ดจอ NVIDIA พร้อมพื้นที่จัดเก็บเร็วสำหรับสตรีมลื่นๆ",
+      preferredBudget: 65000,
+      maxCap: 78000,
+    },
+    creator: {
+      name: "สเปกสายกราฟิก & ตัดต่อ (Creator)",
+      desc: "SSD 2TB NVMe + การ์ดจอประมวลผลแรง + เคสใหญ่ระบายความร้อนเต็มระบบ",
+      preferredBudget: 105000,
+      maxCap: 120000,
+    },
+  };
+
+  const meta = useCaseMeta[options.useCase];
+  const pool = validBuilds.filter((b) => b.report.totalPrice <= meta.maxCap);
+  const candidates = pool.length > 0 ? pool : validBuilds;
+  candidates.sort((a, b) => {
+    const warnDiff =
+      a.report.issues.filter((i) => i.severity === "warning").length -
+      b.report.issues.filter((i) => i.severity === "warning").length;
+    if (warnDiff !== 0) return warnDiff;
+    return b.score - a.score;
+  });
+
+  const best = candidates[0];
+  return {
+    selected: best.selected,
+    report: best.report,
+    buildName: meta.name,
+    targetBudget: Math.max(meta.preferredBudget, best.report.totalPrice),
+    descriptionTh: meta.desc,
+    budgetNoteTh: null,
+  };
+}
+
+export interface CertifiedSavingSuggestion {
+  slot: BuilderSlotKey;
+  slotLabelTh: string;
+  currentPart: PcPartItem;
+  suggestedPart: PcPartItem;
+  savingsThb: number;
+  headlineTh: string;
+}
+
+const SLOT_SHORT_TH: Record<BuilderSlotKey, string> = {
+  cpu: "ซีพียู",
+  mainboard: "เมนบอร์ด",
+  ram: "แรม",
+  gpu: "การ์ดจอ",
+  storage: "SSD",
+  cooling: "ชุดระบายความร้อน",
+  psu: "พาวเวอร์ซัพพลาย",
+  case: "เคส",
+  monitor: "จอมอนิเตอร์",
+};
+
+/**
+ * Finds compatible LOOP Certified alternatives for currently selected new parts.
+ */
+export function findCertifiedSavings(
+  selected: Partial<Record<BuilderSlotKey, PcPartItem | null>>,
+  allParts: PcPartItem[]
+): {
+  suggestions: CertifiedSavingSuggestion[];
+  totalPotentialSavingsThb: number;
+} {
+  const suggestions: CertifiedSavingSuggestion[] = [];
+
+  for (const [slotKey, current] of Object.entries(selected) as Array<
+    [BuilderSlotKey, PcPartItem | null | undefined]
+  >) {
+    if (!current || current.condition_type !== "new") continue;
+
+    const certifiedCandidates = allParts.filter(
+      (p) =>
+        p.pc_builder_role === slotKey &&
+        p.condition_type === "used_certified" &&
+        p.stock_qty > 0 &&
+        p.sale_price < current.sale_price
+    );
+
+    let bestCandidate: PcPartItem | null = null;
+    let bestRank = -1;
+
+    for (const cand of certifiedCandidates) {
+      const testReport = evaluatePcCompatibility({ ...selected, [slotKey]: cand });
+      if (!testReport.isCompatible) continue;
+
+      const savings = current.sale_price - cand.sale_price;
+      const gradeWeight = cand.condition_grade === "A" ? 50000 : cand.condition_grade === "B" ? 20000 : 0;
+      const warnPenalty = testReport.issues.filter((i) => i.severity === "warning").length * 10000;
+      const rank = gradeWeight + savings - warnPenalty;
+
+      if (rank > bestRank) {
+        bestRank = rank;
+        bestCandidate = cand;
+      }
+    }
+
+    if (bestCandidate) {
+      const savingsThb = Math.round(current.sale_price - bestCandidate.sale_price);
+      const gradeText = bestCandidate.condition_grade
+        ? `เกรด ${bestCandidate.condition_grade}`
+        : "QC";
+      suggestions.push({
+        slot: slotKey,
+        slotLabelTh: SLOT_SHORT_TH[slotKey] || slotKey,
+        currentPart: current,
+        suggestedPart: bestCandidate,
+        savingsThb,
+        headlineTh: `เปลี่ยน${SLOT_SHORT_TH[slotKey]}เป็น LOOP Certified ${gradeText} (${bestCandidate.name_th}) ประหยัด ฿${savingsThb.toLocaleString()}`,
+      });
+    }
+  }
+
+  suggestions.sort((a, b) => b.savingsThb - a.savingsThb);
+  const totalPotentialSavingsThb = suggestions.reduce((sum, s) => sum + s.savingsThb, 0);
+
+  return { suggestions, totalPotentialSavingsThb };
+}
+
+export interface CandidateEvaluation {
+  isCompatible: boolean;
+  hasWarnings: boolean;
+  primaryReasonTh: string | null;
+  issues: CompatibilityIssue[];
+}
+
+export function evaluateCandidateForSlot(
+  selected: Partial<Record<BuilderSlotKey, PcPartItem | null>>,
+  slot: BuilderSlotKey,
+  candidate: PcPartItem
+): CandidateEvaluation {
+  const report = evaluatePcCompatibility({ ...selected, [slot]: candidate });
+  const errors = report.issues.filter((i) => i.severity === "error");
+  const warnings = report.issues.filter((i) => i.severity === "warning");
+
+  return {
+    isCompatible: errors.length === 0,
+    hasWarnings: warnings.length > 0,
+    primaryReasonTh: errors[0]?.messageTh ?? warnings[0]?.messageTh ?? null,
+    issues: report.issues,
+  };
+}
+
+const SHARE_SLOT_ORDER: BuilderSlotKey[] = [
+  "cpu",
+  "mainboard",
+  "ram",
+  "gpu",
+  "storage",
+  "cooling",
+  "psu",
+  "case",
+  "monitor",
+];
+
+export function encodeBuildShareParams(
+  selected: Partial<Record<BuilderSlotKey, PcPartItem | null>>,
+  addons: BuilderAddonsState
+): string {
+  const skus = SHARE_SLOT_ORDER.map((slot) => selected[slot]?.sku).filter(Boolean) as string[];
+  const params = new URLSearchParams();
+  if (skus.length > 0) {
+    params.set("parts", skus.join(","));
+  }
+  const activeAddons: string[] = [];
+  if (addons.assembly) activeAddons.push("assembly");
+  if (addons.windows) activeAddons.push("windows");
+  if (addons.tradeIn) activeAddons.push("tradeIn");
+  if (activeAddons.length > 0) {
+    params.set("addons", activeAddons.join(","));
+  }
+  return params.toString();
+}
+
+export function decodeBuildShareParams(
+  partsParam: string | null,
+  addonsParam: string | null,
+  allParts: PcPartItem[]
+): {
+  selected: Partial<Record<BuilderSlotKey, PcPartItem | null>>;
+  addons: BuilderAddonsState;
+} {
+  const selected: Partial<Record<BuilderSlotKey, PcPartItem | null>> = {};
+  if (partsParam) {
+    const tokens = partsParam
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const token of tokens) {
+      const found = allParts.find((p) => p.sku === token || p.id === token);
+      if (found && found.pc_builder_role) {
+        selected[found.pc_builder_role as BuilderSlotKey] = found;
+      }
+    }
+  }
+
+  const addons: BuilderAddonsState = { ...DEFAULT_BUILDER_ADDONS };
+  if (addonsParam !== null) {
+    const set = new Set(
+      addonsParam
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    );
+    addons.assembly = set.has("assembly");
+    addons.windows = set.has("windows");
+    addons.tradeIn = set.has("tradeIn");
+  }
+
+  return { selected, addons };
+}
+
+export function formatBuildSummaryForLine(input: {
+  buildName: string;
+  selected: Partial<Record<BuilderSlotKey, PcPartItem | null>>;
+  report: CompatibilityReport;
+  addons: BuilderAddonsState;
+  shareUrl: string;
+}): {
+  text: string;
+  lineShareUrl: string;
+  lineOaUrl: string;
+} {
+  const addonCalc = calculateBuilderAddons(input.addons, input.report.partCount);
+  const lines = [
+    `[LOOPCORE PC Builder] ${input.buildName}`,
+    ...SHARE_SLOT_ORDER.filter((slot) => input.selected[slot]).map((slot) => {
+      const item = input.selected[slot]!;
+      return `- ${SLOT_SHORT_TH[slot]}: ${item.name_th} (฿${item.sale_price.toLocaleString()})`;
+    }),
+    `กำลังไฟโดยประมาณ: ${input.report.estimatedWattage}W (แนะนำ PSU ${input.report.recommendedPsuWattage}W+)`,
+    ...addonCalc.summaryLinesTh.map((l) => `* ${l}`),
+    `รวมสุทธิ: ฿${(input.report.totalPrice + addonCalc.totalAddonFee).toLocaleString()}`,
+    `ลิงก์สเปก: ${input.shareUrl}`,
+  ];
+  const text = lines.join("\n");
+  return {
+    text,
+    lineShareUrl: `https://line.me/R/msg/text/?${encodeURIComponent(text)}`,
+    lineOaUrl: "https://line.me/R/ti/p/@loopcore",
+  };
+}

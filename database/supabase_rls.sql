@@ -1,0 +1,71 @@
+-- LOOPCORE Row Level Security (RLS) & Supabase Storage Policies
+-- Enable RLS across all customer-sensitive and operational tables
+
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE customers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE addresses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE order_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE payments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE shipments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE trade_ins ENABLE ROW LEVEL SECURITY;
+ALTER TABLE trade_in_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE repairs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE repair_status_history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE warranties ENABLE ROW LEVEL SECURITY;
+ALTER TABLE wishlists ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pc_builds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
+
+-- Helper function to resolve current authenticated role code
+CREATE OR REPLACE FUNCTION public.current_loopcore_role()
+RETURNS TEXT AS $$
+  SELECT r.code
+  FROM users u
+  JOIN roles r ON r.id = u.role_id
+  WHERE u.id = auth.uid();
+$$ LANGUAGE sql STABLE SECURITY DEFINER;
+
+-- Public catalog read policies
+ALTER TABLE products ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public can read active products"
+  ON products FOR SELECT USING (is_active = TRUE);
+
+CREATE POLICY "Staff with product access can manage products"
+  ON products FOR ALL
+  USING (public.current_loopcore_role() IN ('super_admin', 'admin', 'warehouse'));
+
+-- Customer isolation policies
+CREATE POLICY "Customers view own profile"
+  ON customers FOR SELECT
+  USING (user_id = auth.uid() OR public.current_loopcore_role() IN ('super_admin', 'admin', 'sales', 'technician'));
+
+CREATE POLICY "Customers view own orders"
+  ON orders FOR SELECT
+  USING (
+    customer_id IN (SELECT id FROM customers WHERE user_id = auth.uid())
+    OR public.current_loopcore_role() IN ('super_admin', 'admin', 'sales', 'warehouse')
+  );
+
+CREATE POLICY "Customers view own trade_ins"
+  ON trade_ins FOR SELECT
+  USING (
+    customer_id IN (SELECT id FROM customers WHERE user_id = auth.uid())
+    OR public.current_loopcore_role() IN ('super_admin', 'admin', 'sales', 'warehouse')
+  );
+
+CREATE POLICY "Customers view own repairs"
+  ON repairs FOR SELECT
+  USING (
+    customer_id IN (SELECT id FROM customers WHERE user_id = auth.uid())
+    OR public.current_loopcore_role() IN ('super_admin', 'admin', 'technician', 'sales')
+  );
+
+CREATE POLICY "Customers view own notifications"
+  ON notifications FOR ALL
+  USING (user_id = auth.uid());
+
+CREATE POLICY "Only admins can read audit logs"
+  ON audit_logs FOR SELECT
+  USING (public.current_loopcore_role() IN ('super_admin', 'admin'));

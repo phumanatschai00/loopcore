@@ -1,0 +1,259 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  LayoutDashboard,
+  Package,
+  Boxes,
+  ShoppingBag,
+  RefreshCw,
+  Wrench,
+  Users,
+  TicketPercent,
+  FileText,
+  BarChart3,
+  Settings,
+  ExternalLink,
+  LogOut,
+  ShieldAlert,
+  ClipboardCheck,
+  Menu,
+  X,
+  Globe,
+} from "lucide-react";
+import { LoopcoreLogo } from "@/components/brand/LoopcoreLogo";
+import { useApp } from "@/components/providers/AppProvider";
+import { STAFF_ROLES } from "@/lib/auth-shared";
+import { canAccessAdminPath } from "@/lib/rbac";
+
+const ADMIN_NAV = [
+  { href: "/admin/dashboard", labelTh: "ภาพรวมธุรกิจ", labelEn: "Overview", icon: LayoutDashboard, perm: "dashboard.view" },
+  { href: "/admin/products", labelTh: "จัดการสินค้า", labelEn: "Products", icon: Package, perm: "products.manage" },
+  { href: "/admin/qc", labelTh: "คิว QC Lab 32 จุด", labelEn: "QC Lab 32-Pt", icon: ClipboardCheck, perm: "qc.manage" },
+  { href: "/admin/inventory", labelTh: "คลังสินค้า & Serial", labelEn: "Inventory", icon: Boxes, perm: "inventory.manage" },
+  { href: "/admin/orders", labelTh: "คำสั่งซื้อ & สลิป", labelEn: "Orders", icon: ShoppingBag, perm: "orders.manage" },
+  { href: "/admin/trade-in", labelTh: "Trade-in รับซื้อ", labelEn: "Trade-in", icon: RefreshCw, perm: "trade_ins.manage" },
+  { href: "/admin/repairs", labelTh: "คิวซ่อม & เคลม", labelEn: "Repairs & Claims", icon: Wrench, perm: "repairs.manage" },
+  { href: "/admin/customers", labelTh: "ลูกค้า & สมาชิก", labelEn: "Customers", icon: Users, perm: "customers.manage" },
+  { href: "/admin/promotions", labelTh: "โปรโมชั่น & คูปอง", labelEn: "Promotions", icon: TicketPercent, perm: "promotions.manage" },
+  { href: "/admin/cms", labelTh: "จัดการเนื้อหา CMS", labelEn: "Website CMS", icon: FileText, perm: "cms.manage" },
+  { href: "/admin/reports", labelTh: "รายงาน & Export", labelEn: "Reports", icon: BarChart3, perm: "reports.view" },
+  { href: "/admin/settings", labelTh: "สิทธิ์ผู้ใช้ & Backup", labelEn: "Settings & RBAC", icon: Settings, perm: "settings.manage" },
+];
+
+export function AdminShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { lang, toggleLang, t, user, authLoading, refreshAuth } = useApp();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    await refreshAuth();
+    router.push("/account");
+  };
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[#051020] flex items-center justify-center text-white">
+        <div className="animate-pulse text-sm font-mono">Loading LOOPCORE Admin Console...</div>
+      </div>
+    );
+  }
+
+  const isStaff = user && STAFF_ROLES.includes(user.roleCode);
+
+  if (!isStaff) {
+    return (
+      <div className="min-h-screen bg-[#051020] flex items-center justify-center p-6">
+        <div className="loop-glass-elevated rounded-3xl p-8 max-w-md w-full text-center space-y-5 border border-rose-500/30">
+          <div className="h-14 w-14 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-300 mx-auto">
+            <ShieldAlert className="w-7 h-7" />
+          </div>
+          <h1 className="text-xl font-bold text-white">
+            {t("พื้นที่สำหรับเจ้าหน้าที่ LOOPCORE เท่านั้น", "Staff Admin Access Required")}
+          </h1>
+          <p className="text-sm text-[#8FA8C8]">
+            {user
+              ? t(
+                  `บัญชีปัจจุบัน (${user.email} • ${user.roleName}) ไม่มีสิทธิ์เข้าถึงระบบหลังบ้าน`,
+                  `Current account (${user.email}) does not have back-office permissions.`
+                )
+              : t(
+                  "กรุณาเข้าสู่ระบบด้วยบัญชีพนักงาน (Super Admin, Admin, Sales, Technician หรือ Warehouse)",
+                  "Please sign in with a staff account (Super Admin, Admin, Sales, Technician, Warehouse)."
+                )}
+          </p>
+          <div className="flex flex-col gap-2.5">
+            <Link
+              href="/account"
+              className="py-3 rounded-xl bg-[#FF842F] text-[#07172D] font-bold text-sm"
+            >
+              {t("ไปหน้าเข้าสู่ระบบ (มีปุ่ม Demo Admin)", "Go to Sign In / Demo Switcher")}
+            </Link>
+            <Link
+              href="/"
+              className="py-2.5 rounded-xl bg-white/5 border border-white/10 text-white text-sm"
+            >
+              {t("กลับสู่หน้าร้าน", "Back to Storefront")}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const canSee = (perm: string) =>
+    user.roleCode === "super_admin" || user.permissions.includes(perm);
+
+  return (
+    <div className="min-h-screen bg-[#051020] text-white flex">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex w-64 shrink-0 flex-col border-r border-white/10 bg-[#040D1B] no-print">
+        <div className="h-16 px-5 border-b border-white/10 flex items-center justify-between">
+          <Link href="/admin/dashboard">
+            <LoopcoreLogo size="sm" />
+          </Link>
+          <span className="px-2 py-0.5 rounded bg-[#168BFF]/20 text-[#62B2FF] text-[10px] font-mono font-bold">
+            ADMIN
+          </span>
+        </div>
+
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+          {ADMIN_NAV.filter((item) => canSee(item.perm)).map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
+                  active
+                    ? "bg-[#FF842F] text-[#07172D] font-bold shadow-lg"
+                    : "text-[#A7BEDB] hover:bg-white/6 hover:text-white hover:translate-x-0.5"
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{lang === "th" ? item.labelTh : item.labelEn}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="p-4 border-t border-white/10 space-y-3">
+          <div className="rounded-xl bg-[#071D38] p-3 border border-white/10">
+            <div className="text-xs font-bold text-white truncate">{user.fullName}</div>
+            <div className="text-[11px] font-mono text-[#13C879] mt-0.5">{user.roleName}</div>
+          </div>
+          <Link
+            href="/"
+            className="w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-[#B6C9E2] flex items-center justify-between"
+          >
+            <span>{t("ดูหน้าร้านค้า", "View Storefront")}</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </aside>
+
+      {/* Mobile Sidebar Drawer */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="w-64 bg-[#040D1B] border-r border-white/10 p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <LoopcoreLogo size="sm" />
+              <button type="button" onClick={() => setSidebarOpen(false)}>
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-1 flex-1 overflow-y-auto">
+              {ADMIN_NAV.filter((item) => canSee(item.perm)).map((item) => {
+                const Icon = item.icon;
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setSidebarOpen(false)}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm ${
+                      active ? "bg-[#FF842F] text-[#07172D] font-bold" : "text-[#A7BEDB]"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{lang === "th" ? item.labelTh : item.labelEn}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+          <div className="flex-1 bg-black/60" onClick={() => setSidebarOpen(false)} />
+        </div>
+      )}
+
+      {/* Main Content Column */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="h-16 border-b border-white/10 bg-[#07172D]/90 backdrop-blur px-4 sm:px-6 flex items-center justify-between gap-4 no-print">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 rounded-lg bg-[#071D38] border border-white/10"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="text-sm font-semibold text-[#9BB4D6]">
+              LOOPCORE <span className="text-white">Back-Office Console</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={toggleLang}
+              className="px-2.5 py-1.5 rounded-lg bg-[#071D38] border border-white/10 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5 text-[#168BFF]" />
+              {lang === "th" ? "TH" : "EN"}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="px-3 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{t("ออกจากระบบ", "Logout")}</span>
+            </button>
+          </div>
+        </header>
+
+        <main key={pathname} className="loop-admin-enter flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+          {canAccessAdminPath(user.roleCode, user.permissions, pathname) ? (
+            children
+          ) : (
+            <div className="loop-glass-elevated rounded-3xl p-8 max-w-lg mx-auto text-center space-y-4 border border-rose-500/30 mt-8">
+              <div className="h-12 w-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-300 mx-auto">
+                <ShieldAlert className="w-6 h-6" />
+              </div>
+              <h2 className="text-lg font-bold text-white">
+                {t("ไม่มีสิทธิ์เข้าถึงหน้านี้ (403 Forbidden)", "Access Denied (403 Forbidden)")}
+              </h2>
+              <p className="text-xs text-[#8FA8C8]">
+                {t(
+                  `บทบาทของคุณ (${user.roleName}) ไม่ได้รับอนุญาตให้เข้าใช้งานหน้า ${pathname}`,
+                  `Your role (${user.roleName}) does not have permission to open ${pathname}`
+                )}
+              </p>
+              <Link
+                href="/admin/dashboard"
+                className="inline-block px-5 py-2.5 rounded-xl bg-[#FF842F] text-[#07172D] font-bold text-xs"
+              >
+                {t("กลับไปหน้าภาพรวม", "Back to Dashboard")}
+              </Link>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
