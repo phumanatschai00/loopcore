@@ -182,13 +182,13 @@ function getPartSpecChips(part: PcPartItem): string[] {
 
 function CheckStatusIcon({ status }: { status: CompatibilityCheckStatus }) {
   if (status === "pass") {
-    return <CheckCircle2 className="w-4 h-4 text-[#6EE7A2] shrink-0" />;
+    return <CheckCircle2 className="w-4 h-4 text-[var(--grade-a-text)] shrink-0" />;
   }
   if (status === "warning") {
-    return <AlertTriangle className="w-4 h-4 text-[#F3C969] shrink-0" />;
+    return <AlertTriangle className="w-4 h-4 text-[var(--grade-c-text)] shrink-0" />;
   }
   if (status === "error") {
-    return <XCircle className="w-4 h-4 text-[#F48387] shrink-0" />;
+    return <XCircle className="w-4 h-4 text-[var(--danger-text)] shrink-0" />;
   }
   return <Clock className="w-4 h-4 text-[var(--text-muted)] shrink-0" />;
 }
@@ -615,7 +615,7 @@ function PcBuilderContent() {
         <section className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-5 sm:p-6 space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1 min-w-0">
-              <div className="inline-flex items-center gap-2 text-xs font-medium text-[#6EE7A2]">
+              <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--grade-a-text)]">
                 <Cpu className="w-4 h-4 shrink-0" />
                 <span>จัดสเปกคอม เช็กความเข้ากันได้อัตโนมัติ 7 จุด</span>
               </div>
@@ -660,7 +660,7 @@ function PcBuilderContent() {
                   onClick={() => setStartMode(tab.id as typeof startMode)}
                   className={`px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium border transition cursor-pointer ${
                     startMode === tab.id
-                      ? "bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)]"
+                      ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)]"
                       : "bg-[var(--bg)] text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--text)]"
                   }`}
                 >
@@ -696,9 +696,9 @@ function PcBuilderContent() {
                       key={uc.id}
                       type="button"
                       onClick={() => handleApplyUseCaseBuild(uc.id)}
-                      className="text-left rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--accent)] p-3.5 flex items-start gap-3 transition cursor-pointer"
+                      className="text-left rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--border-strong)] p-3.5 flex items-start gap-3 transition cursor-pointer"
                     >
-                      <div className="p-2 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--accent)] shrink-0">
+                      <div className="p-2 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] shrink-0">
                         <Icon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
@@ -732,7 +732,7 @@ function PcBuilderContent() {
                     เลือกแล้ว {report.partCount}/{SLOTS.length} ชิ้น • {report.estimatedWattage}W
                   </div>
                 </div>
-                <span className="font-mono text-xl sm:text-2xl font-bold text-[var(--accent)]">
+                <span className="font-mono text-xl sm:text-2xl font-bold text-[var(--price)]">
                   {formatTHB(grandTotal)}
                 </span>
               </div>
@@ -757,7 +757,7 @@ function PcBuilderContent() {
                       }}
                       className={`loop-press w-full text-left rounded-[var(--radius-btn)] border p-3 cursor-pointer ${
                         isActive
-                          ? "bg-[var(--surface-elevated)] border-[var(--accent)] ring-1 ring-[var(--accent)]/30"
+                          ? "bg-[var(--surface-elevated)] border-[var(--border-strong)] ring-1 ring-[var(--border-strong)]/30"
                           : "bg-[var(--bg)] border-[var(--border)] hover:border-[var(--text-muted)]"
                       }`}
                     >
@@ -765,12 +765,12 @@ function PcBuilderContent() {
                         <div className="flex items-center gap-2.5 min-w-0">
                           <Icon
                             className={`w-4 h-4 shrink-0 ${
-                              isActive ? "text-[var(--accent)]" : "text-[var(--text-muted)]"
+                              isActive ? "text-[var(--text)]" : "text-[var(--text-muted)]"
                             }`}
                           />
                           <span
                             className={`text-sm font-medium truncate ${
-                              isActive ? "text-[var(--accent)]" : "text-[var(--text)]"
+                              isActive ? "text-[var(--text)]" : "text-[var(--text)]"
                             }`}
                           >
                             {lang === "th" ? slot.labelTh : slot.labelEn}
@@ -800,7 +800,7 @@ function PcBuilderContent() {
                               {lang === "th" ? part.name_th : part.name}
                             </div>
                             <div className="flex items-center gap-2 mt-0.5">
-                              <span className="font-mono text-xs font-bold text-[var(--accent)]">
+                              <span className="font-mono text-xs font-bold text-[var(--price)]">
                                 {formatTHB(part.sale_price)}
                               </span>
                               <StatusBadge
@@ -821,7 +821,7 @@ function PcBuilderContent() {
                             }}
                             title="ลบออก"
                             aria-label={`ลบ ${slot.labelTh}`}
-                            className="p-1.5 rounded bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--danger)] text-[var(--text-muted)] hover:text-[#F48387] shrink-0 cursor-pointer transition"
+                            className="p-1.5 rounded bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--danger)] text-[var(--text-muted)] hover:text-[var(--danger-text)] shrink-0 cursor-pointer transition"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -852,8 +852,8 @@ function PcBuilderContent() {
                     <span
                       className={
                         grandTotal > budget
-                          ? "text-[#F48387] font-mono font-bold"
-                          : "text-[#6EE7A2] font-mono font-bold"
+                          ? "text-[var(--danger-text)] font-mono font-bold"
+                          : "text-[var(--grade-a-text)] font-mono font-bold"
                       }
                     >
                       {budgetPct}%
@@ -867,7 +867,7 @@ function PcBuilderContent() {
                   />
                   <div className="w-full h-2 rounded-full bg-[var(--bg)] mt-2 overflow-hidden">
                     <div
-                      className={`h-full transition-all duration-500 ease-out ${
+                      className={`h-full transition-[width] duration-500 ease-out ${
                         grandTotal > budget ? "bg-[var(--danger)]" : "bg-[var(--grade-a)]"
                       }`}
                       style={{ width: `${budgetPct}%` }}
@@ -892,13 +892,13 @@ function PcBuilderContent() {
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs border-t border-[var(--border)] pt-2">
                   <span className="text-[var(--text-muted)] inline-flex items-center gap-1">
-                    <Zap className="w-3.5 h-3.5 text-[#7DB8EC]" />
+                    <Zap className="w-3.5 h-3.5 text-[var(--grade-b-text)]" />
                     การใช้ไฟรวม
                   </span>
                   <span className="font-mono font-semibold text-[var(--text)]">
                     {report.estimatedWattage}W{" "}
                     {report.recommendedPsuWattage > 0 && (
-                      <span className="text-[#7DB8EC]">
+                      <span className="text-[var(--grade-b-text)]">
                         (แนะนำ PSU {report.recommendedPsuWattage}W+)
                       </span>
                     )}
@@ -922,11 +922,11 @@ function PcBuilderContent() {
                         <div
                           className={
                             chk.status === "error"
-                              ? "text-[#F48387]"
+                              ? "text-[var(--danger-text)]"
                               : chk.status === "warning"
-                                ? "text-[#F3C969]"
+                                ? "text-[var(--grade-c-text)]"
                                 : chk.status === "pass"
-                                  ? "text-[#6EE7A2]"
+                                  ? "text-[var(--grade-a-text)]"
                                   : "text-[var(--text-muted)]"
                           }
                         >
@@ -967,7 +967,7 @@ function PcBuilderContent() {
               {/* Add-on Services */}
               <div className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] p-3.5 space-y-2.5">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
-                  <Wrench className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  <Wrench className="w-3.5 h-3.5 text-[var(--text)]" />
                   <span>บริการเสริมในขั้นสรุป</span>
                 </div>
 
@@ -977,11 +977,11 @@ function PcBuilderContent() {
                       type="checkbox"
                       checked={addons.assembly}
                       onChange={(e) => setAddons((a) => ({ ...a, assembly: e.target.checked }))}
-                      className="mt-0.5 accent-[var(--accent)]"
+                      className="mt-0.5 accent-[var(--primary)]"
                     />
                     <span>ประกอบและจัดสาย + Stress Test 24 ชม.</span>
                   </span>
-                  <span className="font-mono text-[#6EE7A2] shrink-0">
+                  <span className="font-mono text-[var(--grade-a-text)] shrink-0">
                     {addonCalc.assemblyFree ? "ฟรี" : "+฿1,200"}
                   </span>
                 </label>
@@ -992,7 +992,7 @@ function PcBuilderContent() {
                       type="checkbox"
                       checked={addons.windows}
                       onChange={(e) => setAddons((a) => ({ ...a, windows: e.target.checked }))}
-                      className="mt-0.5 accent-[var(--accent)]"
+                      className="mt-0.5 accent-[var(--primary)]"
                     />
                     <span>ลง Windows 11 + ไดรเวอร์พร้อมใช้</span>
                   </span>
@@ -1005,11 +1005,11 @@ function PcBuilderContent() {
                       type="checkbox"
                       checked={addons.tradeIn}
                       onChange={(e) => setAddons((a) => ({ ...a, tradeIn: e.target.checked }))}
-                      className="mt-0.5 accent-[var(--accent)]"
+                      className="mt-0.5 accent-[var(--primary)]"
                     />
                     <span>ต้องการเทิร์นเครื่องเก่าลดเพิ่ม</span>
                   </span>
-                  <Link href="/trade-in" className="text-[var(--accent)] underline shrink-0">
+                  <Link href="/trade-in" className="text-[var(--text)] underline hover:text-[var(--primary)] shrink-0">
                     ประเมินราคา
                   </Link>
                 </label>
@@ -1089,7 +1089,7 @@ function PcBuilderContent() {
             {savingsAdvisor.suggestions.length > 0 && (
               <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--grade-a)]/45 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#6EE7A2]">
+                  <div className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--grade-a-text)]">
                     <Sparkles className="w-4 h-4 shrink-0" />
                     <span>
                       แนะนำสลับเป็น LOOP Certified ประหยัดได้สูงสุด{" "}
@@ -1138,7 +1138,7 @@ function PcBuilderContent() {
             <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <activeSlotMeta.icon className="w-5 h-5 text-[var(--accent)]" />
+                  <activeSlotMeta.icon className="w-5 h-5 text-[var(--text)]" />
                   <h2 className="text-lg sm:text-xl font-bold text-[var(--text)]">
                     {lang === "th" ? activeSlotMeta.labelTh : activeSlotMeta.labelEn}
                   </h2>
@@ -1160,7 +1160,7 @@ function PcBuilderContent() {
                       `ค้นหา${activeSlotMeta.shortTh} เช่น รุ่น, แบรนด์, Socket...`,
                       `Search ${activeSlotMeta.labelEn}...`
                     )}
-                    className="w-full h-10 pl-10 pr-4 rounded-full bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+                    className="w-full h-10 pl-10 pr-4 rounded-full bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--ring)]"
                   />
                 </div>
 
@@ -1168,7 +1168,7 @@ function PcBuilderContent() {
                   value={sortOrder}
                   onChange={(e) => setSortOrder(e.target.value as typeof sortOrder)}
                   aria-label="เรียงลำดับราคา"
-                  className="h-10 px-3.5 rounded-full bg-[var(--bg)] border border-[var(--border)] text-xs sm:text-sm text-[var(--text)] focus:outline-none focus:border-[var(--accent)] cursor-pointer shrink-0"
+                  className="h-10 px-3.5 rounded-full bg-[var(--bg)] border border-[var(--border)] text-xs sm:text-sm text-[var(--text)] focus:outline-none focus:border-[var(--ring)] cursor-pointer shrink-0"
                 >
                   <option value="recommended">{t("เรียง: แนะนำ / เข้ากันได้", "Sort: Compatible First")}</option>
                   <option value="price_asc">{t("ราคาต่ำ - สูง", "Price: Low to High")}</option>
@@ -1191,7 +1191,7 @@ function PcBuilderContent() {
                       onClick={() => setConditionFilter(f.id as typeof conditionFilter)}
                       className={`px-3 py-1.5 rounded-full border text-xs transition cursor-pointer ${
                         conditionFilter === f.id
-                          ? "bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)] font-semibold"
+                          ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)] font-semibold"
                           : "bg-[var(--bg)] text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--text)]"
                       }`}
                     >
@@ -1205,7 +1205,7 @@ function PcBuilderContent() {
                     type="checkbox"
                     checked={hideIncompatible}
                     onChange={(e) => setHideIncompatible(e.target.checked)}
-                    className="accent-[var(--accent)]"
+                    className="accent-[var(--primary)]"
                   />
                   <span>ซ่อนชิ้นส่วนที่ไม่รองรับกับสเปกที่เลือก</span>
                 </label>
@@ -1233,7 +1233,7 @@ function PcBuilderContent() {
                       style={{ animationDelay: `${Math.min(idx * 35, 175)}ms` }}
                       className={`group loop-fade-up loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border p-4 flex flex-col justify-between gap-3 ${
                         isSelected
-                          ? "border-[var(--accent)] ring-1 ring-[var(--accent)]/40"
+                          ? "border-[var(--border-strong)] ring-1 ring-[var(--border-strong)]/40"
                           : "border-[var(--border)] hover:border-[var(--text-muted)]"
                       }`}
                     >
@@ -1255,7 +1255,7 @@ function PcBuilderContent() {
                             />
                           </div>
                           {isSelected && (
-                            <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] text-[10px] font-bold">
+                            <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--surface-elevated)] text-[var(--text)] border border-[var(--border-strong)] text-[10px] font-bold">
                               <Check className="w-3 h-3" />
                               เลือกอยู่
                             </span>
@@ -1269,7 +1269,7 @@ function PcBuilderContent() {
                               ไม่รองรับกับสเปกที่เลือก
                             </span>
                             {evalResult.primaryReasonTh && (
-                              <div className="text-[11px] text-[#F48387] leading-snug">
+                              <div className="text-[11px] text-[var(--danger-text)] leading-snug">
                                 • {evalResult.primaryReasonTh}
                               </div>
                             )}
@@ -1309,12 +1309,12 @@ function PcBuilderContent() {
                       {/* Card Footer: Price + Square Toggle Button matching Image 4 */}
                       <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2">
                         <div>
-                          <div className="font-mono text-lg font-bold text-[var(--accent)]">
+                          <div className="font-mono text-lg font-bold text-[var(--price)]">
                             {formatTHB(cand.sale_price)}
                           </div>
                           <div
                             className={`text-[11px] ${
-                              cand.stock_qty > 0 ? "text-[#6EE7A2]" : "text-[#F48387]"
+                              cand.stock_qty > 0 ? "text-[var(--grade-a-text)]" : "text-[var(--danger-text)]"
                             }`}
                           >
                             {cand.stock_qty > 0 ? `คงเหลือ ${cand.stock_qty}` : "สินค้าหมด"}
@@ -1327,8 +1327,8 @@ function PcBuilderContent() {
                           aria-label={isSelected ? "นำออกจากสเปก" : "เพิ่มลงสเปก"}
                           className={`loop-press inline-flex items-center justify-center h-9 px-3.5 rounded-[var(--radius-btn)] border text-xs font-semibold cursor-pointer shrink-0 ${
                             isSelected
-                              ? "bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)] hover:bg-[var(--danger)]/15 hover:text-[#F48387] hover:border-[var(--danger)]"
-                              : "bg-[var(--bg)] border-[var(--border)] text-[var(--text)] hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)] hover:border-[var(--accent)]"
+                              ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)] hover:bg-[var(--danger)]/15 hover:text-[var(--danger-text)] hover:border-[var(--danger)]"
+                              : "bg-[var(--bg)] border-[var(--border)] text-[var(--text)] hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] hover:border-[var(--primary)]"
                           }`}
                         >
                           {isSelected ? (

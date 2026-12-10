@@ -115,7 +115,7 @@ export default function HomePage() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-6 space-y-6 loop-fade-up">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs font-medium text-[var(--text-muted)]">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#6EE7A2]" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--grade-a-text)]" />
                 <span>อุปกรณ์คอมมือสองผ่านตรวจ Lab 32 จุด</span>
               </div>
 
@@ -165,7 +165,7 @@ export default function HomePage() {
                       LOOPCORE APEX X1 (Ryzen 7 9800X3D + RTX 4080 SUPER)
                     </div>
                   </div>
-                  <span className="font-mono text-lg font-bold text-[var(--accent)]">
+                  <span className="font-mono text-lg font-bold text-[var(--price)]">
                     ฿89,900
                   </span>
                 </div>
@@ -223,7 +223,7 @@ export default function HomePage() {
               <Link
                 key={tier.label}
                 href={`/pc-builder?budget=${tier.amount}`}
-                className="group loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] p-5 flex flex-col justify-between gap-2"
+                className="group loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] p-5 flex flex-col justify-between gap-2"
               >
                 <div className="font-mono text-2xl font-bold text-[var(--text)]">
                   งบ {tier.label}
@@ -255,7 +255,7 @@ export default function HomePage() {
           {!data ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] h-80 animate-pulse" />
+                <div key={i} className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] h-80 motion-safe:animate-pulse" />
               ))}
             </div>
           ) : (
@@ -296,7 +296,7 @@ export default function HomePage() {
         <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16 border-t border-[var(--border)]">
           <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-5 space-y-3">
-              <div className="inline-flex items-center gap-2 text-xs font-medium text-[#6EE7A2]">
+              <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--grade-a-text)]">
                 <RefreshCw className="w-4 h-4" />
                 <span>เทิร์นของเก่า รู้ราคาทันที</span>
               </div>
@@ -356,10 +356,10 @@ export default function HomePage() {
               <div className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="text-xs text-[var(--text-muted)]">ช่วงราคาประเมินเบื้องต้น</div>
-                  <div className="font-mono text-xl font-bold text-[var(--accent)]">
+                  <div className="font-mono text-xl font-bold text-[var(--price)]">
                     {formatTHB(estMin)} – {formatTHB(estMax)}
                   </div>
-                  <div className="text-xs text-[#6EE7A2]">
+                  <div className="text-xs text-[var(--grade-a-text)]">
                     เลือกรับเครดิตร้านได้สูงสุด {formatTHB(creditMax)} (+10% โบนัส)
                   </div>
                 </div>
@@ -432,7 +432,7 @@ export default function HomePage() {
                 key={r.id}
                 className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-5 space-y-3"
               >
-                <div className="flex items-center gap-1 text-[var(--accent)]">
+                <div className="flex items-center gap-1 text-[var(--grade-c-text)]">
                   {Array.from({ length: r.rating }).map((_, idx) => (
                     <Star key={idx} className="w-4 h-4 fill-current" />
                   ))}
@@ -441,7 +441,7 @@ export default function HomePage() {
                 <p className="text-xs text-[var(--text-muted)] leading-relaxed">{r.comment}</p>
                 <div className="pt-2 border-t border-[var(--border)] flex items-center justify-between text-xs">
                   <span className="text-[var(--text)] font-medium">{r.reviewer_name}</span>
-                  <span className="text-[#6EE7A2]">สั่งซื้อจริง</span>
+                  <span className="text-[var(--grade-a-text)]">สั่งซื้อจริง</span>
                 </div>
               </div>
             ))}

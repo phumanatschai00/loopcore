@@ -143,7 +143,7 @@ function ShopContent() {
               {Array.from({ length: 6 }).map((_, i) => (
                 <div
                   key={i}
-                  className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] h-80 animate-pulse"
+                  className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] h-80 motion-safe:animate-pulse"
                 />
               ))}
             </div>
@@ -184,7 +184,7 @@ function ShopContent() {
                     }}
                     className={`h-9 w-9 rounded-[var(--radius-btn)] text-sm font-semibold border transition cursor-pointer ${
                       page === pNum
-                        ? "bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)]"
+                        ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]"
                         : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--text-muted)]"
                     }`}
                   >

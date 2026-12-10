@@ -126,7 +126,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             aria-label={t("บันทึกในรายการโปรด", "Save to Wishlist")}
             className={`h-8 w-8 rounded-[var(--radius-btn)] border flex items-center justify-center loop-press hover:scale-105 cursor-pointer ${
               isWishlisted
-                ? "bg-[var(--danger)]/20 border-[var(--danger)]/60 text-[#F48387]"
+                ? "bg-[var(--danger)]/20 border-[var(--danger)]/60 text-[var(--danger-text)]"
                 : "bg-[var(--surface)]/85 border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
             }`}
           >
@@ -139,7 +139,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             aria-label={t("เปรียบเทียบสินค้า", "Compare Product")}
             className={`h-8 w-8 rounded-[var(--radius-btn)] border flex items-center justify-center loop-press hover:scale-105 cursor-pointer ${
               isCompared
-                ? "bg-[var(--grade-b)]/25 border-[var(--grade-b)] text-[#7DB8EC]"
+                ? "bg-[var(--grade-b)]/25 border-[var(--grade-b)] text-[var(--grade-b-text)]"
                 : "bg-[var(--surface)]/85 border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
             }`}
           >
@@ -164,7 +164,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           {/* 3. Product name */}
           <Link
             href={`/product/${product.slug}`}
-            className="block font-semibold text-sm sm:text-base text-[var(--text)] hover:text-[var(--accent)] transition line-clamp-2 leading-snug"
+            className="block font-semibold text-sm sm:text-base text-[var(--text)] hover:text-[var(--primary)] transition line-clamp-2 leading-snug"
           >
             {lang === "th" ? product.name_th : product.name}
           </Link>
@@ -178,7 +178,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         {/* 5. Price + Reference New Price + Secondary Add-to-Cart */}
         <div className="pt-3 border-t border-[var(--border)] space-y-2.5">
           <div className="flex items-baseline justify-between gap-2 flex-wrap">
-            <span className="font-mono text-lg font-bold text-[var(--accent)]">
+            <span className="font-mono text-lg font-bold text-[var(--price)]">
               {formatTHB(product.sale_price)}
             </span>
             {product.compare_at_price && product.compare_at_price > product.sale_price && (

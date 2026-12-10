@@ -10,11 +10,24 @@
   --color-surface-elevated: var(--surface-elevated);
   --color-text: var(--text);
   --color-text-muted: var(--text-muted);
+  --color-border-strong: var(--border-strong);
+  --color-price: var(--price);
+  --color-primary-hover: var(--primary-hover);
   --color-grade-a: var(--grade-a);
+  --color-grade-a-text: var(--grade-a-text);
+  --color-grade-a-bg: var(--grade-a-bg);
   --color-grade-b: var(--grade-b);
+  --color-grade-b-text: var(--grade-b-text);
+  --color-grade-b-bg: var(--grade-b-bg);
   --color-grade-c: var(--grade-c);
+  --color-grade-c-text: var(--grade-c-text);
+  --color-grade-c-bg: var(--grade-c-bg);
   --color-clearance: var(--clearance);
+  --color-clearance-text: var(--clearance-text);
+  --color-clearance-bg: var(--clearance-bg);
   --color-danger: var(--danger);
+  --color-danger-text: var(--danger-text);
+  --color-danger-bg: var(--danger-bg);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -55,16 +68,32 @@
   --border: #1F2A40;
   --text: #E6EAF2;
   --text-muted: #9AA4B8;
-  --accent: #FF6A1A;
-  --accent-hover: #FF8240;
-  --accent-foreground: #0B1220;
+  --accent: #1F2A40;
+  --accent-hover: #283652;
+  --accent-foreground: #E6EAF2;
+  --primary: #FF6A1A;
+  --primary-hover: #FF8240;
+  --primary-foreground: #0B1220;
+  --ring: #FF6A1A;
+  --price: var(--primary);
+  --border-strong: #64748B;
 
-  /* Muted Status Tokens (Badges & Alerts only) */
+  /* 3-Tier Status Tokens (Badges & Alerts only; -text >=4.5:1 AA on #0B1220 & #121A2B) */
   --grade-a: #3FA66B;
+  --grade-a-text: #6EE7A8;
+  --grade-a-bg: rgba(63, 166, 107, 0.14);
   --grade-b: #3B82C4;
+  --grade-b-text: #7CC0FF;
+  --grade-b-bg: rgba(59, 130, 196, 0.14);
   --grade-c: #C9962B;
+  --grade-c-text: #F0C45C;
+  --grade-c-bg: rgba(201, 150, 43, 0.14);
   --clearance: #6B7280;
+  --clearance-text: #B8C0CC;
+  --clearance-bg: rgba(107, 114, 128, 0.16);
   --danger: #E5484D;
+  --danger-text: #FF8085;
+  --danger-bg: rgba(229, 72, 77, 0.14);
 
   /* Strict 6-size Typography Scale */
   --fs-display: 2.5rem;   /* 40px */
@@ -95,20 +124,21 @@
   --card-foreground: var(--text);
   --popover: var(--surface-elevated);
   --popover-foreground: var(--text);
-  --primary: var(--accent);
-  --primary-foreground: var(--accent-foreground);
   --secondary: var(--surface-elevated);
   --secondary-foreground: var(--text);
   --muted: var(--surface);
   --muted-foreground: var(--text-muted);
   --destructive: var(--danger);
   --input: var(--border);
-  --ring: var(--accent);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
   html {
     scroll-behavior: smooth;
@@ -179,14 +209,14 @@
 
 /* Button Hierarchy Utilities (1 Orange CTA per section) */
 .btn-primary {
-  background-color: var(--accent);
-  color: var(--accent-foreground);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
   border-radius: var(--radius-btn);
   font-weight: 600;
   transition: background-color 150ms ease;
 }
 .btn-primary:hover {
-  background-color: var(--accent-hover);
+  background-color: var(--primary-hover);
 }
 
 .btn-secondary {
@@ -209,29 +239,29 @@
   text-underline-offset: 4px;
 }
 .btn-tertiary:hover {
-  color: var(--accent);
+  color: var(--primary);
   text-decoration: underline;
 }
 
 /* Muted Status Badges (Badges & Alerts only) */
 .badge-grade-a {
-  background-color: color-mix(in srgb, var(--grade-a) 15%, transparent);
-  color: #6EE7A2;
+  background-color: var(--grade-a-bg);
+  color: var(--grade-a-text);
   border: 1px solid color-mix(in srgb, var(--grade-a) 40%, transparent);
 }
 .badge-grade-b {
-  background-color: color-mix(in srgb, var(--grade-b) 15%, transparent);
-  color: #7DB8EC;
+  background-color: var(--grade-b-bg);
+  color: var(--grade-b-text);
   border: 1px solid color-mix(in srgb, var(--grade-b) 40%, transparent);
 }
 .badge-grade-c {
-  background-color: color-mix(in srgb, var(--grade-c) 15%, transparent);
-  color: #E5BA58;
+  background-color: var(--grade-c-bg);
+  color: var(--grade-c-text);
   border: 1px solid color-mix(in srgb, var(--grade-c) 40%, transparent);
 }
 .badge-clearance {
-  background-color: color-mix(in srgb, var(--clearance) 18%, transparent);
-  color: #CBD2DC;
+  background-color: var(--clearance-bg);
+  color: var(--clearance-text);
   border: 1px solid color-mix(in srgb, var(--clearance) 45%, transparent);
 }
 .badge-new {
@@ -240,8 +270,8 @@
   border: 1px solid var(--border);
 }
 .badge-danger {
-  background-color: color-mix(in srgb, var(--danger) 15%, transparent);
-  color: #F48387;
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
   border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
 }
 
@@ -284,17 +314,6 @@
   }
 }
 
-@keyframes loopPulseSoft {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.72;
-    transform: scale(1.06);
-  }
-}
-
 @keyframes loopSlideRight {
   from {
     opacity: 0;
@@ -317,16 +336,14 @@
   }
 }
 
-@keyframes loopBlurIn {
+@keyframes loopImageSwap {
   from {
     opacity: 0;
     transform: scale(0.985);
-    filter: blur(4px);
   }
   to {
     opacity: 1;
     transform: scale(1);
-    filter: blur(0);
   }
 }
 
@@ -367,15 +384,6 @@
   }
 }
 
-@keyframes loopBeacon {
-  0%, 100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 0%, transparent);
-  }
-}
-
 .loop-fade-up {
   animation: loopFadeUp 380ms var(--ease-smooth) both;
 }
@@ -396,8 +404,8 @@
   animation: loopStepAdvance 280ms var(--ease-smooth) both;
 }
 
-.loop-blur-in {
-  animation: loopBlurIn 320ms var(--ease-smooth) both;
+.loop-image-swap {
+  animation: loopImageSwap 240ms var(--ease-smooth) both;
 }
 
 .loop-pill-pop {
@@ -410,10 +418,6 @@
 
 .loop-admin-enter {
   animation: loopAdminEnter 160ms ease-out both;
-}
-
-.loop-beacon {
-  animation: loopBeacon 2s ease-in-out infinite;
 }
 
 .loop-link-underline {
@@ -481,11 +485,10 @@
   .loop-drawer-in,
   .loop-slide-right,
   .loop-step-advance,
-  .loop-blur-in,
+  .loop-image-swap,
   .loop-pill-pop,
   .loop-dock-up,
-  .loop-admin-enter,
-  .loop-beacon {
+  .loop-admin-enter {
     animation: none !important;
   }
   .loop-card-hover,

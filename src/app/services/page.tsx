@@ -358,7 +358,7 @@ function ServicesContent() {
                     setSearchQuery(sample);
                     runTrackingSearch(sample);
                   }}
-                  className="px-2.5 py-1 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--accent)] font-mono text-[var(--text)] cursor-pointer"
+                  className="px-2.5 py-1 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--border-strong)] font-mono text-[var(--text)] cursor-pointer"
                 >
                   {sample}
                 </button>
@@ -383,7 +383,7 @@ function ServicesContent() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-bold text-[var(--accent)]">
+                        <span className="font-mono text-sm text-[var(--text)] font-semibold">
                           {rec.code}
                         </span>
                         <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold badge-grade-b">
@@ -406,7 +406,7 @@ function ServicesContent() {
                       <div className="font-semibold text-[var(--text)]">{rec.title}</div>
                       <p className="text-xs text-[var(--text-muted)] mt-0.5">{rec.subtitle}</p>
                       {rec.warrantyRouting && (
-                        <p className="text-xs text-[#6EE7A2] mt-1">
+                        <p className="text-xs text-[var(--grade-a-text)] mt-1">
                           แนวทางดำเนินการ: {rec.warrantyRouting.actionTh}
                         </p>
                       )}
@@ -437,7 +437,7 @@ function ServicesContent() {
               onClick={() => setActiveTab("claim")}
               className={`loop-press px-4 py-2.5 rounded-[var(--radius-btn)] text-sm font-semibold border cursor-pointer ${
                 activeTab === "claim"
-                  ? "loop-pill-pop bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)]"
+                  ? "loop-pill-pop bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)]"
                   : "bg-[var(--surface)] text-[var(--text-muted)] border-[var(--border)]"
               }`}
             >
@@ -448,7 +448,7 @@ function ServicesContent() {
               onClick={() => setActiveTab("booking")}
               className={`loop-press px-4 py-2.5 rounded-[var(--radius-btn)] text-sm font-semibold border cursor-pointer ${
                 activeTab === "booking"
-                  ? "loop-pill-pop bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)]"
+                  ? "loop-pill-pop bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)]"
                   : "bg-[var(--surface)] text-[var(--text-muted)] border-[var(--border)]"
               }`}
             >
@@ -463,7 +463,7 @@ function ServicesContent() {
                 className="lg:col-span-7 rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-4"
               >
                 <h2 className="type-h2 text-[var(--text)] flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-[#6EE7A2]" />
+                  <ShieldCheck className="w-5 h-5 text-[var(--grade-a-text)]" />
                   <span>เปิดใบแจ้งเคลม (Auto Warranty Routing)</span>
                 </h2>
 
@@ -574,11 +574,11 @@ function ServicesContent() {
                               setSearchQuery(c.claim_code);
                               runTrackingSearch(c.claim_code);
                             }}
-                            className="font-mono text-xs font-bold text-[#7DB8EC] hover:underline cursor-pointer"
+                            className="font-mono text-xs font-bold text-[var(--grade-b-text)] hover:underline cursor-pointer"
                           >
                             {c.claim_code}
                           </button>
-                          <span className="text-[11px] font-semibold text-[#6EE7A2]">
+                          <span className="text-[11px] font-semibold text-[var(--grade-a-text)]">
                             {WORK_STATUS_LABELS[c.work_status]?.labelTh || c.work_status}
                           </span>
                         </div>
@@ -598,7 +598,7 @@ function ServicesContent() {
                 className="lg:col-span-7 rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-5"
               >
                 <h2 className="type-h2 text-[var(--text)] flex items-center gap-2">
-                  <Cpu className="w-5 h-5 text-[var(--accent)]" />
+                  <Cpu className="w-5 h-5 text-[var(--text)]" />
                   <span>จองคิวบริการประกอบ / ซ่อม / อัปเกรด / แฟลช BIOS</span>
                 </h2>
 
@@ -613,7 +613,7 @@ function ServicesContent() {
                         onClick={() => setServiceType(opt.id)}
                         className={`p-3.5 rounded-[var(--radius-btn)] text-left border transition cursor-pointer ${
                           active
-                            ? "bg-[var(--accent)]/15 border-[var(--accent)] text-[var(--text)]"
+                            ? "bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
                             : "bg-[var(--bg)] border-[var(--border)] text-[var(--text-muted)]"
                         }`}
                       >
@@ -623,7 +623,7 @@ function ServicesContent() {
                         <div className="text-[11px] text-[var(--text-muted)] mt-1">
                           {lang === "th" ? opt.descTh : opt.descEn}
                         </div>
-                        <div className="text-[11px] font-mono text-[#6EE7A2] mt-1.5">
+                        <div className="text-[11px] font-mono text-[var(--grade-a-text)] mt-1.5">
                           {opt.priceHint}
                         </div>
                       </button>
@@ -670,7 +670,7 @@ function ServicesContent() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label className="text-xs text-[var(--text-muted)] flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-[#7DB8EC]" />
+                      <Calendar className="w-3.5 h-3.5 text-[var(--grade-b-text)]" />
                       วันนัดหมาย
                     </label>
                     <input
@@ -683,7 +683,7 @@ function ServicesContent() {
                   </div>
                   <div>
                     <label className="text-xs text-[var(--text-muted)] flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-[var(--accent)]" />
+                      <Clock className="w-3.5 h-3.5 text-[var(--text)]" />
                       ช่วงเวลา
                     </label>
                     <select
@@ -710,8 +710,8 @@ function ServicesContent() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  <label className="px-4 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-dashed border-[var(--border)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text)] inline-flex items-center gap-2 cursor-pointer">
-                    <Upload className="w-4 h-4 text-[var(--accent)]" />
+                  <label className="px-4 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-dashed border-[var(--border)] hover:border-[var(--border-strong)] text-xs font-semibold text-[var(--text)] inline-flex items-center gap-2 cursor-pointer">
+                    <Upload className="w-4 h-4 text-[var(--text)]" />
                     <span>อัปโหลดรูปอาการ / ตัวเครื่อง</span>
                     <input type="file" accept="image/*" onChange={handleUpload} className="hidden" />
                   </label>
@@ -756,11 +756,11 @@ function ServicesContent() {
                               setSearchQuery(r.repair_code);
                               runTrackingSearch(r.repair_code);
                             }}
-                            className="font-mono text-xs font-bold text-[#7DB8EC] hover:underline cursor-pointer"
+                            className="font-mono text-xs font-bold text-[var(--grade-b-text)] hover:underline cursor-pointer"
                           >
                             {r.repair_code}
                           </button>
-                          <span className="text-[11px] font-semibold text-[#6EE7A2]">
+                          <span className="text-[11px] font-semibold text-[var(--grade-a-text)]">
                             {REPAIR_STATUS_LABELS[r.status]?.[lang] || r.status}
                           </span>
                         </div>
@@ -784,7 +784,7 @@ function ServicesContent() {
                               variant="outline"
                               size="sm"
                               onClick={() => handleQuoteDecision(r.id, false)}
-                              className="cursor-pointer text-xs text-[#F48387]"
+                              className="cursor-pointer text-xs text-[var(--danger-text)]"
                             >
                               ยกเลิกซ่อม
                             </Button>

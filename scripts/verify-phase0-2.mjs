@@ -51,7 +51,7 @@ async function run() {
   const forbiddenPatterns = [
     /DBD Registered/i,
     /Tech Hub/i,
-    /081-234-5678/,
+    /081-?234-?5678/,
     /02-099-8899/,
     /088-2-99104-5/,
     /0105566099123/,

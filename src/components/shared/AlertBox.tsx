@@ -21,25 +21,25 @@ const VARIANT_CONFIG: Record<
     icon: Info,
     container:
       "bg-[color-mix(in_srgb,var(--grade-b)_12%,var(--surface))] border-[color-mix(in_srgb,var(--grade-b)_40%,transparent)] text-[var(--text)]",
-    titleColor: "text-[#7DB8EC]",
+    titleColor: "text-[var(--grade-b-text)]",
   },
   success: {
     icon: CheckCircle2,
     container:
       "bg-[color-mix(in_srgb,var(--grade-a)_12%,var(--surface))] border-[color-mix(in_srgb,var(--grade-a)_40%,transparent)] text-[var(--text)]",
-    titleColor: "text-[#6EE7A2]",
+    titleColor: "text-[var(--grade-a-text)]",
   },
   warning: {
     icon: AlertTriangle,
     container:
       "bg-[color-mix(in_srgb,var(--grade-c)_12%,var(--surface))] border-[color-mix(in_srgb,var(--grade-c)_40%,transparent)] text-[var(--text)]",
-    titleColor: "text-[#E5BA58]",
+    titleColor: "text-[var(--grade-c-text)]",
   },
   error: {
     icon: AlertCircle,
     container:
       "bg-[color-mix(in_srgb,var(--danger)_12%,var(--surface))] border-[color-mix(in_srgb,var(--danger)_40%,transparent)] text-[var(--text)]",
-    titleColor: "text-[#F48387]",
+    titleColor: "text-[var(--danger-text)]",
   },
 };
 

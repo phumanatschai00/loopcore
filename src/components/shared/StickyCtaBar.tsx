@@ -27,14 +27,14 @@ export function StickyCtaBar({
   return (
     <div
       className={cn(
-        "loop-dock-up lg:hidden fixed bottom-0 inset-x-0 z-40 no-print border-t border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md px-4 py-3",
+        "loop-dock-up lg:hidden fixed bottom-0 inset-x-0 z-40 no-print border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3",
         className
       )}
     >
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-[11px] text-[var(--text-muted)] truncate">{priceLabel}</div>
-          <div className="text-lg font-mono font-bold text-[var(--accent)] leading-tight">
+          <div className="text-lg font-mono font-bold text-[var(--price)] leading-tight">
             {formatTHB(price)}
           </div>
           {sublabel && (

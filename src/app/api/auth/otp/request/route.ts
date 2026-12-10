@@ -11,7 +11,7 @@ const requestSchema = z.object({
   phone: z
     .string()
     .transform((v) => v.replace(/[\s-]/g, ""))
-    .refine((v) => /^0[0-9]{8,9}$/.test(v), "กรุณากรอกเบอร์โทรศัพท์ไทยให้ถูกต้อง (เช่น 0812345678)"),
+    .refine((v) => /^0[0-9]{8,9}$/.test(v), "กรอกเบอร์มือถือ 10 หลัก ขึ้นต้นด้วย 06, 08 หรือ 09"),
   purpose: z.enum(["login", "verify"]).default("login"),
 });
 

@@ -442,7 +442,7 @@ export default function AccountPage() {
       <div className="min-h-screen flex flex-col">
         <StoreNavbar />
         <div className="flex-1 max-w-4xl mx-auto p-12 w-full">
-          <div className="loop-glass rounded-3xl h-80 animate-pulse" />
+          <div className="loop-glass rounded-3xl h-80 motion-safe:animate-pulse" />
         </div>
         <StoreFooter />
       </div>
@@ -468,7 +468,7 @@ export default function AccountPage() {
                   type="button"
                   onClick={() => setAuthTab(tab.id as typeof authTab)}
                   className={`flex-1 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    authTab === tab.id ? "bg-[var(--accent)] text-[var(--accent-foreground)]" : "text-[var(--text-muted)]"
+                    authTab === tab.id ? "bg-[var(--surface-elevated)] text-[var(--text)]" : "text-[var(--text-muted)]"
                   }`}
                 >
                   {tab.label}
@@ -525,7 +525,7 @@ export default function AccountPage() {
                       variant="outline"
                       disabled={authBusy}
                       onClick={() => handleSocialSandboxLogin("line")}
-                      className="h-10 border-[var(--grade-a)]/50 text-[#6EE7A2] cursor-pointer"
+                      className="h-10 border-[var(--grade-a)]/50 text-[var(--grade-a-text)] cursor-pointer"
                     >
                       เข้าสู่ระบบด้วย LINE
                     </Button>
@@ -641,7 +641,7 @@ export default function AccountPage() {
                 <button
                   type="submit"
                   disabled={authBusy}
-                  className="w-full py-3 rounded-xl bg-[var(--grade-a)] text-[var(--accent-foreground)] font-bold text-sm cursor-pointer"
+                  className="w-full py-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-bold text-sm cursor-pointer"
                 >
                   {t("สมัครสมาชิกและรับ 100 คะแนน", "Register & Get 100 Points")}
                 </button>
@@ -652,7 +652,7 @@ export default function AccountPage() {
               <div className="space-y-5">
                 <form onSubmit={handleRequestReset} className="space-y-3">
                   <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                    <KeyRound className="w-5 h-5 text-[#7DB8EC]" />
+                    <KeyRound className="w-5 h-5 text-[var(--grade-b-text)]" />
                     {t("ขอรหัสรีเซ็ตรหัสผ่าน", "Request Password Reset Code")}
                   </h2>
                   <div className="flex gap-2">
@@ -669,7 +669,7 @@ export default function AccountPage() {
                     </button>
                   </div>
                   {demoTokenHint && (
-                    <div className="p-3 rounded-xl bg-[var(--grade-a)]/15 border border-[var(--grade-a)]/40 text-xs text-[#6EE7A2] font-mono">
+                    <div className="p-3 rounded-xl bg-[var(--grade-a)]/15 border border-[var(--grade-a)]/40 text-xs text-[var(--grade-a-text)] font-mono">
                       Reset Token: <strong>{demoTokenHint}</strong>
                     </div>
                   )}
@@ -692,7 +692,7 @@ export default function AccountPage() {
                     placeholder={t("รหัสผ่านใหม่", "New Password")}
                     className="w-full px-3 py-2 rounded-xl bg-[var(--bg)] border border-white/15 text-sm text-white"
                   />
-                  <button type="submit" className="w-full py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] text-sm font-bold cursor-pointer">
+                  <button type="submit" className="w-full py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-sm font-bold cursor-pointer">
                     {t("ยืนยันเปลี่ยนรหัสผ่าน", "Update Password")}
                   </button>
                 </form>
@@ -703,7 +703,7 @@ export default function AccountPage() {
           {/* 1-Click RBAC Role Switcher Demo Box */}
           <div className="lg:col-span-5 loop-glass rounded-3xl p-6 space-y-4 border border-[var(--grade-b)]/30">
             <div>
-              <span className="text-xs font-mono text-[#7DB8EC] uppercase">บัญชีทดลองใช้งาน (Demo)</span>
+              <span className="text-xs font-mono text-[var(--grade-b-text)] uppercase">บัญชีทดลองใช้งาน (Demo)</span>
               <h2 className="text-lg font-bold text-white mt-0.5">
                 {t("ทดสอบระบบทุกบทบาท (RBAC)", "1-Click Role Demo Login")}
               </h2>
@@ -728,8 +728,8 @@ export default function AccountPage() {
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                       acc.role === "staff"
-                        ? "bg-[var(--grade-b)]/20 text-[#7DB8EC]"
-                        : "bg-[var(--accent)]/20 text-[var(--accent)]"
+                        ? "bg-[var(--grade-b)]/20 text-[var(--grade-b-text)]"
+                        : "bg-[var(--surface-elevated)] text-[var(--text)] border border-[var(--border-strong)]"
                     }`}
                   >
                     {acc.role === "staff" ? "ADMIN" : "MEMBER"}
@@ -754,13 +754,13 @@ export default function AccountPage() {
         {/* Member Header Banner */}
         <section className="loop-glass-elevated rounded-3xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <div className="h-16 w-16 rounded-2xl bg-[var(--accent)]/20 border border-[var(--accent)]/40 flex items-center justify-center text-[var(--accent)]">
+            <div className="h-16 w-16 rounded-2xl bg-[var(--surface-elevated)] border border-[var(--border-strong)] flex items-center justify-center text-[var(--text)]">
               <User className="w-8 h-8" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl sm:text-2xl font-bold text-white">{user.fullName}</h1>
-                <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-bold">
+                <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface-elevated)] text-[var(--text)] border border-[var(--border-strong)] text-xs font-bold">
                   {user.tier || user.roleName}
                 </span>
               </div>
@@ -773,17 +773,17 @@ export default function AccountPage() {
           <div className="flex flex-wrap items-center gap-3">
             <div className="px-4 py-2.5 rounded-2xl bg-[var(--bg)] border border-white/10">
               <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
-                <Award className="w-3.5 h-3.5 text-[var(--accent)]" />
+                <Award className="w-3.5 h-3.5 text-[var(--grade-c-text)]" />
                 {t("คะแนนสะสม", "Loyalty Points")}
               </div>
               <div className="text-lg font-bold text-white font-mono">{user.points.toLocaleString()}</div>
             </div>
             <div className="px-4 py-2.5 rounded-2xl bg-[var(--bg)] border border-[var(--grade-a)]/30">
               <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
-                <Coins className="w-3.5 h-3.5 text-[#6EE7A2]" />
+                <Coins className="w-3.5 h-3.5 text-[var(--grade-a-text)]" />
                 Trade-in Credit
               </div>
-              <div className="text-lg font-bold text-[#6EE7A2] font-mono">{formatTHB(user.tradeInCredit)}</div>
+              <div className="text-lg font-bold text-[var(--grade-a-text)] font-mono">{formatTHB(user.tradeInCredit)}</div>
             </div>
             {isStaff && (
               <Link
@@ -826,7 +826,7 @@ export default function AccountPage() {
                 onClick={() => setActiveTab(tab.id as typeof activeTab)}
                 className={`loop-press px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border cursor-pointer ${
                   activeTab === tab.id
-                    ? "loop-pill-pop bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)]"
+                    ? "loop-pill-pop bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)]"
                     : "bg-[var(--surface-elevated)] text-[var(--text)] border-white/10 hover:border-white/30"
                 }`}
               >
@@ -851,7 +851,7 @@ export default function AccountPage() {
                     <div key={o.id} className="rounded-2xl bg-[var(--bg)] border border-white/10 p-4 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-3">
-                          <span className="font-mono font-bold text-[var(--accent)]">{o.order_number}</span>
+                          <span className="font-mono text-[var(--text)] font-semibold">{o.order_number}</span>
                           <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${st.color}`}>
                             {st[lang]}
                           </span>
@@ -875,7 +875,7 @@ export default function AccountPage() {
                         <button
                           type="button"
                           onClick={() => window.print()}
-                          className="inline-flex items-center gap-1 text-[#7DB8EC] hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-[var(--grade-b-text)] hover:underline cursor-pointer"
                         >
                           <Printer className="w-3.5 h-3.5" />
                           {t("พิมพ์ใบสั่งซื้อ", "Print")}
@@ -892,12 +892,12 @@ export default function AccountPage() {
             <div className="space-y-4">
               <div className="flex justify-between items-center">
                 <h2 className="text-lg font-bold text-white">{t("ประวัติงานซ่อมและประกอบคอม", "Repairs & Services")}</h2>
-                <Link href="/services" className="text-xs font-bold text-[var(--accent)] hover:underline">+ {t("จองบริการใหม่", "Book Service")}</Link>
+                <Link href="/services" className="text-xs font-bold text-[var(--text)] hover:text-[var(--primary)] hover:underline">+ {t("จองบริการใหม่", "Book Service")}</Link>
               </div>
               {(overview?.repairs ?? []).map((r) => (
                 <div key={r.id} className="rounded-2xl bg-[var(--bg)] border border-white/10 p-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="font-mono text-xs text-[#7DB8EC] font-bold">{r.repair_code}</div>
+                    <div className="font-mono text-xs text-[var(--grade-b-text)] font-bold">{r.repair_code}</div>
                     <div className="font-bold text-sm text-white">{r.device_description}</div>
                     <div className="text-xs text-[var(--text-muted)]">{formatDate(r.appointment_date, lang)} • {r.appointment_slot}</div>
                   </div>
@@ -905,7 +905,7 @@ export default function AccountPage() {
                     <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${REPAIR_STATUS_LABELS[r.status]?.color || ""}`}>
                       {REPAIR_STATUS_LABELS[r.status]?.[lang]}
                     </span>
-                    <div className="font-mono font-bold text-sm text-[#6EE7A2] mt-1">{formatTHB(r.quoted_total)}</div>
+                    <div className="font-mono font-bold text-sm text-[var(--grade-a-text)] mt-1">{formatTHB(r.quoted_total)}</div>
                   </div>
                 </div>
               ))}
@@ -916,12 +916,12 @@ export default function AccountPage() {
             <div className="space-y-4">
               <div className="flex justify-between items-center">
                 <h2 className="text-lg font-bold text-white">{t("ประวัติคำขอ Trade-in", "Trade-in Requests")}</h2>
-                <Link href="/trade-in" className="text-xs font-bold text-[var(--accent)] hover:underline">+ {t("ส่งประเมินใหม่", "New Trade-in")}</Link>
+                <Link href="/trade-in" className="text-xs font-bold text-[var(--text)] hover:text-[var(--primary)] hover:underline">+ {t("ส่งประเมินใหม่", "New Trade-in")}</Link>
               </div>
               {(overview?.tradeIns ?? []).map((ti) => (
                 <div key={ti.id} className="rounded-2xl bg-[var(--bg)] border border-white/10 p-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="font-mono text-xs text-[var(--accent)] font-bold">{ti.request_number}</div>
+                    <div className="font-mono text-xs text-[var(--text)] font-semibold">{ti.request_number}</div>
                     <div className="font-bold text-sm text-white">
                       {ti.items?.[0]?.brand} {ti.items?.[0]?.model}
                     </div>
@@ -931,7 +931,7 @@ export default function AccountPage() {
                       {TRADE_IN_STATUS_LABELS[ti.status]?.[lang]}
                     </span>
                     {ti.offered_credit_price && (
-                      <div className="text-xs font-mono text-[#6EE7A2] mt-1">
+                      <div className="text-xs font-mono text-[var(--grade-a-text)] mt-1">
                         Credit: {formatTHB(ti.offered_credit_price)}
                       </div>
                     )}
@@ -945,7 +945,7 @@ export default function AccountPage() {
             <div className="space-y-4">
               <div className="flex justify-between items-center">
                 <h2 className="text-lg font-bold text-white">{t("ชุดสเปกคอมที่บันทึกไว้", "Saved PC Builds")}</h2>
-                <Link href="/pc-builder" className="text-xs font-bold text-[#7DB8EC] hover:underline">+ {t("เปิด PC Builder", "Open PC Builder")}</Link>
+                <Link href="/pc-builder" className="text-xs font-bold text-[var(--grade-b-text)] hover:underline">+ {t("เปิด PC Builder", "Open PC Builder")}</Link>
               </div>
               {(overview?.pcBuilds ?? []).map((b) => (
                 <div key={b.id} className="rounded-2xl bg-[var(--bg)] border border-white/10 p-4 flex justify-between items-center">
@@ -953,7 +953,7 @@ export default function AccountPage() {
                     <div className="font-bold text-white">{b.build_name}</div>
                     <div className="text-xs text-[var(--text-muted)]">{b.estimated_wattage}W • Status: {b.status}</div>
                   </div>
-                  <div className="font-mono font-bold text-[var(--accent)]">{formatTHB(b.total_price)}</div>
+                  <div className="font-mono font-bold text-[var(--price)]">{formatTHB(b.total_price)}</div>
                 </div>
               ))}
             </div>
@@ -965,7 +965,7 @@ export default function AccountPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {(overview?.warranties ?? []).map((w) => (
                   <div key={w.id} className="rounded-2xl bg-[var(--bg)] border border-[var(--grade-a)]/30 p-4 space-y-1">
-                    <div className="font-mono text-xs text-[#6EE7A2] font-bold">{w.warranty_code}</div>
+                    <div className="font-mono text-xs text-[var(--grade-a-text)] font-bold">{w.warranty_code}</div>
                     <div className="font-bold text-sm text-white">{w.product_name_th}</div>
                     <div className="text-xs text-[var(--text-muted)]">SN: {w.serial_number || "-"} • {t("หมดอายุ", "Expires")}: {formatDate(w.expires_at, lang)}</div>
                   </div>
@@ -973,13 +973,13 @@ export default function AccountPage() {
               </div>
               <div className="pt-3 border-t border-white/10 space-y-2">
                 <div className="text-sm font-bold text-white flex items-center gap-1.5">
-                  <Tag className="w-4 h-4 text-[var(--accent)]" />
+                  <Tag className="w-4 h-4 text-[var(--text)]" />
                   {t("คูปองส่วนลดที่ใช้ได้", "Available Coupons")}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {(overview?.coupons ?? []).map((c) => (
                     <div key={c.code} className="rounded-xl bg-[var(--bg)] border border-white/10 p-3 text-xs">
-                      <div className="font-mono font-bold text-[var(--accent)]">{c.code}</div>
+                      <div className="font-mono text-[var(--text)] font-semibold">{c.code}</div>
                       <div className="text-[var(--text-muted)] mt-1">{c.description}</div>
                     </div>
                   ))}
@@ -993,11 +993,11 @@ export default function AccountPage() {
               <h2 className="text-lg font-bold text-white">Wishlist</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                 {(overview?.wishlist ?? []).map((w) => (
-                  <Link key={w.id} href={`/product/${w.slug}`} className="rounded-2xl bg-[var(--bg)] border border-white/10 p-3 flex items-center gap-3 hover:border-[var(--accent)]/50">
+                  <Link key={w.id} href={`/product/${w.slug}`} className="rounded-2xl bg-[var(--bg)] border border-white/10 p-3 flex items-center gap-3 hover:border-[var(--border-strong)]">
                     <img src={w.image_url} alt={w.name_th} className="w-16 h-16 rounded-xl object-cover" />
                     <div className="min-w-0">
                       <div className="font-bold text-sm text-white truncate">{w.name_th}</div>
-                      <div className="font-mono text-sm text-[var(--accent)] font-bold">{formatTHB(w.sale_price)}</div>
+                      <div className="font-mono text-sm text-[var(--price)] font-bold">{formatTHB(w.sale_price)}</div>
                     </div>
                   </Link>
                 ))}
@@ -1035,7 +1035,7 @@ export default function AccountPage() {
                   <input value={newAddrProvince} onChange={(e) => setNewAddrProvince(e.target.value)} required placeholder="จังหวัด" className="px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-white/15 text-xs text-white" />
                   <input value={newAddrZip} onChange={(e) => setNewAddrZip(e.target.value)} required placeholder="รหัสไปรษณีย์" className="px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-white/15 text-xs text-white" />
                 </div>
-                <button type="submit" className="px-4 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-bold cursor-pointer">
+                <button type="submit" className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-xs font-bold cursor-pointer">
                   {t("บันทึกที่อยู่", "Save Address")}
                 </button>
               </form>
@@ -1060,7 +1060,7 @@ export default function AccountPage() {
                     ยกเลิกเชื่อมต่อ LINE
                   </Button>
                 ) : (
-                  <Button type="button" variant="outline" size="sm" onClick={() => toggleLineLink(true)} className="border-[var(--grade-a)]/50 text-[#6EE7A2] cursor-pointer">
+                  <Button type="button" variant="outline" size="sm" onClick={() => toggleLineLink(true)} className="border-[var(--grade-a)]/50 text-[var(--grade-a-text)] cursor-pointer">
                     ผูกบัญชี LINE รับแจ้งเตือน
                   </Button>
                 )}
@@ -1068,7 +1068,7 @@ export default function AccountPage() {
 
               <div className="flex justify-between items-center">
                 <h2 className="text-lg font-bold text-white">{t("การแจ้งเตือนทั้งหมด", "Notifications")}</h2>
-                <button type="button" onClick={markNotifsRead} className="text-xs font-bold text-[#6EE7A2] hover:underline inline-flex items-center gap-1 cursor-pointer">
+                <button type="button" onClick={markNotifsRead} className="text-xs font-bold text-[var(--grade-a-text)] hover:underline inline-flex items-center gap-1 cursor-pointer">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   {t("อ่านทั้งหมดแล้ว", "Mark all read")}
                 </button>
@@ -1077,7 +1077,7 @@ export default function AccountPage() {
                 <div key={n.id} className={`rounded-xl p-3.5 border ${n.is_read ? "bg-[var(--bg)]/60 border-white/8" : "bg-[var(--grade-b)]/10 border-[var(--grade-b)]/35"}`}>
                   <div className="font-bold text-sm text-white">{n.title}</div>
                   <div className="text-xs text-[var(--text-muted)] mt-0.5">{n.message}</div>
-                  <div className="text-[10px] text-[#6E88AA] mt-1">{formatDateTime(n.created_at, lang)}</div>
+                  <div className="text-[10px] text-[var(--text-muted)] mt-1">{formatDateTime(n.created_at, lang)}</div>
                 </div>
               ))}
             </div>
@@ -1094,7 +1094,7 @@ export default function AccountPage() {
                 <label className="text-xs text-[var(--text-muted)]">{t("เบอร์โทรศัพท์", "Phone")}</label>
                 <input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} className="w-full mt-1 px-3 py-2.5 rounded-xl bg-[var(--bg)] border border-white/15 text-sm text-white" />
               </div>
-              <button type="submit" className="px-5 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] text-sm font-bold cursor-pointer">
+              <button type="submit" className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-sm font-bold cursor-pointer">
                 {t("บันทึกการเปลี่ยนแปลง", "Save Profile")}
               </button>
             </form>

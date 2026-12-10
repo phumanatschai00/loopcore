@@ -310,10 +310,10 @@ export default function TradeInPage() {
           {user && (
             <div className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--grade-a)]/40 px-5 py-4 shrink-0">
               <div className="text-xs text-[var(--text-muted)] flex items-center gap-1.5">
-                <Coins className="w-4 h-4 text-[#6EE7A2]" />
+                <Coins className="w-4 h-4 text-[var(--grade-a-text)]" />
                 {t("ยอดเครดิตร้านของคุณ", "Available Store Credit")}
               </div>
-              <div className="text-2xl font-bold text-[#6EE7A2] font-mono mt-1">
+              <div className="text-2xl font-bold text-[var(--grade-a-text)] font-mono mt-1">
                 {formatTHB(user.tradeInCredit)}
               </div>
             </div>
@@ -328,7 +328,7 @@ export default function TradeInPage() {
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="type-h2 text-[var(--text)] flex items-center gap-2">
-                <RefreshCw className="w-5 h-5 text-[var(--accent)]" />
+                <RefreshCw className="w-5 h-5 text-[var(--text)]" />
                 {t("ขั้นตอนส่งเทิร์นของเก่า", "Trade-in Submission Form")}
               </h2>
               <span className="text-xs font-mono text-[var(--text-muted)]">ขั้นตอน 1–5</span>
@@ -429,7 +429,7 @@ export default function TradeInPage() {
                       type="checkbox"
                       checked={hasBox}
                       onChange={(e) => setHasBox(e.target.checked)}
-                      className="accent-[var(--accent)]"
+                      className="accent-[var(--primary)]"
                     />
                     <span>มีกล่องเดิม (+5% มูลค่า)</span>
                   </label>
@@ -438,7 +438,7 @@ export default function TradeInPage() {
                       type="checkbox"
                       checked={hasReceipt}
                       onChange={(e) => setHasReceipt(e.target.checked)}
-                      className="accent-[var(--accent)]"
+                      className="accent-[var(--primary)]"
                     />
                     <span>มีใบเสร็จ / ประกันเหลือ (+3%)</span>
                   </label>
@@ -448,7 +448,7 @@ export default function TradeInPage() {
               {/* Instant Price Range Preview */}
               <div
                 key={`${liveEstimate.estimatedMin}-${liveEstimate.creditMax}`}
-                className="loop-pill-pop rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--accent)]/40 p-4 space-y-2"
+                className="loop-pill-pop rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border-strong)] p-4 space-y-2"
               >
                 <div className="text-xs font-semibold text-[var(--text-muted)]">
                   2. ช่วงราคาประเมินเบื้องต้นทันที
@@ -461,10 +461,10 @@ export default function TradeInPage() {
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-[#6EE7A2]">
+                    <div className="text-[11px] text-[var(--grade-a-text)]">
                       รับเป็นเครดิตร้าน (+{liveEstimate.bonusPercent}% สูงสุด 10%)
                     </div>
-                    <div className="font-mono text-lg font-bold text-[#6EE7A2]">
+                    <div className="font-mono text-lg font-bold text-[var(--grade-a-text)]">
                       {formatTHB(liveEstimate.creditMin)}–{formatTHB(liveEstimate.creditMax)}
                     </div>
                   </div>
@@ -472,7 +472,7 @@ export default function TradeInPage() {
                 <p className="text-[11px] text-[var(--text-muted)]">
                   * ราคาสุดท้ายยืนยันหลังร้านตรวจสภาพจริง หากไม่ตรงตามที่แจ้ง ร้านจะเสนอราคาใหม่ให้คุณเลือกยอมรับหรือขอรับของคืนได้
                   {" • "}
-                  <Link href="/services?tab=booking&service=bios_flash" className="text-[var(--accent)] underline">
+                  <Link href="/services?tab=booking&service=bios_flash" className="text-[var(--text)] underline hover:text-[var(--primary)]">
                     ต้องการซ่อมหรือแฟลช BIOS เมนบอร์ด? ไปที่หน้าบริการซ่อม
                   </Link>
                 </p>
@@ -520,8 +520,8 @@ export default function TradeInPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <label className="px-4 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-dashed border-[var(--border)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text)] inline-flex items-center gap-2 cursor-pointer">
-                  <Upload className="w-4 h-4 text-[var(--accent)]" />
+                <label className="px-4 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-dashed border-[var(--border)] hover:border-[var(--border-strong)] text-xs font-semibold text-[var(--text)] inline-flex items-center gap-2 cursor-pointer">
+                  <Upload className="w-4 h-4 text-[var(--text)]" />
                   <span>{uploading ? "กำลังอัปโหลด..." : "อัปโหลดรูปอุปกรณ์จริง"}</span>
                   <input
                     type="file"
@@ -545,7 +545,7 @@ export default function TradeInPage() {
             <div className="space-y-4 border-t border-[var(--border)] pt-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-xs font-semibold text-[var(--text)] flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-[#6EE7A2]" />
+                  <ShieldCheck className="w-4 h-4 text-[var(--grade-a-text)]" />
                   <span>4. ยืนยันตัวตนผู้ขาย (P0 ตามกฎหมายค้าของเก่า) และยินยอม PDPA</span>
                 </div>
               </div>
@@ -577,7 +577,7 @@ export default function TradeInPage() {
                 <div className="flex items-center justify-between text-xs">
                   <label className="text-[var(--text-muted)]">เลขบัตรประชาชน 13 หลัก (เข้ารหัสและปกปิดอัตโนมัติ)</label>
                   {idDigits.length > 0 && (
-                    <span className={isNationalIdValid ? "text-[#6EE7A2]" : "text-[#F48387]"}>
+                    <span className={isNationalIdValid ? "text-[var(--grade-a-text)]" : "text-[var(--danger-text)]"}>
                       {isNationalIdValid ? "เลขบัตรถูกต้อง" : "กรุณากรอกให้ครบ 13 หลักที่ถูกต้อง"}
                     </span>
                   )}
@@ -648,7 +648,7 @@ export default function TradeInPage() {
                     onClick={() => setPayoutType("cash_transfer")}
                     className={`p-2.5 rounded-[var(--radius-btn)] border text-xs font-semibold cursor-pointer ${
                       payoutType === "cash_transfer"
-                        ? "border-[var(--accent)] text-[var(--accent)] bg-[var(--accent)]/10"
+                        ? "border-[var(--border-strong)] text-[var(--text)] bg-[var(--surface-elevated)]"
                         : "bg-[var(--bg)] border-[var(--border)] text-[var(--text-muted)]"
                     }`}
                   >
@@ -672,7 +672,7 @@ export default function TradeInPage() {
           {/* Right: Customer Trade-in Timeline & Final Offer Confirmation */}
           <div className="lg:col-span-5 space-y-4">
             <h2 className="type-h2 text-[var(--text)] flex items-center gap-2">
-              <Package className="w-5 h-5 text-[var(--accent)]" />
+              <Package className="w-5 h-5 text-[var(--text)]" />
               <span>สถานะเทิร์นของเก่า (6 ขั้นตอน)</span>
             </h2>
 
@@ -694,7 +694,7 @@ export default function TradeInPage() {
                     className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-5 space-y-4"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-bold text-[#7DB8EC]">
+                      <span className="font-mono text-xs font-bold text-[var(--grade-b-text)]">
                         {ti.request_number}
                       </span>
                       <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${st.color}`}>
@@ -734,7 +734,7 @@ export default function TradeInPage() {
                         <>
                           <div className="flex justify-between">
                             <span className="text-[var(--text-muted)]">ราคาสุดท้าย (เงินโอน)</span>
-                            <span className="font-mono font-bold text-[var(--accent)]">
+                            <span className="font-mono font-bold text-[var(--price)]">
                               {formatTHB(ti.offered_cash_price)}
                             </span>
                           </div>
@@ -742,7 +742,7 @@ export default function TradeInPage() {
                             <span className="text-[var(--text-muted)]">
                               เครดิตร้าน (+{ti.bonus_percent}%)
                             </span>
-                            <span className="font-mono font-bold text-[#6EE7A2]">
+                            <span className="font-mono font-bold text-[var(--grade-a-text)]">
                               {formatTHB(ti.offered_credit_price)}
                             </span>
                           </div>
@@ -778,7 +778,7 @@ export default function TradeInPage() {
                           variant="outline"
                           size="sm"
                           onClick={() => respondQuote(ti.id, "customer_rejected")}
-                          className="cursor-pointer text-xs text-[#F48387]"
+                          className="cursor-pointer text-xs text-[var(--danger-text)]"
                         >
                           <XCircle className="w-3.5 h-3.5 mr-1" />
                           ขอรับของคืน

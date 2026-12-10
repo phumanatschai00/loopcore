@@ -109,7 +109,7 @@ export default function CertifiedPage() {
                   onClick={() => selectGrade("all")}
                   className={`loop-press p-3 rounded-[var(--radius-card)] text-left border cursor-pointer ${
                     filters.grade === "all"
-                      ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--accent)] text-[var(--text)]"
+                      ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
                       : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)]"
                   }`}
                 >
@@ -126,7 +126,7 @@ export default function CertifiedPage() {
                       onClick={() => selectGrade(gKey)}
                       className={`loop-press p-3 rounded-[var(--radius-card)] text-left border cursor-pointer ${
                         active
-                          ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--accent)] text-[var(--text)]"
+                          ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
                           : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--text-muted)]"
                       }`}
                     >
@@ -155,7 +155,7 @@ export default function CertifiedPage() {
                     const Icon = row.icon;
                     return (
                       <div key={idx} className="flex items-start gap-2.5">
-                        <Icon className="w-4 h-4 text-[#6EE7A2] shrink-0 mt-0.5" />
+                        <Icon className="w-4 h-4 text-[var(--grade-a-text)] shrink-0 mt-0.5" />
                         <span>{row.text}</span>
                       </div>
                     );
@@ -197,7 +197,7 @@ export default function CertifiedPage() {
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div
                     key={i}
-                    className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] h-80 animate-pulse"
+                    className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] h-80 motion-safe:animate-pulse"
                   />
                 ))}
               </div>

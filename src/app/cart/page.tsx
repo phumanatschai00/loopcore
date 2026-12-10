@@ -112,7 +112,7 @@ export default function CartPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <h1 className="type-h1 text-[var(--text)] flex items-center gap-2.5">
-              <ShoppingCart className="w-6 h-6 text-[var(--accent)]" />
+              <ShoppingCart className="w-6 h-6 text-[var(--text)]" />
               {t("ขั้นที่ 1: ตะกร้าสินค้าและคูปอง", "Step 1: Cart & Coupons")}
             </h1>
             <p className="text-xs text-[var(--text-muted)]">
@@ -149,15 +149,15 @@ export default function CartPage() {
               <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1.5 text-[var(--text)] font-medium">
-                    <Truck className="w-4 h-4 text-[#6EE7A2]" />
+                    <Truck className="w-4 h-4 text-[var(--grade-a-text)]" />
                     {cartSubtotal >= freeShippingThreshold
                       ? "ได้รับสิทธิ์จัดส่งมาตรฐานฟรีทั่วประเทศ"
                       : `ช้อปเพิ่มอีก ${formatTHB(freeShippingThreshold - cartSubtotal)} เพื่อรับสิทธิ์ส่งมาตรฐานฟรี`}
                   </span>
-                  <span className="font-mono text-[#6EE7A2]">{freeShipPct}%</span>
+                  <span className="font-mono text-[var(--grade-a-text)]">{freeShipPct}%</span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
-                  <div className="h-full bg-[var(--grade-a)] transition-all duration-500 ease-out" style={{ width: `${freeShipPct}%` }} />
+                  <div className="h-full bg-[var(--grade-a)] transition-[width] duration-500 ease-out" style={{ width: `${freeShipPct}%` }} />
                 </div>
               </div>
 
@@ -181,11 +181,11 @@ export default function CartPage() {
                       />
                       <Link
                         href={`/product/${item.slug}`}
-                        className="block font-semibold text-[var(--text)] hover:text-[var(--accent)] text-sm sm:text-base line-clamp-1"
+                        className="block font-semibold text-[var(--text)] hover:text-[var(--primary)] text-sm sm:text-base line-clamp-1"
                       >
                         {lang === "th" ? item.nameTh : item.name}
                       </Link>
-                      <div className="text-sm font-bold text-[var(--accent)] font-mono">
+                      <div className="text-sm font-bold text-[var(--price)] font-mono">
                         {formatTHB(item.salePrice)}
                       </div>
                     </div>
@@ -196,7 +196,7 @@ export default function CartPage() {
                       <button
                         type="button"
                         onClick={() => updateCartQty(item.productId, item.quantity - 1)}
-                        className="px-3 py-1.5 text-[var(--text)] hover:text-[var(--accent)] font-bold cursor-pointer"
+                        className="px-3 py-1.5 text-[var(--text)] hover:text-[var(--primary)] font-bold cursor-pointer"
                       >
                         -
                       </button>
@@ -204,7 +204,7 @@ export default function CartPage() {
                       <button
                         type="button"
                         onClick={() => updateCartQty(item.productId, item.quantity + 1)}
-                        className="px-3 py-1.5 text-[var(--text)] hover:text-[var(--accent)] font-bold cursor-pointer"
+                        className="px-3 py-1.5 text-[var(--text)] hover:text-[var(--primary)] font-bold cursor-pointer"
                       >
                         +
                       </button>
@@ -284,10 +284,10 @@ export default function CartPage() {
                       key={c.code}
                       type="button"
                       onClick={() => validateCouponCode(c.code)}
-                      className="w-full text-left rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--accent)] p-2.5 space-y-1 transition cursor-pointer"
+                      className="w-full text-left rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--border-strong)] p-2.5 space-y-1 transition cursor-pointer"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold text-[var(--accent)]">
+                        <span className="font-mono text-xs text-[var(--text)] font-semibold">
                           {c.code}
                         </span>
                         <span className="text-[11px] text-[var(--text-muted)]">
@@ -309,19 +309,19 @@ export default function CartPage() {
                 </div>
                 <div className="flex justify-between text-[var(--text-muted)]">
                   <span>ค่าจัดส่งมาตรฐาน</span>
-                  <span className="font-mono text-[#6EE7A2]">
+                  <span className="font-mono text-[var(--grade-a-text)]">
                     {shippingFee === 0 ? "ฟรี" : formatTHB(shippingFee)}
                   </span>
                 </div>
                 {appliedDiscount && (
-                  <div className="flex justify-between text-[#6EE7A2]">
+                  <div className="flex justify-between text-[var(--grade-a-text)]">
                     <span>ส่วนลด ({appliedDiscount.code})</span>
                     <span className="font-mono">-{formatTHB(appliedDiscount.discountAmount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-lg font-bold text-[var(--text)] border-t border-[var(--border)] pt-3">
                   <span>ยอดชำระโดยประมาณ</span>
-                  <span className="font-mono text-[var(--accent)]">{formatTHB(finalTotal)}</span>
+                  <span className="font-mono text-[var(--price)]">{formatTHB(finalTotal)}</span>
                 </div>
               </div>
 

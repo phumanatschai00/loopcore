@@ -100,7 +100,7 @@ export function StoreNavbar() {
       labelTh: TERMINOLOGY.certified.th,
       labelEn: TERMINOLOGY.certified.en,
       icon: ShieldCheck,
-      accent: "text-[#6EE7A2]",
+      accent: "text-[var(--grade-a-text)]",
     },
     {
       href: "/pc-builder",
@@ -143,7 +143,7 @@ export function StoreNavbar() {
   const isStaff = user && STAFF_ROLES.includes(user.roleCode);
 
   return (
-    <header className="sticky top-0 z-50 no-print border-b border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur-xl">
+    <header className="sticky top-0 z-50 no-print border-b border-[var(--border)] bg-[var(--bg)]">
       {/* Slim Top Coupon & Utility Strip */}
       <div className="bg-[var(--surface)] border-b border-[var(--border)] text-xs py-1.5 px-4">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-[var(--text-muted)]">
@@ -157,14 +157,14 @@ export function StoreNavbar() {
                 type="button"
                 onClick={() => copyCoupon(c.code)}
                 title={c.hint}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] font-mono text-[11px] transition cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--border-strong)] text-[var(--text)] font-mono text-[11px] transition cursor-pointer shrink-0"
               >
-                <span className="text-[var(--accent)] font-semibold">{c.code}</span>
+                <span className="text-[var(--text)] font-semibold">{c.code}</span>
                 <span className="hidden md:inline font-sans text-[var(--text-muted)]">
                   · {c.hint}
                 </span>
                 {copiedCode === c.code ? (
-                  <Check className="w-3 h-3 text-[#6EE7A2]" />
+                  <Check className="w-3 h-3 text-[var(--grade-a-text)]" />
                 ) : (
                   <Copy className="w-3 h-3 text-[var(--text-muted)]" />
                 )}
@@ -176,7 +176,7 @@ export function StoreNavbar() {
             {isStaff && (
               <Link
                 href="/admin/dashboard"
-                className="inline-flex items-center gap-1 text-[#7DB8EC] hover:text-[var(--text)] transition font-medium"
+                className="inline-flex items-center gap-1 text-[var(--grade-b-text)] hover:text-[var(--text)] transition font-medium"
               >
                 <LayoutDashboard className="w-3.5 h-3.5" />
                 {t("หลังบ้าน", "Admin")}
@@ -219,12 +219,12 @@ export function StoreNavbar() {
               "ค้นหาสินค้า เช่น RTX 4070, Ryzen 7, RAM DDR5...",
               "Search products e.g. RTX 4070, Ryzen 7..."
             )}
-            className="w-full h-10.5 pl-11 pr-20 rounded-full bg-[var(--surface)] border border-[var(--border)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 transition"
+            className="w-full h-10.5 pl-11 pr-20 rounded-full bg-[var(--surface)] border border-[var(--border)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--ring)] focus:ring-2 focus:ring-[var(--ring)]/20 transition"
           />
           {search.trim() ? (
             <button
               type="submit"
-              className="absolute right-1.5 h-7.5 px-3 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-semibold hover:opacity-90 transition cursor-pointer"
+              className="absolute right-1.5 h-7.5 px-3 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:bg-[var(--primary-hover)] transition cursor-pointer"
             >
               {t("ค้นหา", "Go")}
             </button>
@@ -237,7 +237,7 @@ export function StoreNavbar() {
             href="/services"
             title={t("ซ่อม & ติดตามสถานะ", "Service & Tracking")}
             aria-label={t("ซ่อม & ติดตามสถานะ", "Service & Tracking")}
-            className="hidden sm:inline-flex items-center justify-center h-10 w-10 rounded-full bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] transition"
+            className="hidden sm:inline-flex items-center justify-center h-10 w-10 rounded-full bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] text-[var(--text)] transition"
           >
             <Truck className="w-4 h-4 text-[var(--text-muted)]" />
           </Link>
@@ -251,7 +251,7 @@ export function StoreNavbar() {
               {user ? user.fullName.split(" ")[0] : t("บัญชี", "Sign In")}
             </span>
             {unreadNotifications > 0 && (
-              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--grade-a)] text-[#0B1220] text-[10px] font-bold">
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--grade-a)] text-[var(--primary-foreground)] text-[10px] font-bold">
                 <Bell className="w-2.5 h-2.5" />
                 {unreadNotifications}
               </span>
@@ -260,12 +260,12 @@ export function StoreNavbar() {
 
           <Link
             href="/cart"
-            className="relative inline-flex items-center justify-center h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text)] transition"
+            className="relative inline-flex items-center justify-center h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] text-[var(--text)] transition"
             aria-label={t("ตะกร้าสินค้า", "Shopping Cart")}
           >
             <ShoppingCart className="w-4 h-4" />
             {cartCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] text-[11px] font-bold flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] border border-[var(--primary)] text-[11px] font-bold flex items-center justify-center">
                 {cartCount}
               </span>
             )}
@@ -294,11 +294,11 @@ export function StoreNavbar() {
               aria-haspopup="menu"
               className={`inline-flex items-center gap-2 h-8 px-3 rounded-[var(--radius-btn)] border text-[13px] font-semibold transition cursor-pointer ${
                 catOpen
-                  ? "bg-[var(--surface-elevated)] border-[var(--accent)]/50 text-[var(--accent)]"
+                  ? "bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
                   : "bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:border-[var(--text-muted)]"
               }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <LayoutGrid className="w-3.5 h-3.5 text-[var(--text)]" />
               <span>{t("หมวดหมู่สินค้า", "Categories")}</span>
               <ChevronDown
                 className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform duration-200 ease-out ${
@@ -319,7 +319,7 @@ export function StoreNavbar() {
                   <Link
                     href="/shop"
                     onClick={() => setCatOpen(false)}
-                    className="text-xs font-medium text-[var(--accent)] hover:underline"
+                    className="text-xs font-medium text-[var(--text)] underline hover:text-[var(--primary)]"
                   >
                     {t("ดูทั้งหมด →", "View all →")}
                   </Link>
@@ -331,12 +331,12 @@ export function StoreNavbar() {
                       href={`/shop?category=${cat.slug}`}
                       role="menuitem"
                       onClick={() => setCatOpen(false)}
-                      className="group flex items-center justify-between gap-2 px-2.5 py-2 rounded-[var(--radius-btn)] text-[13px] text-[var(--text)] hover:bg-[var(--surface-elevated)] hover:text-[var(--accent)] loop-press"
+                      className="group flex items-center justify-between gap-2 px-2.5 py-2 rounded-[var(--radius-btn)] text-[13px] text-[var(--text)] hover:bg-[var(--surface-elevated)] hover:text-[var(--primary)] loop-press"
                     >
                       <span className="truncate">
                         {lang === "th" ? cat.labelTh : cat.labelEn}
                       </span>
-                      <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:translate-x-0.5 group-hover:text-[var(--accent)] transition-transform duration-200 shrink-0" />
+                      <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:translate-x-0.5 group-hover:text-[var(--primary)] transition-transform duration-200 shrink-0" />
                     </Link>
                   ))}
                 </div>
@@ -361,7 +361,7 @@ export function StoreNavbar() {
                   onClick={() => setCatOpen(false)}
                   className={`loop-press inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-[var(--radius-btn)] text-[13px] font-medium whitespace-nowrap ${
                     active
-                      ? "bg-[var(--surface-elevated)] text-[var(--accent)] border border-[var(--accent)]/40"
+                      ? "bg-[var(--surface-elevated)] text-[var(--text)] border border-[var(--border-strong)]"
                       : "text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] hover:-translate-y-0.5"
                   }`}
                 >
@@ -384,7 +384,7 @@ export function StoreNavbar() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("ค้นหาสินค้า หรือ SKU...", "Search products or SKU...")}
-              className="w-full pl-10 pr-4 py-2.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-sm text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+              className="w-full pl-10 pr-4 py-2.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-sm text-[var(--text)] focus:outline-none focus:border-[var(--ring)]"
             />
           </form>
 
@@ -398,7 +398,7 @@ export function StoreNavbar() {
                   onClick={() => setMobileOpen(false)}
                   className="flex items-center gap-2 p-2.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-xs sm:text-sm text-[var(--text)]"
                 >
-                  <Icon className={`w-4 h-4 shrink-0 ${item.accent ?? "text-[var(--accent)]"}`} />
+                  <Icon className={`w-4 h-4 shrink-0 ${item.accent ?? "text-[var(--text)]"}`} />
                   <span className="truncate">{lang === "th" ? item.labelTh : item.labelEn}</span>
                 </Link>
               );
@@ -407,7 +407,7 @@ export function StoreNavbar() {
               <Link
                 href="/admin/dashboard"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2 p-2.5 rounded-[var(--radius-btn)] bg-[var(--surface-elevated)] border border-[var(--border)] text-xs sm:text-sm text-[#7DB8EC]"
+                className="flex items-center gap-2 p-2.5 rounded-[var(--radius-btn)] bg-[var(--surface-elevated)] border border-[var(--border)] text-xs sm:text-sm text-[var(--grade-b-text)]"
               >
                 <LayoutDashboard className="w-4 h-4 shrink-0" />
                 <span className="truncate">{t("ระบบหลังบ้าน Admin", "Admin Console")}</span>
@@ -423,7 +423,7 @@ export function StoreNavbar() {
               <Link
                 href="/shop"
                 onClick={() => setMobileOpen(false)}
-                className="text-xs text-[var(--accent)]"
+                className="text-xs text-[var(--text)] underline hover:text-[var(--primary)]"
               >
                 {t("ทั้งหมด", "All")}
               </Link>

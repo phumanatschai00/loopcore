@@ -448,14 +448,14 @@ function CheckoutContent() {
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-5">
             <div>
               <LoopcoreLogo size="md" showTagline={false} />
-              <div className="text-xs text-[#6EE7A2] font-semibold mt-2 flex items-center gap-1.5">
+              <div className="text-xs text-[var(--grade-a-text)] font-semibold mt-2 flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4" />
                 สร้างคำสั่งซื้อสำเร็จ (ส่งแจ้งเตือนไปยังอีเมลและ LINE แล้ว)
               </div>
             </div>
             <div className="text-right">
               <div className="text-xs text-[var(--text-muted)]">เลขที่คำสั่งซื้อ</div>
-              <div className="text-xl font-mono font-bold text-[var(--accent)]">{o.order_number}</div>
+              <div className="text-xl font-mono text-[var(--text)] font-semibold">{o.order_number}</div>
               <div className="text-xs text-[var(--text-muted)]">{formatDateTime(o.created_at, lang)}</div>
             </div>
           </div>
@@ -473,7 +473,7 @@ function CheckoutContent() {
             <div className="rounded-[var(--radius-card)] bg-[var(--bg)] p-4 border border-[var(--border)] space-y-1">
               <div className="text-xs text-[var(--text-muted)]">สถานะคำสั่งซื้อ & การชำระเงิน</div>
               <div className="text-sm font-semibold text-[var(--text)]">Order: {o.order_status}</div>
-              <div className="text-sm font-semibold text-[#6EE7A2]">Payment: {o.payment_status}</div>
+              <div className="text-sm font-semibold text-[var(--grade-a-text)]">Payment: {o.payment_status}</div>
             </div>
           </div>
 
@@ -519,18 +519,18 @@ function CheckoutContent() {
               <span className="font-mono">{formatTHB(o.shipping_fee)}</span>
             </div>
             {Number(o.discount_amount) > 0 && (
-              <div className="flex justify-between text-[#6EE7A2]">
+              <div className="flex justify-between text-[var(--grade-a-text)]">
                 <span>ส่วนลดคูปอง</span>
                 <span className="font-mono">-{formatTHB(o.discount_amount)}</span>
               </div>
             )}
             {Number(o.trade_in_credit_used) > 0 && (
-              <div className="flex justify-between text-[#6EE7A2]">
+              <div className="flex justify-between text-[var(--grade-a-text)]">
                 <span>Trade-in Credit</span>
                 <span className="font-mono">-{formatTHB(o.trade_in_credit_used)}</span>
               </div>
             )}
-            <div className="flex justify-between text-lg font-bold text-[var(--accent)] border-t border-[var(--border)] pt-2">
+            <div className="flex justify-between text-lg font-bold text-[var(--price)] border-t border-[var(--border)] pt-2">
               <span>ยอดสุทธิ</span>
               <span className="font-mono">{formatTHB(o.total_amount)}</span>
             </div>
@@ -542,7 +542,7 @@ function CheckoutContent() {
               onSubmit={handleGuestConvert}
               className="no-print rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--grade-a)]/40 p-5 space-y-3"
             >
-              <div className="font-semibold text-sm text-[#6EE7A2]">
+              <div className="font-semibold text-sm text-[var(--grade-a-text)]">
                 สมัครสมาชิกจากคำสั่งซื้อนี้ทันที — รับ 100 LOOP Points ต้อนรับ!
               </div>
               <p className="text-xs text-[var(--text-muted)]">
@@ -608,18 +608,18 @@ function CheckoutContent() {
                 }}
                 className={`loop-press p-3 rounded-[var(--radius-card)] border text-left text-xs sm:text-sm font-semibold flex items-center gap-2 ${
                   active
-                    ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--accent)] text-[var(--text)]"
+                    ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
                     : done
-                      ? "bg-[var(--surface)] border-[var(--grade-a)]/50 text-[#6EE7A2] cursor-pointer"
+                      ? "bg-[var(--surface)] border-[var(--grade-a)]/50 text-[var(--grade-a-text)] cursor-pointer"
                       : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)]"
                 }`}
               >
                 <span
                   className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-mono shrink-0 ${
                     active
-                      ? "bg-[var(--accent)] text-[var(--accent-foreground)]"
+                      ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]"
                       : done
-                        ? "bg-[var(--grade-a)]/20 text-[#6EE7A2]"
+                        ? "bg-[var(--grade-a)]/20 text-[var(--grade-a-text)]"
                         : "bg-[var(--bg)] text-[var(--text-muted)]"
                   }`}
                 >
@@ -697,17 +697,17 @@ function CheckoutContent() {
               {user && user.tradeInCredit > 0 && (
                 <label className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--grade-a)]/40 p-3.5 flex items-center justify-between gap-2 cursor-pointer">
                   <div className="flex items-center gap-2 text-xs">
-                    <Coins className="w-4 h-4 text-[#6EE7A2]" />
+                    <Coins className="w-4 h-4 text-[var(--grade-a-text)]" />
                     <div>
                       <div className="font-semibold text-[var(--text)]">ใช้ Trade-in Credit เป็นส่วนลด</div>
-                      <div className="text-[#6EE7A2]">คงเหลือ: {formatTHB(user.tradeInCredit)}</div>
+                      <div className="text-[var(--grade-a-text)]">คงเหลือ: {formatTHB(user.tradeInCredit)}</div>
                     </div>
                   </div>
                   <input
                     type="checkbox"
                     checked={useTradeInCredit}
                     onChange={(e) => setUseTradeInCredit(e.target.checked)}
-                    className="accent-[var(--accent)] w-4 h-4"
+                    className="accent-[var(--primary)] w-4 h-4"
                   />
                 </label>
               )}
@@ -733,7 +733,7 @@ function CheckoutContent() {
             <div className="loop-step-advance rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="type-h2 text-[var(--text)] flex items-center gap-2">
-                  <Truck className="w-5 h-5 text-[var(--accent)]" />
+                  <Truck className="w-5 h-5 text-[var(--text)]" />
                   ขั้นที่ 2: ที่อยู่และการจัดส่ง
                 </h2>
                 <button
@@ -748,7 +748,7 @@ function CheckoutContent() {
               {!user ? (
                 <div className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] p-4 space-y-3">
                   <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
-                    <UserCheck className="w-4 h-4 text-[var(--accent)]" />
+                    <UserCheck className="w-4 h-4 text-[var(--text)]" />
                     สั่งซื้อแบบไม่ต้องสมัครสมาชิก (Guest Checkout)
                   </div>
                   <input
@@ -797,7 +797,7 @@ function CheckoutContent() {
                           setProvince(a.province);
                           setPostalCode(a.postal_code);
                         }}
-                        className="px-3 py-1.5 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--accent)] text-xs text-[var(--text)] cursor-pointer"
+                        className="px-3 py-1.5 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--border-strong)] text-xs text-[var(--text)] cursor-pointer"
                       >
                         {a.label}: {a.district}, {a.province}
                       </button>
@@ -873,7 +873,7 @@ function CheckoutContent() {
                         !opt.available
                           ? "opacity-45 cursor-not-allowed bg-[var(--bg)] border-[var(--border)]"
                           : selectedOpt
-                            ? "bg-[var(--surface-elevated)] border-[var(--accent)] cursor-pointer"
+                            ? "bg-[var(--surface-elevated)] border-[var(--border-strong)] cursor-pointer"
                             : "bg-[var(--bg)] border-[var(--border)] hover:border-[var(--text-muted)] cursor-pointer"
                       }`}
                     >
@@ -883,7 +883,7 @@ function CheckoutContent() {
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)]">{opt.descriptionTh}</div>
                       </div>
-                      <span className="font-mono text-sm font-bold text-[#6EE7A2] shrink-0">
+                      <span className="font-mono text-sm font-bold text-[var(--grade-a-text)] shrink-0">
                         {opt.fee === 0 ? "ฟรี" : formatTHB(opt.fee)}
                       </span>
                     </button>
@@ -903,7 +903,7 @@ function CheckoutContent() {
             <div className="loop-step-advance rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="type-h2 text-[var(--text)] flex items-center gap-2">
-                  <CreditCard className="w-5 h-5 text-[var(--accent)]" />
+                  <CreditCard className="w-5 h-5 text-[var(--text)]" />
                   ขั้นที่ 3: ชำระเงินและยืนยัน PDPA
                 </h2>
                 <button
@@ -958,11 +958,11 @@ function CheckoutContent() {
                             !m.enabled
                               ? "opacity-45 cursor-not-allowed bg-[var(--bg)] border-[var(--border)] text-[var(--text-muted)]"
                               : active
-                                ? "bg-[var(--surface-elevated)] border-[var(--accent)] text-[var(--text)] cursor-pointer"
+                                ? "bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)] cursor-pointer"
                                 : "bg-[var(--bg)] border-[var(--border)] text-[var(--text-muted)] cursor-pointer"
                           }`}
                         >
-                          <Icon className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                          <Icon className="w-4 h-4 text-[var(--text)] shrink-0" />
                           <span>{m.label}</span>
                         </button>
                       );
@@ -980,7 +980,7 @@ function CheckoutContent() {
                             onClick={() => setInstallmentMonths(m)}
                             className={`px-3 py-1.5 rounded-[var(--radius-btn)] text-xs font-mono border cursor-pointer ${
                               installmentMonths === m
-                                ? "bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)] font-bold"
+                                ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)] font-bold"
                                 : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)]"
                             }`}
                           >
@@ -998,13 +998,13 @@ function CheckoutContent() {
                           {paymentAccounts.bank_name} • {paymentAccounts.account_name}
                         </div>
                         {paymentAccounts.account_number || paymentAccounts.promptpay_id ? (
-                          <div className="font-mono text-sm text-[var(--accent)]">
+                          <div className="font-mono text-sm text-[var(--text)] font-semibold">
                             {paymentAccounts.account_number ? `เลขบัญชี: ${paymentAccounts.account_number}` : ""}
                             {paymentAccounts.account_number && paymentAccounts.promptpay_id ? " | " : ""}
                             {paymentAccounts.promptpay_id ? `PromptPay: ${paymentAccounts.promptpay_id}` : ""}
                           </div>
                         ) : (
-                          <div className="text-xs text-[#E5BA58]">
+                          <div className="text-xs text-[var(--grade-c-text)]">
                             กรุณาตั้งค่าเลขบัญชีร้าน / PromptPay ID ใน Admin Settings ก่อนรับโอนเงินจริง
                           </div>
                         )}
@@ -1013,7 +1013,7 @@ function CheckoutContent() {
                       {paymentMethod === "promptpay_qr" &&
                         canDisplayPromptPayQr(paymentAccounts.promptpay_id, grandTotal) &&
                         qrDataUrl && (
-                          <div className="flex flex-col items-center gap-2 p-4 rounded-[var(--radius-card)] bg-white text-[#0B1220]">
+                          <div className="flex flex-col items-center gap-2 p-4 rounded-[var(--radius-card)] bg-white text-[var(--bg)]">
                             <img src={qrDataUrl} alt="PromptPay QR Code" className="w-44 h-44" />
                             <div className="text-xs font-bold font-mono">
                               ยอดโอน {formatTHB(grandTotal)}
@@ -1031,7 +1031,14 @@ function CheckoutContent() {
                         />
                         <label className="px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-dashed border-[var(--border)] text-xs text-[var(--text)] flex items-center justify-center gap-2 cursor-pointer">
                           <Upload className="w-4 h-4" />
-                          <span>{slipImageUrl ? "อัปโหลดสลิปแล้ว ✓" : "อัปโหลดรูปสลิปโอนเงิน"}</span>
+                          {slipImageUrl ? (
+                            <span className="inline-flex items-center gap-1.5 text-[var(--grade-a-text)]">
+                              อัปโหลดสลิปแล้ว
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                            </span>
+                          ) : (
+                            <span>อัปโหลดรูปสลิปโอนเงิน</span>
+                          )}
                           <input type="file" accept="image/*" onChange={handleSlipUpload} className="hidden" />
                         </label>
                       </div>
@@ -1101,20 +1108,20 @@ function CheckoutContent() {
               <span className="font-mono">{shippingFee === 0 ? "ฟรี" : formatTHB(shippingFee)}</span>
             </div>
             {couponDiscount > 0 && (
-              <div className="flex justify-between text-[#6EE7A2]">
+              <div className="flex justify-between text-[var(--grade-a-text)]">
                 <span>ส่วนลดคูปอง ({couponCode.toUpperCase()})</span>
                 <span className="font-mono">-{formatTHB(couponDiscount)}</span>
               </div>
             )}
             {creditApplied > 0 && (
-              <div className="flex justify-between text-[#6EE7A2]">
+              <div className="flex justify-between text-[var(--grade-a-text)]">
                 <span>Trade-in Credit</span>
                 <span className="font-mono">-{formatTHB(creditApplied)}</span>
               </div>
             )}
             <div className="flex justify-between text-xl font-bold text-[var(--text)] border-t border-[var(--border)] pt-3">
               <span>ยอดชำระสุทธิ</span>
-              <span className="font-mono text-[var(--accent)]">{formatTHB(grandTotal)}</span>
+              <span className="font-mono text-[var(--price)]">{formatTHB(grandTotal)}</span>
             </div>
           </div>
         </aside>

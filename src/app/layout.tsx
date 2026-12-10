@@ -52,7 +52,7 @@ export default function RootLayout({
       data-scroll-behavior="smooth"
       className={`${ibmPlexThai.variable} ${notoThai.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="min-h-screen antialiased bg-[var(--bg)] text-[var(--text)] selection:bg-[var(--accent)]/30 selection:text-[var(--text)]">
+      <body className="min-h-screen antialiased bg-[var(--bg)] text-[var(--text)] selection:bg-[var(--primary)]/25 selection:text-[var(--text)]">
         <AppProvider>
           {children}
           <Toaster

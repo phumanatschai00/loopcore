@@ -80,7 +80,7 @@ export function FilterPanel({
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-semibold text-[var(--text)] text-sm">
-          <SlidersHorizontal className="w-4 h-4 text-[var(--accent)]" />
+          <SlidersHorizontal className="w-4 h-4 text-[var(--text)]" />
           <span>ตัวกรองสินค้า</span>
         </div>
         <button
@@ -101,7 +101,7 @@ export function FilterPanel({
           value={value.search}
           onChange={(e) => update("search", e.target.value)}
           placeholder="ค้นหาชื่อรุ่น, ยี่ห้อ, SKU..."
-          className="w-full pl-9 pr-3 py-2.5 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+          className="w-full pl-9 pr-3 py-2.5 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--ring)]"
         />
       </div>
 
@@ -125,7 +125,7 @@ export function FilterPanel({
                 className={cn(
                   "loop-press px-2.5 py-2 rounded-[var(--radius-btn)] text-xs font-medium border text-left cursor-pointer",
                   value.condition === item.id
-                    ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--accent)] text-[var(--text)]"
+                    ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
                     : "bg-[var(--bg)] border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
                 )}
               >
@@ -157,7 +157,7 @@ export function FilterPanel({
                 className={cn(
                   "loop-press py-1.5 rounded-[var(--radius-btn)] text-xs font-semibold border cursor-pointer",
                   value.grade === g.id
-                    ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--accent)] text-[var(--text)]"
+                    ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
                     : "bg-[var(--bg)] border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
                 )}
               >
@@ -276,7 +276,7 @@ export function FilterPanel({
           type="checkbox"
           checked={value.inStockOnly}
           onChange={(e) => update("inStockOnly", e.target.checked)}
-          className="rounded accent-[var(--accent)] w-4 h-4"
+          className="rounded accent-[var(--primary)] w-4 h-4"
         />
         <PackageCheck className="w-4 h-4 text-[var(--grade-a)]" />
         <span>เฉพาะสินค้าพร้อมส่ง</span>
