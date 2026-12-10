@@ -74,7 +74,7 @@ export function FilterPanel({
   return (
     <div
       className={cn(
-        "loop-slide-right rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 space-y-5",
+        "rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 space-y-5",
         className
       )}
     >
@@ -125,7 +125,7 @@ export function FilterPanel({
                 className={cn(
                   "loop-press min-h-[44px] px-3 py-2 rounded-[var(--radius-btn)] text-xs font-medium border text-left cursor-pointer",
                   value.condition === item.id
-                    ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--border-strong)] ring-1 ring-[var(--border-strong)] text-[var(--text)]"
+                    ? "bg-[var(--surface-elevated)] border-[var(--border-strong)] ring-1 ring-[var(--border-strong)] text-[var(--text)]"
                     : "bg-[var(--bg)] border-[var(--border-strong)]/60 hover:border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text)]"
                 )}
               >
@@ -157,7 +157,7 @@ export function FilterPanel({
                 className={cn(
                   "loop-press min-h-[44px] px-2 py-2 rounded-[var(--radius-btn)] text-xs font-semibold border cursor-pointer flex items-center justify-center",
                   value.grade === g.id
-                    ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--border-strong)] ring-1 ring-[var(--border-strong)] text-[var(--text)]"
+                    ? "bg-[var(--surface-elevated)] border-[var(--border-strong)] ring-1 ring-[var(--border-strong)] text-[var(--text)]"
                     : "bg-[var(--bg)] border-[var(--border-strong)]/60 hover:border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text)]"
                 )}
               >

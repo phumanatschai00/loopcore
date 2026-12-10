@@ -81,7 +81,7 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
         {/* 1. HERO SECTION */}
         <section data-section="hero" className="border-b border-[var(--border)] bg-[var(--bg)]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-6 space-y-6 loop-fade-up">
+            <div className="lg:col-span-6 space-y-6 loop-hero-enter">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs font-medium text-[var(--text-muted)]">
                 <ShieldCheck className="w-3.5 h-3.5 text-[var(--grade-a-text)]" />
                 <span>อุปกรณ์คอมมือสองผ่านตรวจ Lab 32 จุด</span>
@@ -115,13 +115,13 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
               </div>
             </div>
 
-            <div className="lg:col-span-6 loop-fade-up loop-stagger-2">
+            <div className="lg:col-span-6 loop-hero-enter loop-hero-delay">
               <div className="group loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--text-muted)]/50 p-4 sm:p-5 space-y-3">
                 <div className="relative rounded-[var(--radius-card)] overflow-hidden aspect-[16/10] bg-[var(--bg)]">
                   <img
                     src="/images/hero-pc.jpg"
                     alt="LOOPCORE APEX X1 คอมเซ็ตสเปกเรือธง"
-                    className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
+                    className="w-full h-full object-cover transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

@@ -56,7 +56,7 @@ export function AlertBox({
     <div
       role={variant === "error" ? "alert" : "status"}
       className={cn(
-        "loop-slide-right rounded-[var(--radius-card)] border p-4 flex items-start gap-3 text-sm",
+        "rounded-[var(--radius-card)] border p-4 flex items-start gap-3 text-sm",
         cfg.container,
         className
       )}

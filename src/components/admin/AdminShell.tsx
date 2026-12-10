@@ -251,7 +251,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main key={pathname} className="loop-admin-enter flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+        <main key={pathname} className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
           {canAccessAdminPath(user.roleCode, user.permissions, pathname) ? (
             children
           ) : (

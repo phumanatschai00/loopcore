@@ -897,7 +897,7 @@ export function PcBuilderClient({
                       {part && (
                         <div
                           key={part.id}
-                          className="loop-pill-pop mt-2.5 pt-2.5 border-t border-[var(--border)]/70 flex items-center gap-2.5"
+                          className="mt-2.5 pt-2.5 border-t border-[var(--border)]/70 flex items-center gap-2.5"
                         >
                           <div className="w-10 h-10 rounded bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center p-1 shrink-0 overflow-hidden">
                             <PartImage
@@ -978,10 +978,10 @@ export function PcBuilderClient({
                   />
                   <div className="w-full h-2 rounded-full bg-[var(--bg)] mt-2 overflow-hidden">
                     <div
-                      className={`h-full transition-[width] duration-500 ease-out ${
+                      className={`h-full w-full origin-left transition-transform duration-180 ease-[var(--ease-emil)] ${
                         grandTotal > budget ? "bg-[var(--danger)]" : "bg-[var(--grade-a)]"
                       }`}
-                      style={{ width: `${budgetPct}%` }}
+                      style={{ transform: `scaleX(${Math.max(0, Math.min(1, budgetPct / 100))})` }}
                     />
                   </div>
                 </div>
@@ -1342,7 +1342,7 @@ export function PcBuilderClient({
                     <div
                       key={`${activeSlot}-${cand.id}`}
                       style={{ animationDelay: `${Math.min(idx * 35, 175)}ms` }}
-                      className={`group loop-fade-up loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border p-4 flex flex-col justify-between gap-3 ${
+                      className={`group loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border p-4 flex flex-col justify-between gap-3 ${
                         isSelected
                           ? "border-[var(--border-strong)] ring-1 ring-[var(--border-strong)]/40"
                           : "border-[var(--border)] hover:border-[var(--text-muted)]"
@@ -1354,7 +1354,7 @@ export function PcBuilderClient({
                           <PartImage
                             src={cand.image_url}
                             alt={cand.name_th}
-                            className="w-full h-full object-contain transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                            className="w-full h-full object-contain transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
                           />
                           <div className="absolute top-2 left-2">
                             <StatusBadge

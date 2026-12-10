@@ -437,7 +437,7 @@ export function ServicesClient() {
               onClick={() => setActiveTab("claim")}
               className={`loop-press px-4 py-2.5 rounded-[var(--radius-btn)] text-sm font-semibold border cursor-pointer ${
                 activeTab === "claim"
-                  ? "loop-pill-pop bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)]"
+                  ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)]"
                   : "bg-[var(--surface)] text-[var(--text-muted)] border-[var(--border)]"
               }`}
             >
@@ -448,7 +448,7 @@ export function ServicesClient() {
               onClick={() => setActiveTab("booking")}
               className={`loop-press px-4 py-2.5 rounded-[var(--radius-btn)] text-sm font-semibold border cursor-pointer ${
                 activeTab === "booking"
-                  ? "loop-pill-pop bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)]"
+                  ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)]"
                   : "bg-[var(--surface)] text-[var(--text-muted)] border-[var(--border)]"
               }`}
             >
@@ -457,7 +457,7 @@ export function ServicesClient() {
           </div>
 
           {activeTab === "claim" ? (
-            <div key="claim-tab" className="loop-slide-right grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div key="claim-tab" className="loop-tab-in grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               <form
                 onSubmit={handleSubmitClaim}
                 className="lg:col-span-7 rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-4"

@@ -459,7 +459,7 @@ export function TradeInClient({
               {/* Instant Price Range Preview */}
               <div
                 key={`${liveEstimate.estimatedMin}-${liveEstimate.creditMax}`}
-                className="loop-pill-pop rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border-strong)] p-4 space-y-2"
+                className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border-strong)] p-4 space-y-2"
               >
                 <div className="text-xs font-semibold text-[var(--text-muted)]">
                   2. ช่วงราคาประเมินเบื้องต้นทันที

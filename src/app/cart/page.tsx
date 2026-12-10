@@ -157,7 +157,7 @@ export default function CartPage() {
                   <span className="font-mono text-[var(--grade-a-text)]">{freeShipPct}%</span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-[var(--bg)] overflow-hidden">
-                  <div className="h-full bg-[var(--grade-a)] transition-[width] duration-500 ease-out" style={{ width: `${freeShipPct}%` }} />
+                  <div className="h-full w-full origin-left bg-[var(--grade-a)] transition-transform duration-180 ease-[var(--ease-emil)]" style={{ transform: `scaleX(${Math.max(0, Math.min(1, freeShipPct / 100))})` }} />
                 </div>
               </div>
 

@@ -608,7 +608,7 @@ function CheckoutContent() {
                 }}
                 className={`loop-press p-3 rounded-[var(--radius-card)] border text-left text-xs sm:text-sm font-semibold flex items-center gap-2 ${
                   active
-                    ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
+                    ? "bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
                     : done
                       ? "bg-[var(--surface)] border-[var(--grade-a)]/50 text-[var(--grade-a-text)] cursor-pointer"
                       : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)]"
@@ -636,7 +636,7 @@ function CheckoutContent() {
         <div className="lg:col-span-7 space-y-6">
           {/* STEP 1 */}
           {step === 1 && (
-            <div className="loop-step-advance rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-5">
+            <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-5">
               <h2 className="type-h2 text-[var(--text)]">ขั้นที่ 1: ตรวจสอบสินค้า คูปอง และเงื่อนไข</h2>
 
               {cart.length === 0 ? (

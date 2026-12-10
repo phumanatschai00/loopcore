@@ -826,7 +826,7 @@ export default function AccountPage() {
                 onClick={() => setActiveTab(tab.id as typeof activeTab)}
                 className={`loop-press px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border cursor-pointer ${
                   activeTab === tab.id
-                    ? "loop-pill-pop bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)]"
+                    ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)]"
                     : "bg-[var(--surface-elevated)] text-[var(--text)] border-white/10 hover:border-white/30"
                 }`}
               >
@@ -838,7 +838,7 @@ export default function AccountPage() {
         </div>
 
         {/* Tab Contents */}
-        <div key={activeTab} className="loop-slide-right loop-glass rounded-3xl p-6 space-y-4">
+        <div key={activeTab} className="loop-tab-in loop-glass rounded-3xl p-6 space-y-4">
           {activeTab === "orders" && (
             <div className="space-y-4">
               <h2 className="text-lg font-bold text-white">{t("ประวัติและติดตามคำสั่งซื้อ", "Order History & Tracking")}</h2>

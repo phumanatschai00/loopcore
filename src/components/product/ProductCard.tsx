@@ -111,8 +111,8 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             alt={product.name_th}
             className={
               isSvg
-                ? "w-full h-full object-contain p-4 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
-                : "w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                ? "w-full h-full object-contain p-4 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                : "w-full h-full object-cover transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
             }
           />
         </Link>
@@ -124,7 +124,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             onClick={() => toggleWishlist(product.id)}
             title={t("บันทึกในรายการโปรด", "Save to Wishlist")}
             aria-label={t("บันทึกในรายการโปรด", "Save to Wishlist")}
-            className={`h-8 w-8 rounded-[var(--radius-btn)] border flex items-center justify-center loop-press hover:scale-105 cursor-pointer ${
+            className={`h-8 w-8 rounded-[var(--radius-btn)] border flex items-center justify-center loop-press cursor-pointer ${
               isWishlisted
                 ? "bg-[var(--danger)]/20 border-[var(--danger)]/60 text-[var(--danger-text)]"
                 : "bg-[var(--surface)]/85 border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
@@ -137,7 +137,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             onClick={() => toggleCompare(product.id)}
             title={t("เปรียบเทียบสินค้า", "Compare Product")}
             aria-label={t("เปรียบเทียบสินค้า", "Compare Product")}
-            className={`h-8 w-8 rounded-[var(--radius-btn)] border flex items-center justify-center loop-press hover:scale-105 cursor-pointer ${
+            className={`h-8 w-8 rounded-[var(--radius-btn)] border flex items-center justify-center loop-press cursor-pointer ${
               isCompared
                 ? "bg-[var(--grade-b)]/25 border-[var(--grade-b)] text-[var(--grade-b-text)]"
                 : "bg-[var(--surface)]/85 border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"

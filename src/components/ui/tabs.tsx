@@ -80,7 +80,7 @@ function TabsContent({
   return (
     <TabsPrimitive.Content
       data-slot="tabs-content"
-      className={cn("flex-1 text-sm outline-none data-[state=active]:loop-slide-right", className)}
+      className={cn("flex-1 text-sm outline-none data-[state=active]:loop-tab-in", className)}
       {...props}
     />
   )

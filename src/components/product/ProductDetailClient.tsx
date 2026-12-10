@@ -218,7 +218,7 @@ export function ProductDetailClient() {
                 }
               />
               {gallery[activeImage]?.is_actual_photo && (
-                <span className="loop-fade-up absolute bottom-3 left-3 px-3 py-1 rounded-full badge-grade-a text-xs font-medium">
+                <span className="absolute bottom-3 left-3 px-3 py-1 rounded-full badge-grade-a text-xs font-medium">
                   รูปถ่ายสินค้าจริงจาก Lab
                 </span>
               )}

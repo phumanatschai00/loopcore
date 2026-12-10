@@ -112,7 +112,7 @@ export function CertifiedClient({
                 onClick={() => selectGrade("all")}
                 className={`loop-press p-3 rounded-[var(--radius-card)] text-left border cursor-pointer ${
                   filters.grade === "all"
-                    ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
+                    ? "bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
                     : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)]"
                 }`}
               >
@@ -129,7 +129,7 @@ export function CertifiedClient({
                     onClick={() => selectGrade(gKey)}
                     className={`loop-press p-3 rounded-[var(--radius-card)] text-left border cursor-pointer ${
                       active
-                        ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
+                        ? "bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
                         : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--text-muted)]"
                     }`}
                   >
@@ -210,12 +210,8 @@ export function CertifiedClient({
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-              {products.map((p, idx) => (
-                <div
-                  key={p.id}
-                  style={{ animationDelay: `${Math.min(idx * 30, 150)}ms` }}
-                  className="loop-fade-up"
-                >
+              {products.map((p) => (
+                <div key={p.id}>
                   <ProductCard product={p} />
                 </div>
               ))}

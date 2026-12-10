@@ -182,12 +182,8 @@ export function ShopClient({
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-              {products.map((p, idx) => (
-                <div
-                  key={p.id}
-                  style={{ animationDelay: `${Math.min(idx * 30, 150)}ms` }}
-                  className="loop-fade-up"
-                >
+              {products.map((p) => (
+                <div key={p.id}>
                   <ProductCard product={p} />
                 </div>
               ))}

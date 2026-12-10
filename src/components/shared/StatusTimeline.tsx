@@ -73,9 +73,8 @@ export function StatusTimeline({
           return (
             <div
               key={step.key}
-              style={{ animationDelay: `${idx * 45}ms` }}
               className={cn(
-                "loop-fade-up rounded-[var(--radius-card)] border p-3 flex md:flex-col items-start gap-2.5 transition-colors duration-200",
+                "rounded-[var(--radius-card)] border p-3 flex md:flex-col items-start gap-2.5 transition-colors duration-200",
                 isCurrent
                   ? "bg-[var(--surface-elevated)] border-[var(--border-strong)]"
                   : isCompleted

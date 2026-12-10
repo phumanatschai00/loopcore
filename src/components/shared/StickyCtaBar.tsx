@@ -27,7 +27,7 @@ export function StickyCtaBar({
   return (
     <div
       className={cn(
-        "loop-dock-up lg:hidden fixed bottom-0 inset-x-0 z-40 no-print border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3",
+        "lg:hidden fixed bottom-0 inset-x-0 z-40 no-print border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3",
         className
       )}
     >

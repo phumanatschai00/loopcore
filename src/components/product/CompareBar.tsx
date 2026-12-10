@@ -77,7 +77,7 @@ export function CompareBar() {
 
   return (
     <>
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 no-print loop-fade-up">
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 no-print loop-dock-up">
         <div className="loop-glass-elevated rounded-full px-5 py-2.5 flex items-center gap-4 border border-[var(--border-strong)] shadow-2xl">
           <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
             <Scale className="w-4 h-4 text-[var(--text)]" />
