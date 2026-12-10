@@ -82,11 +82,11 @@ export default function AdminCustomersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-          <Users className="w-6 h-6 text-[#168BFF]" />
+        <h1 className="text-2xl font-bold text-[var(--text)] flex items-center gap-2">
+          <Users className="w-6 h-6 text-[var(--grade-b-text)]" />
           {t("จัดการลูกค้าและสมาชิก (CRM)", "Customer Management")}
         </h1>
-        <p className="text-xs text-[#8FA8C8]">
+        <p className="text-xs text-[var(--text-muted)]">
           {t("ดูรายชื่อสมาชิก ระดับ Member Tier คะแนนสะสม ยอด Trade-in Credit ประวัติซื้อ-ซ่อม และหมายเหตุลูกค้า", "View members, loyalty tiers, points, trade-in credits, order/repair history, and CRM notes")}
         </p>
       </div>
@@ -94,7 +94,7 @@ export default function AdminCustomersPage() {
       <div className="loop-glass rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs sm:text-sm">
-            <thead className="bg-[#071D38] border-b border-white/10 text-[#8FA8C8] text-left">
+            <thead className="bg-[var(--surface-elevated)] border-b border-[var(--border)] text-[var(--text-muted)] text-left">
               <tr>
                 <th className="p-3.5">{t("สมาชิก", "Member")}</th>
                 <th className="p-3.5">{t("ระดับ", "Tier")}</th>
@@ -105,15 +105,15 @@ export default function AdminCustomersPage() {
                 <th className="p-3.5 text-right">{t("จัดการ", "Action")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/8">
+            <tbody className="divide-y divide-[var(--border)]">
               {customers.map((c) => (
-                <tr key={c.id} className="hover:bg-white/4">
+                <tr key={c.id} className="hover:bg-[var(--surface-elevated)]">
                   <td className="p-3.5">
-                    <div className="font-semibold text-white">{c.full_name}</div>
-                    <div className="text-[11px] font-mono text-[#8FA8C8]">{c.member_code} • {c.email}</div>
+                    <div className="font-semibold text-[var(--text)]">{c.full_name}</div>
+                    <div className="text-[11px] font-mono text-[var(--text-muted)]">{c.member_code} • {c.email}</div>
                   </td>
                   <td className="p-3.5">
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#FF842F]/20 text-[#FF842F] text-xs font-bold inline-flex items-center gap-1">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--grade-c-bg)] text-[var(--grade-c-text)] text-xs font-bold inline-flex items-center gap-1">
                       <Award className="w-3 h-3" /> {c.tier}
                     </span>
                   </td>
@@ -121,10 +121,10 @@ export default function AdminCustomersPage() {
                     {c.orders_count} / {c.repairs_count} / {c.trade_ins_count}
                   </td>
                   <td className="p-3.5 text-right font-mono">{c.points.toLocaleString()}</td>
-                  <td className="p-3.5 text-right font-mono text-[#13C879]">{formatTHB(c.trade_in_credit)}</td>
-                  <td className="p-3.5 text-right font-mono font-bold text-white">{formatTHB(c.total_spent)}</td>
+                  <td className="p-3.5 text-right font-mono text-[var(--grade-a-text)]">{formatTHB(c.trade_in_credit)}</td>
+                  <td className="p-3.5 text-right font-mono font-bold text-[var(--text)]">{formatTHB(c.total_spent)}</td>
                   <td className="p-3.5 text-right">
-                    <button type="button" onClick={() => openEdit(c)} className="p-2 rounded-lg bg-white/5 hover:bg-white/15 text-[#62B2FF] cursor-pointer">
+                    <button type="button" onClick={() => openEdit(c)} className="p-2 rounded-lg bg-[var(--surface-elevated)] hover:bg-[var(--border)] text-[var(--grade-b-text)] cursor-pointer">
                       <Edit3 className="w-4 h-4" />
                     </button>
                   </td>
@@ -136,32 +136,32 @@ export default function AdminCustomersPage() {
       </div>
 
       <Dialog open={Boolean(editing)} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-w-md bg-[#071D38] border-white/15 text-white">
+        <DialogContent className="max-w-md bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]">
           <DialogHeader>
             <DialogTitle>{t("แก้ไขข้อมูลสมาชิก CRM", "Edit Member CRM")}: {editing?.full_name}</DialogTitle>
           </DialogHeader>
           <form onSubmit={saveEdit} className="space-y-4 pt-2 text-xs sm:text-sm">
             <div>
-              <label className="text-xs text-[#8FA8C8]">Member Tier</label>
-              <select value={tier} onChange={(e) => setTier(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15">
+              <label className="text-xs text-[var(--text-muted)]">Member Tier</label>
+              <select value={tier} onChange={(e) => setTier(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)]">
                 {["Standard", "Silver", "Gold", "Platinum"].map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs text-[#8FA8C8]">{t("คะแนนสะสม", "Points")}</label>
-                <input type="number" value={points} onChange={(e) => setPoints(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 font-mono" />
+                <label className="text-xs text-[var(--text-muted)]">{t("คะแนนสะสม", "Points")}</label>
+                <input type="number" value={points} onChange={(e) => setPoints(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)] font-mono" />
               </div>
               <div>
-                <label className="text-xs text-[#13C879] flex items-center gap-1"><Coins className="w-3 h-3" /> Credit (฿)</label>
-                <input type="number" value={credit} onChange={(e) => setCredit(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-[#13C879]/40 font-mono" />
+                <label className="text-xs text-[var(--grade-a-text)] flex items-center gap-1"><Coins className="w-3 h-3" /> Credit (฿)</label>
+                <input type="number" value={credit} onChange={(e) => setCredit(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--grade-a)]/40 focus:border-[var(--ring)] focus:outline-none text-[var(--text)] font-mono" />
               </div>
             </div>
             <div>
-              <label className="text-xs text-[#8FA8C8]">{t("หมายเหตุลูกค้า (Staff Note)", "Staff Notes")}</label>
-              <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 text-xs" />
+              <label className="text-xs text-[var(--text-muted)]">{t("หมายเหตุลูกค้า (Staff Note)", "Staff Notes")}</label>
+              <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)] text-xs" />
             </div>
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-[#FF842F] text-[#07172D] font-bold cursor-pointer">
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-bold cursor-pointer">
               {t("บันทึกข้อมูลสมาชิก", "Save Customer CRM")}
             </button>
           </form>

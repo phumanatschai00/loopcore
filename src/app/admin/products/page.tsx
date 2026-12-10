@@ -215,13 +215,13 @@ export default function AdminProductsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white">{t("จัดการสินค้า (Product Catalog)", "Product Management")}</h1>
-          <p className="text-xs text-[#8FA8C8]">{t("เพิ่ม/แก้ไขสินค้าใหม่และสินค้ามือสอง LOOP Certified พร้อมเกรดและประกัน", "Manage new & LOOP Certified products, pricing, grades, and warranties")}</p>
+          <h1 className="text-2xl font-bold text-[var(--text)]">{t("จัดการสินค้า (Product Catalog)", "Product Management")}</h1>
+          <p className="text-xs text-[var(--text-muted)]">{t("เพิ่ม/แก้ไขสินค้าใหม่และสินค้ามือสอง LOOP Certified พร้อมเกรดและประกัน", "Manage new & LOOP Certified products, pricing, grades, and warranties")}</p>
         </div>
         <button
           type="button"
           onClick={openCreate}
-          className="px-4 py-2.5 rounded-xl bg-[#FF842F] hover:bg-[#ff9449] text-[#07172D] font-bold text-sm inline-flex items-center gap-2 cursor-pointer"
+          className="px-4 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-bold text-sm inline-flex items-center gap-2 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           {t("เพิ่มสินค้าใหม่", "Add Product")}
@@ -229,20 +229,20 @@ export default function AdminProductsPage() {
       </div>
 
       <div className="relative max-w-md">
-        <Search className="w-4 h-4 text-[#7D97BA] absolute left-3 top-3" />
+        <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3" />
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("ค้นหาชื่อสินค้า, SKU, แบรนด์...", "Search product, SKU, brand...")}
-          className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#071D38] border border-white/12 text-sm text-white"
+          className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-sm text-[var(--text)]"
         />
       </div>
 
       <div className="loop-glass rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs sm:text-sm">
-            <thead className="bg-[#071D38] border-b border-white/10 text-[#8FA8C8] text-left">
+            <thead className="bg-[var(--surface-elevated)] border-b border-[var(--border)] text-[var(--text-muted)] text-left">
               <tr>
                 <th className="p-3.5">{t("สินค้า", "Product")}</th>
                 <th className="p-3.5">{t("หมวดหมู่", "Category")}</th>
@@ -253,40 +253,40 @@ export default function AdminProductsPage() {
                 <th className="p-3.5 text-right">{t("จัดการ", "Actions")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/8">
+            <tbody className="divide-y divide-[var(--border)]">
               {filtered.map((p) => (
-                <tr key={p.id} className="hover:bg-white/4">
+                <tr key={p.id} className="hover:bg-[var(--surface-elevated)]/60">
                   <td className="p-3.5">
                     <div className="flex items-center gap-3">
-                      <img src={p.image_url} alt={p.name_th} className="w-11 h-11 rounded-lg object-cover bg-[#07172D]" />
+                      <img src={p.image_url} alt={p.name_th} className="w-11 h-11 rounded-lg object-cover bg-[var(--bg)]" />
                       <div>
-                        <div className="font-semibold text-white line-clamp-1">{p.name_th}</div>
-                        <div className="text-[11px] font-mono text-[#7E98BB]">{p.sku} • {p.warranty_days}D Warranty</div>
+                        <div className="font-semibold text-[var(--text)] line-clamp-1">{p.name_th}</div>
+                        <div className="text-[11px] font-mono text-[var(--text-muted)]">{p.sku} • {p.warranty_days}D Warranty</div>
                       </div>
                     </div>
                   </td>
-                  <td className="p-3.5 text-[#A5BCDA]">{p.category_name_th}</td>
+                  <td className="p-3.5 text-[var(--text-muted)]">{p.category_name_th}</td>
                   <td className="p-3.5">
                     {p.condition_type === "used_certified" ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#13C879]/15 text-[#13C879] text-xs font-bold">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--grade-a-bg)] text-[var(--grade-a-text)] text-xs font-bold">
                         <ShieldCheck className="w-3.5 h-3.5" />
                         Certified {p.condition_grade}
                       </span>
                     ) : (
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#168BFF]/15 text-[#62B2FF] text-xs font-bold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[var(--grade-b-bg)] text-[var(--grade-b-text)] text-xs font-bold">
                         NEW
                       </span>
                     )}
                   </td>
-                  <td className="p-3.5 text-right font-mono text-[#8FA8C8]">{formatTHB(p.cost_price)}</td>
-                  <td className="p-3.5 text-right font-mono font-bold text-[#FF842F]">{formatTHB(p.sale_price)}</td>
+                  <td className="p-3.5 text-right font-mono text-[var(--text-muted)]">{formatTHB(p.cost_price)}</td>
+                  <td className="p-3.5 text-right font-mono font-bold text-[var(--price)]">{formatTHB(p.sale_price)}</td>
                   <td className="p-3.5 text-center font-mono font-bold">{p.stock_qty}</td>
                   <td className="p-3.5 text-right">
                     <div className="inline-flex items-center gap-1.5">
-                      <button type="button" onClick={() => openEdit(p)} className="p-2 rounded-lg bg-white/5 hover:bg-white/15 text-[#62B2FF] cursor-pointer">
+                      <button type="button" onClick={() => openEdit(p)} className="p-2 rounded-lg bg-[var(--surface-elevated)] hover:bg-[var(--border)] text-[var(--grade-b-text)] cursor-pointer">
                         <Edit3 className="w-4 h-4" />
                       </button>
-                      <button type="button" onClick={() => handleArchive(p.id)} className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 cursor-pointer">
+                      <button type="button" onClick={() => handleArchive(p.id)} className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 cursor-pointer">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
@@ -300,63 +300,63 @@ export default function AdminProductsPage() {
 
       {/* Add/Edit Dialog */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-w-2xl bg-[#071D38] border-white/15 text-white max-h-[88vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)] max-h-[88vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingId ? t("แก้ไขข้อมูลสินค้า", "Edit Product") : t("เพิ่มสินค้าใหม่", "Create New Product")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSave} className="space-y-4 pt-2 text-xs sm:text-sm">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs text-[#8FA8C8]">SKU *</label>
-                <input required value={sku} onChange={(e) => setSku(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 font-mono" />
+                <label className="text-xs text-[var(--text-muted)]">SKU *</label>
+                <input required value={sku} onChange={(e) => setSku(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono" />
               </div>
               <div>
-                <label className="text-xs text-[#8FA8C8]">{t("หมวดหมู่", "Category")}</label>
-                <select value={categoryId} onChange={(e) => setCategoryId(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15">
+                <label className="text-xs text-[var(--text-muted)]">{t("หมวดหมู่", "Category")}</label>
+                <select value={categoryId} onChange={(e) => setCategoryId(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none">
                   {categories.map((c) => <option key={c.id} value={c.id}>{c.name_th}</option>)}
                 </select>
               </div>
               <div>
-                <label className="text-xs text-[#8FA8C8]">{t("ชื่อสินค้า (ภาษาไทย) *", "Product Name (TH) *")}</label>
-                <input required value={nameTh} onChange={(e) => setNameTh(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15" />
+                <label className="text-xs text-[var(--text-muted)]">{t("ชื่อสินค้า (ภาษาไทย) *", "Product Name (TH) *")}</label>
+                <input required value={nameTh} onChange={(e) => setNameTh(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none" />
               </div>
               <div>
-                <label className="text-xs text-[#8FA8C8]">{t("ชื่อสินค้า (English)", "Product Name (EN)")}</label>
-                <input value={name} onChange={(e) => setName(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15" />
+                <label className="text-xs text-[var(--text-muted)]">{t("ชื่อสินค้า (English)", "Product Name (EN)")}</label>
+                <input value={name} onChange={(e) => setName(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none" />
               </div>
               <div>
-                <label className="text-xs text-[#8FA8C8]">Brand *</label>
-                <input required value={brand} onChange={(e) => setBrand(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15" />
+                <label className="text-xs text-[var(--text-muted)]">Brand *</label>
+                <input required value={brand} onChange={(e) => setBrand(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none" />
               </div>
               <div>
-                <label className="text-xs text-[#8FA8C8]">Model *</label>
-                <input required value={model} onChange={(e) => setModel(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15" />
+                <label className="text-xs text-[var(--text-muted)]">Model *</label>
+                <input required value={model} onChange={(e) => setModel(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none" />
               </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
-                <label className="text-xs text-[#8FA8C8]">{t("ต้นทุน (฿)", "Cost")}</label>
-                <input type="number" required value={costPrice} onChange={(e) => setCostPrice(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 font-mono" />
+                <label className="text-xs text-[var(--text-muted)]">{t("ต้นทุน (฿)", "Cost")}</label>
+                <input type="number" required value={costPrice} onChange={(e) => setCostPrice(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono" />
               </div>
               <div>
-                <label className="text-xs text-[#8FA8C8]">{t("ราคาขาย (฿)", "Sale Price")}</label>
-                <input type="number" required value={salePrice} onChange={(e) => setSalePrice(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 font-mono" />
+                <label className="text-xs text-[var(--text-muted)]">{t("ราคาขาย (฿)", "Sale Price")}</label>
+                <input type="number" required value={salePrice} onChange={(e) => setSalePrice(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono" />
               </div>
               <div>
-                <label className="text-xs text-[#8FA8C8]">{t("สต็อกคงเหลือ", "Stock Qty")}</label>
-                <input type="number" required value={stockQty} onChange={(e) => setStockQty(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 font-mono" />
+                <label className="text-xs text-[var(--text-muted)]">{t("สต็อกคงเหลือ", "Stock Qty")}</label>
+                <input type="number" required value={stockQty} onChange={(e) => setStockQty(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono" />
               </div>
               <div>
-                <label className="text-xs text-[#8FA8C8]">{t("ประกัน (วัน)", "Warranty (Days)")}</label>
-                <input type="number" required min={7} value={warrantyDays} onChange={(e) => setWarrantyDays(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 font-mono" />
+                <label className="text-xs text-[var(--text-muted)]">{t("ประกัน (วัน)", "Warranty (Days)")}</label>
+                <input type="number" required min={7} value={warrantyDays} onChange={(e) => setWarrantyDays(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono" />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-[#07172D] border border-white/10">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-[var(--bg)] border border-[var(--border)]">
               <div>
-                <label className="text-xs text-[#8FA8C8]">{t("สถานะสินค้า", "Condition")}</label>
-                <select value={conditionType} onChange={(e) => setConditionType(e.target.value as "new" | "used_certified")} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#071D38] border border-white/15">
+                <label className="text-xs text-[var(--text-muted)]">{t("สถานะสินค้า", "Condition")}</label>
+                <select value={conditionType} onChange={(e) => setConditionType(e.target.value as "new" | "used_certified")} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none">
                   <option value="new">{t("สินค้าใหม่ (New)", "New")}</option>
                   <option value="used_certified">LOOP Certified (Used)</option>
                 </select>
@@ -364,16 +364,16 @@ export default function AdminProductsPage() {
               {conditionType === "used_certified" && (
                 <>
                   <div>
-                    <label className="text-xs text-[#13C879]">{t("เกรดสภาพ (A/B/C)", "Grade")}</label>
-                    <select value={conditionGrade} onChange={(e) => setConditionGrade(e.target.value as "A" | "B" | "C")} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#071D38] border border-[#13C879]/40">
+                    <label className="text-xs text-[var(--grade-a-text)]">{t("เกรดสภาพ (A/B/C)", "Grade")}</label>
+                    <select value={conditionGrade} onChange={(e) => setConditionGrade(e.target.value as "A" | "B" | "C")} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--grade-a)]/40 focus:border-[var(--ring)] focus:outline-none">
                       <option value="A">Grade A (95-100)</option>
                       <option value="B">Grade B (85-94)</option>
                       <option value="C">Grade C (75-84)</option>
                     </select>
                   </div>
                   <div>
-                    <label className="text-xs text-[#13C879]">Lab Score (0-100)</label>
-                    <input type="number" min={0} max={100} value={inspectionScore} onChange={(e) => setInspectionScore(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#071D38] border border-[#13C879]/40 font-mono" />
+                    <label className="text-xs text-[var(--grade-a-text)]">Lab Score (0-100)</label>
+                    <input type="number" min={0} max={100} value={inspectionScore} onChange={(e) => setInspectionScore(Number(e.target.value))} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--grade-a)]/40 focus:border-[var(--ring)] focus:outline-none font-mono" />
                   </div>
                 </>
               )}
@@ -384,17 +384,17 @@ export default function AdminProductsPage() {
                 value={inspectionSummary}
                 onChange={(e) => setInspectionSummary(e.target.value)}
                 placeholder={t("สรุปผลการทดสอบจาก Lab (เช่น FurMark 67°C, เปลี่ยนซิลิโคนใหม่)...", "Lab inspection summary...")}
-                className="w-full px-3 py-2 rounded-lg bg-[#07172D] border border-white/15"
+                className="w-full px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none"
               />
             )}
 
             <div className="flex flex-wrap items-center gap-3">
-              <label className="px-3.5 py-2 rounded-lg bg-[#07172D] border border-dashed border-white/25 text-xs text-[#62B2FF] inline-flex items-center gap-2 cursor-pointer">
+              <label className="px-3.5 py-2 rounded-lg bg-[var(--bg)] border border-dashed border-[var(--border-strong)] text-xs text-[var(--grade-b-text)] inline-flex items-center gap-2 cursor-pointer">
                 <Upload className="w-4 h-4" />
                 {t("อัปโหลดรูปสินค้า", "Upload Image")}
                 <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
               </label>
-              <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className="flex-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 text-xs font-mono" />
+              <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className="flex-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-xs font-mono" />
             </div>
 
             {!editingId && (
@@ -402,7 +402,7 @@ export default function AdminProductsPage() {
                 value={serialNumber}
                 onChange={(e) => setSerialNumber(e.target.value)}
                 placeholder="Serial Number (Optional)"
-                className="w-full px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono"
               />
             )}
 
@@ -412,7 +412,7 @@ export default function AdminProductsPage() {
               <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={isBestSeller} onChange={(e) => setIsBestSeller(e.target.checked)} /> Best Seller</label>
             </div>
 
-            <button type="submit" className="w-full py-3 rounded-xl bg-[#FF842F] text-[#07172D] font-bold cursor-pointer">
+            <button type="submit" className="w-full py-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-bold cursor-pointer">
               {t("บันทึกข้อมูลสินค้า", "Save Product")}
             </button>
           </form>

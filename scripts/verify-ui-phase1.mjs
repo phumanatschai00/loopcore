@@ -38,12 +38,6 @@ function walk(dir, results = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     const rel = path.relative(ROOT, full).replace(/\\/g, "/");
-    if (
-      rel.startsWith("src/app/admin") ||
-      rel.startsWith("src/components/admin")
-    ) {
-      continue;
-    }
     if (entry.isDirectory()) {
       walk(full, results);
     } else if (/\.(ts|tsx|css)$/.test(entry.name)) {
@@ -138,13 +132,19 @@ function main() {
       ) {
         violations.push(`${rel}:${ln}: disallowed motion/blur -> ${line.trim()}`);
       }
+      if (/(?<![\w:-])animate-pulse/.test(line)) {
+        violations.push(`${rel}:${ln}: bare animate-pulse -> ${line.trim()}`);
+      }
+      if (rel.endsWith(".tsx") && /[✓✗]/.test(line)) {
+        violations.push(`${rel}:${ln}: literal checkmark/cross -> ${line.trim()}`);
+      }
     });
   }
 
   if (violations.length > 0) {
-    throw new Error(`Found ${violations.length} Phase 1A violations:\n${violations.join("\n")}`);
+    throw new Error(`Found ${violations.length} Phase 1 violations:\n${violations.join("\n")}`);
   }
-  console.log(`Scanned ${files.length} non-admin files: 0 accent leaks, 0 hexes, 0 motion violations.`);
+  console.log(`Scanned ${files.length} files (Storefront + Admin): 0 accent leaks, 0 hexes, 0 motion/pulse violations, 0 literal checkmarks.`);
 }
 
 async function runLiveChecks() {
@@ -155,6 +155,7 @@ async function runLiveChecks() {
     "/pc-builder",
     "/checkout",
     "/product/rtx-3080-10gb-loop-certified-grade-a",
+    "/admin/dashboard",
   ];
   for (const r of routes) {
     const res = await fetch(`${BASE_URL}${r}`);

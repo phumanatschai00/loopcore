@@ -109,30 +109,30 @@ export default function AdminCmsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-          <FileText className="w-6 h-6 text-[#168BFF]" />
+        <h1 className="text-2xl font-bold text-[var(--text)] flex items-center gap-2">
+          <FileText className="w-6 h-6 text-[var(--grade-b-text)]" />
           {t("จัดการเนื้อหาเว็บไซต์ (Website CMS)", "Website Content Management")}
         </h1>
-        <p className="text-xs text-[#8FA8C8]">
+        <p className="text-xs text-[var(--text-muted)]">
           {t("แก้ไขข้อความหน้าแรก Banner บทความ/ข่าวสาร FAQ และอนุมัติรีวิวลูกค้าได้ทันทีโดยไม่ต้องแก้โค้ด", "Update homepage headlines, banners, articles, FAQs, and moderate customer reviews live")}
         </p>
       </div>
 
       {/* Homepage Copy Editor */}
       <form onSubmit={saveHomepageCopy} className="loop-glass rounded-2xl p-5 space-y-3">
-        <h2 className="font-bold text-white text-base">{t("ข้อความหน้าแรก (Homepage Copy)", "Homepage Headlines & Promo Text")}</h2>
+        <h2 className="font-bold text-[var(--text)] text-base">{t("ข้อความหน้าแรก (Homepage Copy)", "Homepage Headlines & Promo Text")}</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           <div>
-            <label className="text-[#8FA8C8]">Hero Title (TH)</label>
-            <input value={heroTitle} onChange={(e) => setHeroTitle(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 text-white" />
+            <label className="text-[var(--text-muted)]">Hero Title (TH)</label>
+            <input value={heroTitle} onChange={(e) => setHeroTitle(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)]" />
           </div>
           <div>
-            <label className="text-[#8FA8C8]">Monthly Promo Headline</label>
-            <input value={promoTitle} onChange={(e) => setPromoTitle(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 text-white" />
+            <label className="text-[var(--text-muted)]">Monthly Promo Headline</label>
+            <input value={promoTitle} onChange={(e) => setPromoTitle(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)]" />
           </div>
         </div>
-        <textarea rows={2} value={heroSubtitle} onChange={(e) => setHeroSubtitle(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 text-xs text-white" />
-        <button type="submit" className="px-4 py-2 rounded-xl bg-[#FF842F] text-[#07172D] text-xs font-bold cursor-pointer">
+        <textarea rows={2} value={heroSubtitle} onChange={(e) => setHeroSubtitle(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-xs text-[var(--text)]" />
+        <button type="submit" className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-xs font-bold cursor-pointer">
           {t("บันทึกข้อความหน้าแรก", "Publish Homepage Copy")}
         </button>
       </form>
@@ -140,20 +140,20 @@ export default function AdminCmsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Articles */}
         <div className="loop-glass rounded-2xl p-5 space-y-4">
-          <h2 className="font-bold text-white text-sm">{t("บทความ & ข่าวสาร", "Articles & Tech Guides")}</h2>
-          <form onSubmit={addArticle} className="space-y-2 text-xs bg-[#07172D] p-3.5 rounded-xl border border-white/10">
-            <input required value={artTitle} onChange={(e) => setArtTitle(e.target.value)} placeholder="หัวข้อบทความ..." className="w-full px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 text-white" />
-            <input value={artExcerpt} onChange={(e) => setArtExcerpt(e.target.value)} placeholder="คำโปรยสั้น..." className="w-full px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 text-white" />
-            <textarea rows={2} required value={artContent} onChange={(e) => setArtContent(e.target.value)} placeholder="เนื้อหาบทความ..." className="w-full px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 text-white" />
-            <button type="submit" className="px-3.5 py-1.5 rounded-lg bg-[#168BFF] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+          <h2 className="font-bold text-[var(--text)] text-sm">{t("บทความ & ข่าวสาร", "Articles & Tech Guides")}</h2>
+          <form onSubmit={addArticle} className="space-y-2 text-xs bg-[var(--bg)] p-3.5 rounded-xl border border-[var(--border)]">
+            <input required value={artTitle} onChange={(e) => setArtTitle(e.target.value)} placeholder="หัวข้อบทความ..." className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)]" />
+            <input value={artExcerpt} onChange={(e) => setArtExcerpt(e.target.value)} placeholder="คำโปรยสั้น..." className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)]" />
+            <textarea rows={2} required value={artContent} onChange={(e) => setArtContent(e.target.value)} placeholder="เนื้อหาบทความ..." className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)]" />
+            <button type="submit" className="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-bold inline-flex items-center gap-1 cursor-pointer">
               <Plus className="w-3.5 h-3.5" /> {t("เผยแพร่บทความ", "Publish")}
             </button>
           </form>
           <div className="space-y-2 text-xs">
             {articles.map((a) => (
-              <div key={a.id} className="flex justify-between items-center bg-[#07172D] p-3 rounded-xl">
-                <span className="font-semibold text-white truncate pr-2">{a.title_th}</span>
-                <button type="button" onClick={() => toggleItem("article", a.id, { isActive: !a.is_published })} className={`px-2.5 py-0.5 rounded-full font-bold cursor-pointer ${a.is_published ? "bg-[#13C879]/20 text-[#13C879]" : "bg-white/10 text-white/50"}`}>
+              <div key={a.id} className="flex justify-between items-center bg-[var(--bg)] p-3 rounded-xl">
+                <span className="font-semibold text-[var(--text)] truncate pr-2">{a.title_th}</span>
+                <button type="button" onClick={() => toggleItem("article", a.id, { isActive: !a.is_published })} className={`px-2.5 py-0.5 rounded-full font-bold cursor-pointer ${a.is_published ? "bg-[var(--grade-a-bg)] text-[var(--grade-a-text)]" : "bg-[var(--surface-elevated)] text-[var(--text-muted)]"}`}>
                   {a.is_published ? "PUBLISHED" : "HIDDEN"}
                 </button>
               </div>
@@ -164,19 +164,19 @@ export default function AdminCmsPage() {
         {/* FAQs & Reviews */}
         <div className="space-y-5">
           <div className="loop-glass rounded-2xl p-5 space-y-3">
-            <h2 className="font-bold text-white text-sm">{t("คำถามที่พบบ่อย (FAQ)", "FAQs")}</h2>
-            <form onSubmit={addFaq} className="space-y-2 text-xs bg-[#07172D] p-3.5 rounded-xl border border-white/10">
-              <input required value={faqQ} onChange={(e) => setFaqQ(e.target.value)} placeholder="คำถาม..." className="w-full px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 text-white" />
-              <input required value={faqA} onChange={(e) => setFaqA(e.target.value)} placeholder="คำตอบ..." className="w-full px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 text-white" />
-              <button type="submit" className="px-3.5 py-1.5 rounded-lg bg-[#13C879] text-[#051B11] font-bold inline-flex items-center gap-1 cursor-pointer">
+            <h2 className="font-bold text-[var(--text)] text-sm">{t("คำถามที่พบบ่อย (FAQ)", "FAQs")}</h2>
+            <form onSubmit={addFaq} className="space-y-2 text-xs bg-[var(--bg)] p-3.5 rounded-xl border border-[var(--border)]">
+              <input required value={faqQ} onChange={(e) => setFaqQ(e.target.value)} placeholder="คำถาม..." className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)]" />
+              <input required value={faqA} onChange={(e) => setFaqA(e.target.value)} placeholder="คำตอบ..." className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)]" />
+              <button type="submit" className="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-bold inline-flex items-center gap-1 cursor-pointer">
                 <Plus className="w-3.5 h-3.5" /> {t("เพิ่ม FAQ", "Add FAQ")}
               </button>
             </form>
             <div className="space-y-2 text-xs">
               {faqs.map((f) => (
-                <div key={f.id} className="flex justify-between items-center bg-[#07172D] p-3 rounded-xl">
-                  <span className="truncate pr-2 text-white">{f.question_th}</span>
-                  <button type="button" onClick={() => toggleItem("faq", f.id, { isActive: !f.is_active })} className={`px-2.5 py-0.5 rounded-full font-bold cursor-pointer ${f.is_active ? "bg-[#13C879]/20 text-[#13C879]" : "bg-white/10 text-white/50"}`}>
+                <div key={f.id} className="flex justify-between items-center bg-[var(--bg)] p-3 rounded-xl">
+                  <span className="truncate pr-2 text-[var(--text)]">{f.question_th}</span>
+                  <button type="button" onClick={() => toggleItem("faq", f.id, { isActive: !f.is_active })} className={`px-2.5 py-0.5 rounded-full font-bold cursor-pointer ${f.is_active ? "bg-[var(--grade-a-bg)] text-[var(--grade-a-text)]" : "bg-[var(--surface-elevated)] text-[var(--text-muted)]"}`}>
                     {f.is_active ? "ON" : "OFF"}
                   </button>
                 </div>
@@ -185,21 +185,21 @@ export default function AdminCmsPage() {
           </div>
 
           <div className="loop-glass rounded-2xl p-5 space-y-3">
-            <h2 className="font-bold text-white text-sm flex items-center gap-1.5">
-              <Star className="w-4 h-4 text-[#FF842F]" />
+            <h2 className="font-bold text-[var(--text)] text-sm flex items-center gap-1.5">
+              <Star className="w-4 h-4 text-[var(--grade-c-text)]" />
               {t("จัดการรีวิวลูกค้า", "Customer Review Moderation")}
             </h2>
             <div className="space-y-2 text-xs max-h-56 overflow-y-auto">
               {reviews.map((r) => (
-                <div key={r.id} className="flex justify-between items-center bg-[#07172D] p-3 rounded-xl gap-2">
+                <div key={r.id} className="flex justify-between items-center bg-[var(--bg)] p-3 rounded-xl gap-2">
                   <div className="min-w-0">
-                    <div className="font-bold text-white truncate">{r.title} ({r.rating}★)</div>
-                    <div className="text-[#8FA8C8]">{r.reviewer_name}</div>
+                    <div className="font-bold text-[var(--text)] truncate">{r.title} ({r.rating}★)</div>
+                    <div className="text-[var(--text-muted)]">{r.reviewer_name}</div>
                   </div>
                   <button
                     type="button"
                     onClick={() => toggleItem("review", r.id, { isApproved: !r.is_approved, isFeatured: r.is_featured })}
-                    className={`px-2.5 py-0.5 rounded-full font-bold shrink-0 cursor-pointer ${r.is_approved ? "bg-[#13C879]/20 text-[#13C879]" : "bg-rose-500/20 text-rose-300"}`}
+                    className={`px-2.5 py-0.5 rounded-full font-bold shrink-0 cursor-pointer ${r.is_approved ? "bg-[var(--grade-a-bg)] text-[var(--grade-a-text)]" : "bg-[var(--danger-bg)] text-[var(--danger-text)]"}`}
                   >
                     <CheckCircle2 className="w-3 h-3 inline mr-1" />
                     {r.is_approved ? "APPROVED" : "HIDDEN"}
@@ -213,12 +213,12 @@ export default function AdminCmsPage() {
 
       {/* Banners quick toggle */}
       <div className="loop-glass rounded-2xl p-5 space-y-3">
-        <h2 className="font-bold text-white text-sm">Banners</h2>
+        <h2 className="font-bold text-[var(--text)] text-sm">Banners</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           {banners.map((b) => (
-            <div key={b.id} className="flex justify-between items-center bg-[#07172D] p-3 rounded-xl">
+            <div key={b.id} className="flex justify-between items-center bg-[var(--bg)] p-3 rounded-xl">
               <span>{b.title_th} ({b.placement})</span>
-              <button type="button" onClick={() => toggleItem("banner", b.id, { isActive: !b.is_active })} className={`px-2.5 py-0.5 rounded-full font-bold cursor-pointer ${b.is_active ? "bg-[#13C879]/20 text-[#13C879]" : "bg-white/10 text-white/50"}`}>
+              <button type="button" onClick={() => toggleItem("banner", b.id, { isActive: !b.is_active })} className={`px-2.5 py-0.5 rounded-full font-bold cursor-pointer ${b.is_active ? "bg-[var(--grade-a-bg)] text-[var(--grade-a-text)]" : "bg-[var(--surface-elevated)] text-[var(--text-muted)]"}`}>
                 {b.is_active ? "ACTIVE" : "OFF"}
               </button>
             </div>

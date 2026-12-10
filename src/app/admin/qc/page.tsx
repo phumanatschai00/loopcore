@@ -120,11 +120,11 @@ export default function AdminQcPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-          <ClipboardCheck className="w-6 h-6 text-[#13C879]" />
+        <h1 className="text-2xl font-bold text-[var(--text)] flex items-center gap-2">
+          <ClipboardCheck className="w-6 h-6 text-[var(--grade-a-text)]" />
           {t("คิว QC & บันทึกผลเทสต์ Lab 32 จุด", "Technician Lab 32-Point QC Queue")}
         </h1>
-        <p className="text-xs text-[#8FA8C8]">
+        <p className="text-xs text-[var(--text-muted)]">
           {t(
             "บันทึกผล Burn-in 24 ชม., อุณหภูมิสูงสุด, คะแนน Benchmark และจัดเกรดสินค้า LOOP Certified / Clearance",
             "Record 24h burn-in, max temp, benchmark scores, and assign LOOP Certified / Clearance grades"
@@ -136,29 +136,29 @@ export default function AdminQcPage() {
         {qcQueue.map((item) => (
           <div
             key={item.id}
-            className="loop-glass rounded-2xl p-4 flex flex-col justify-between gap-3 border border-white/10"
+            className="loop-glass rounded-2xl p-4 flex flex-col justify-between gap-3 border border-[var(--border)]"
           >
             <div className="space-y-2.5">
               <div className="flex items-start gap-3">
                 <img
                   src={item.image_url}
                   alt={item.name_th}
-                  className="w-14 h-14 rounded-xl bg-[#07172D] object-contain p-1 shrink-0"
+                  className="w-14 h-14 rounded-xl bg-[var(--bg)] object-contain p-1 shrink-0"
                 />
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] text-[#62B2FF]">{item.sku}</span>
+                    <span className="font-mono text-[11px] text-[var(--grade-b-text)]">{item.sku}</span>
                     {item.qc_passed ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#13C879]">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--grade-a-text)]">
                         <CheckCircle2 className="w-3 h-3" /> QC Passed
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-300">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-400">
                         <XCircle className="w-3 h-3" /> Pending QC
                       </span>
                     )}
                   </div>
-                  <div className="font-semibold text-sm text-white line-clamp-2">{item.name_th}</div>
+                  <div className="font-semibold text-sm text-[var(--text)] line-clamp-2">{item.name_th}</div>
                   <StatusBadge
                     conditionType={item.condition_type}
                     conditionGrade={item.condition_grade}
@@ -169,30 +169,30 @@ export default function AdminQcPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl bg-[#07172D] border border-white/10 p-3 grid grid-cols-3 gap-2 text-center font-mono text-xs">
+              <div className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-3 grid grid-cols-3 gap-2 text-center font-mono text-xs">
                 <div>
-                  <div className="text-[10px] text-[#8FA8C8]">Burn-in</div>
-                  <div className="font-bold text-white">{item.test_results?.burn_in_hours ?? 0}h</div>
+                  <div className="text-[10px] text-[var(--text-muted)]">Burn-in</div>
+                  <div className="font-bold text-[var(--text)]">{item.test_results?.burn_in_hours ?? 0}h</div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-[#8FA8C8]">Max Temp</div>
-                  <div className="font-bold text-[#FF842F]">{item.test_results?.max_temp_c ?? "-"}°C</div>
+                  <div className="text-[10px] text-[var(--text-muted)]">Max Temp</div>
+                  <div className="font-bold text-[var(--grade-c-text)]">{item.test_results?.max_temp_c ?? "-"}°C</div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-[#8FA8C8]">Lab Score</div>
-                  <div className="font-bold text-[#13C879]">{item.inspection_score ?? "-"}/100</div>
+                  <div className="text-[10px] text-[var(--text-muted)]">Lab Score</div>
+                  <div className="font-bold text-[var(--grade-a-text)]">{item.inspection_score ?? "-"}/100</div>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-white/10">
-              <span className="font-mono text-sm font-bold text-[#FF842F]">
+            <div className="flex items-center justify-between pt-2 border-t border-[var(--border)]">
+              <span className="font-mono text-sm font-bold text-[var(--price)]">
                 {formatTHB(item.sale_price)}
               </span>
               <button
                 type="button"
                 onClick={() => openEditor(item)}
-                className="px-3.5 py-2 rounded-xl bg-[#13C879]/20 hover:bg-[#13C879]/35 text-[#13C879] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-[var(--grade-a-bg)] text-[var(--grade-a-text)] border border-[var(--grade-a)]/40 hover:bg-[var(--grade-a)]/25 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Flame className="w-3.5 h-3.5" />
                 บันทึกผล Lab 32 จุด
@@ -203,21 +203,21 @@ export default function AdminQcPage() {
       </div>
 
       <Dialog open={Boolean(selected)} onOpenChange={(o) => !o && setSelected(null)}>
-        <DialogContent className="max-w-lg bg-[#071D38] border-white/15 text-white">
+        <DialogContent className="max-w-lg bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]">
           <DialogHeader>
             <DialogTitle>
-              บันทึกผล QC Lab 32 จุด: <span className="font-mono text-[#13C879]">{selected?.sku}</span>
+              บันทึกผล QC Lab 32 จุด: <span className="font-mono text-[var(--grade-a-text)]">{selected?.sku}</span>
             </DialogTitle>
           </DialogHeader>
           {selected && (
             <form onSubmit={handleSave} className="space-y-4 text-xs sm:text-sm pt-1">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-[#8FA8C8]">เกรดสินค้า (Grade)</label>
+                  <label className="text-xs text-[var(--text-muted)]">เกรดสินค้า (Grade)</label>
                   <select
                     value={grade}
                     onChange={(e) => setGrade(e.target.value as typeof grade)}
-                    className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15"
+                    className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none"
                   >
                     <option value="A">เกรด A (ประกันร้าน 90 วัน)</option>
                     <option value="B">เกรด B (ประกันร้าน 60 วัน)</option>
@@ -226,57 +226,57 @@ export default function AdminQcPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs text-[#8FA8C8]">ผ่าน Lab (0–32 จุด)</label>
+                  <label className="text-xs text-[var(--text-muted)]">ผ่าน Lab (0–32 จุด)</label>
                   <input
                     type="number"
                     min={0}
                     max={32}
                     value={pointsPassed}
                     onChange={(e) => setPointsPassed(Number(e.target.value))}
-                    className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 font-mono"
+                    className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-[#8FA8C8]">Burn-in (ชั่วโมง)</label>
+                  <label className="text-xs text-[var(--text-muted)]">Burn-in (ชั่วโมง)</label>
                   <input
                     type="number"
                     min={0}
                     max={168}
                     value={burnInHours}
                     onChange={(e) => setBurnInHours(Number(e.target.value))}
-                    className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 font-mono"
+                    className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-[#8FA8C8]">อุณหภูมิสูงสุด (°C)</label>
+                  <label className="text-xs text-[var(--text-muted)]">อุณหภูมิสูงสุด (°C)</label>
                   <input
                     type="number"
                     min={20}
                     max={110}
                     value={maxTempC}
                     onChange={(e) => setMaxTempC(Number(e.target.value))}
-                    className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 font-mono"
+                    className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-[#8FA8C8]">Time Spy / Benchmark</label>
+                  <label className="text-xs text-[var(--text-muted)]">Time Spy / Benchmark</label>
                   <input
                     type="number"
                     min={0}
                     value={timeSpyScore}
                     onChange={(e) => setTimeSpyScore(Number(e.target.value))}
-                    className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 font-mono"
+                    className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-[#8FA8C8]">คะแนนสภาพรวม (0–100)</label>
+                  <label className="text-xs text-[var(--text-muted)]">คะแนนสภาพรวม (0–100)</label>
                   <input
                     type="number"
                     min={0}
                     max={100}
                     value={inspectionScore}
                     onChange={(e) => setInspectionScore(Number(e.target.value))}
-                    className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 font-mono"
+                    className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono"
                   />
                 </div>
               </div>
@@ -286,25 +286,25 @@ export default function AdminQcPage() {
                   type="checkbox"
                   checked={qcPassed}
                   onChange={(e) => setQcPassed(e.target.checked)}
-                  className="accent-[#13C879]"
+                  className="accent-[var(--grade-a)]"
                 />
                 <span>ยืนยันผ่านเกณฑ์มาตรฐาน QC 24 ชม. ของ LOOPCORE</span>
               </label>
 
               <div>
-                <label className="text-xs text-[#8FA8C8]">สรุปผลตรวจสภาพจากช่าง</label>
+                <label className="text-xs text-[var(--text-muted)]">สรุปผลตรวจสภาพจากช่าง</label>
                 <textarea
                   rows={2}
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 rounded-lg bg-[#07172D] border border-white/15 text-xs"
+                  className="w-full mt-1 px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-xs"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full py-3 rounded-xl bg-[#13C879] text-[#051B11] font-bold cursor-pointer"
+                className="w-full py-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-bold cursor-pointer"
               >
                 {saving ? "กำลังบันทึก..." : "บันทึกผลเทสต์ QC & อัปเดตเกรด"}
               </button>
