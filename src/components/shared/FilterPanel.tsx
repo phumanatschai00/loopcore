@@ -74,19 +74,19 @@ export function FilterPanel({
   return (
     <div
       className={cn(
-        "loop-slide-right rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-5 space-y-5",
+        "loop-slide-right rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 space-y-5",
         className
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-semibold text-[var(--text)] text-sm">
-          <SlidersHorizontal className="w-4 h-4 text-[var(--text)]" />
+        <div className="flex items-center gap-2 px-3 font-semibold text-[var(--text)] text-sm">
+          <SlidersHorizontal className="w-4 h-4 text-[var(--text)] shrink-0" />
           <span>ตัวกรองสินค้า</span>
         </div>
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-[var(--radius-btn)] text-xs text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           <span>ล้างค่า</span>
@@ -95,20 +95,20 @@ export function FilterPanel({
 
       {/* Search */}
       <div className="relative">
-        <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3" />
+        <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="text"
           value={value.search}
           onChange={(e) => update("search", e.target.value)}
           placeholder="ค้นหาชื่อรุ่น, ยี่ห้อ, SKU..."
-          className="w-full pl-9 pr-3 py-2.5 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--ring)]"
+          className="w-full pl-9 pr-3 min-h-[44px] h-11 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--ring)]"
         />
       </div>
 
       {/* Condition */}
       {!hideConditionTabs && (
         <div className="space-y-2">
-          <label className="text-xs font-semibold text-[var(--text-muted)]">
+          <label className="block px-3 text-xs font-semibold text-[var(--text-muted)]">
             สภาพสินค้า
           </label>
           <div className="grid grid-cols-2 gap-1.5">
@@ -123,10 +123,10 @@ export function FilterPanel({
                 type="button"
                 onClick={() => update("condition", item.id)}
                 className={cn(
-                  "loop-press px-2.5 py-2 rounded-[var(--radius-btn)] text-xs font-medium border text-left cursor-pointer",
+                  "loop-press min-h-[44px] px-3 py-2 rounded-[var(--radius-btn)] text-xs font-medium border text-left cursor-pointer",
                   value.condition === item.id
-                    ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
-                    : "bg-[var(--bg)] border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                    ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--border-strong)] ring-1 ring-[var(--border-strong)] text-[var(--text)]"
+                    : "bg-[var(--bg)] border-[var(--border-strong)]/60 hover:border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text)]"
                 )}
               >
                 {item.label}
@@ -139,7 +139,7 @@ export function FilterPanel({
       {/* Grade */}
       {value.condition !== "new" && (
         <div className="space-y-2">
-          <label className="text-xs font-semibold text-[var(--text-muted)]">
+          <label className="block px-3 text-xs font-semibold text-[var(--text-muted)]">
             เกรดสินค้ามือสอง
           </label>
           <div className="grid grid-cols-5 gap-1.5">
@@ -155,10 +155,10 @@ export function FilterPanel({
                 type="button"
                 onClick={() => update("grade", g.id)}
                 className={cn(
-                  "loop-press py-1.5 rounded-[var(--radius-btn)] text-xs font-semibold border cursor-pointer",
+                  "loop-press min-h-[44px] px-2 py-2 rounded-[var(--radius-btn)] text-xs font-semibold border cursor-pointer flex items-center justify-center",
                   value.grade === g.id
-                    ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
-                    : "bg-[var(--bg)] border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                    ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--border-strong)] ring-1 ring-[var(--border-strong)] text-[var(--text)]"
+                    : "bg-[var(--bg)] border-[var(--border-strong)]/60 hover:border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text)]"
                 )}
               >
                 {g.label}
@@ -170,13 +170,13 @@ export function FilterPanel({
 
       {/* Category */}
       <div className="space-y-2">
-        <label className="text-xs font-semibold text-[var(--text-muted)]">
+        <label className="block px-3 text-xs font-semibold text-[var(--text-muted)]">
           หมวดหมู่สินค้า
         </label>
         <select
           value={value.category}
           onChange={(e) => update("category", e.target.value)}
-          className="w-full px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)]"
+          className="w-full px-3 min-h-[44px] h-11 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"
         >
           <option value="all">ทุกหมวดหมู่</option>
           {categories.map((c) => (
@@ -190,13 +190,13 @@ export function FilterPanel({
       {/* Socket / Chipset & RAM Type */}
       <div className="grid grid-cols-2 gap-2.5">
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-[var(--text-muted)]">
+          <label className="block px-3 text-xs font-semibold text-[var(--text-muted)]">
             Socket
           </label>
           <select
             value={value.socket}
             onChange={(e) => update("socket", e.target.value)}
-            className="w-full px-2.5 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-xs text-[var(--text)] font-mono"
+            className="w-full px-3 min-h-[44px] h-11 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-xs text-[var(--text)] font-mono focus:border-[var(--ring)] focus:outline-none"
           >
             <option value="all">ทุก Socket</option>
             {sockets.map((s) => (
@@ -208,13 +208,13 @@ export function FilterPanel({
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-[var(--text-muted)]">
+          <label className="block px-3 text-xs font-semibold text-[var(--text-muted)]">
             ชนิด RAM
           </label>
           <select
             value={value.ramType}
             onChange={(e) => update("ramType", e.target.value)}
-            className="w-full px-2.5 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-xs text-[var(--text)] font-mono"
+            className="w-full px-3 min-h-[44px] h-11 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-xs text-[var(--text)] font-mono focus:border-[var(--ring)] focus:outline-none"
           >
             <option value="all">ทุกชนิด</option>
             {ramTypes.map((r) => (
@@ -229,13 +229,13 @@ export function FilterPanel({
       {/* Brand */}
       {brands.length > 0 && (
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-[var(--text-muted)]">
+          <label className="block px-3 text-xs font-semibold text-[var(--text-muted)]">
             แบรนด์
           </label>
           <select
             value={value.brand}
             onChange={(e) => update("brand", e.target.value)}
-            className="w-full px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)]"
+            className="w-full px-3 min-h-[44px] h-11 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"
           >
             <option value="all">ทุกแบรนด์</option>
             {brands.map((b) => (
@@ -249,7 +249,7 @@ export function FilterPanel({
 
       {/* Price Range */}
       <div className="space-y-2">
-        <label className="text-xs font-semibold text-[var(--text-muted)]">
+        <label className="block px-3 text-xs font-semibold text-[var(--text-muted)]">
           ช่วงราคา (บาท)
         </label>
         <div className="grid grid-cols-2 gap-2">
@@ -258,27 +258,27 @@ export function FilterPanel({
             placeholder="ต่ำสุด"
             value={value.minPrice}
             onChange={(e) => update("minPrice", e.target.value)}
-            className="px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)] font-mono"
+            className="w-full px-3 min-h-[44px] h-11 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] font-mono tabular-nums focus:border-[var(--ring)] focus:outline-none"
           />
           <input
             type="number"
             placeholder="สูงสุด"
             value={value.maxPrice}
             onChange={(e) => update("maxPrice", e.target.value)}
-            className="px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)] font-mono"
+            className="w-full px-3 min-h-[44px] h-11 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] font-mono tabular-nums focus:border-[var(--ring)] focus:outline-none"
           />
         </div>
       </div>
 
       {/* In Stock */}
-      <label className="flex items-center gap-2.5 text-sm text-[var(--text)] cursor-pointer">
+      <label className="flex items-center gap-2.5 min-h-[44px] px-3 rounded-[var(--radius-btn)] text-sm text-[var(--text)] cursor-pointer">
         <input
           type="checkbox"
           checked={value.inStockOnly}
           onChange={(e) => update("inStockOnly", e.target.checked)}
-          className="rounded accent-[var(--primary)] w-4 h-4"
+          className="rounded accent-[var(--primary)] w-5 h-5 cursor-pointer shrink-0"
         />
-        <PackageCheck className="w-4 h-4 text-[var(--grade-a)]" />
+        <PackageCheck className="w-4 h-4 text-[var(--grade-a)] shrink-0" />
         <span>เฉพาะสินค้าพร้อมส่ง</span>
       </label>
 
@@ -286,7 +286,7 @@ export function FilterPanel({
         type="button"
         variant="outline"
         onClick={onReset}
-        className="w-full cursor-pointer"
+        className="w-full min-h-[44px] px-3 border-[var(--border-strong)] cursor-pointer"
       >
         ล้างตัวกรองทั้งหมด
       </Button>

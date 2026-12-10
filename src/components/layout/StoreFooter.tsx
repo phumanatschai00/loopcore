@@ -167,32 +167,29 @@ export function StoreFooter() {
             </li>
           </ul>
           <div className="flex items-center gap-2.5 mt-4">
-            <a
-              href="#facebook"
-              aria-label="Facebook"
-              className="h-9 w-9 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] flex items-center justify-center text-[var(--text)] transition"
+            <span
+              aria-label="Facebook (เร็วๆ นี้)"
+              className="h-11 w-11 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)]"
             >
               <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M13.5 9H16V6h-2.5C11.6 6 10 7.6 10 9.5V11H8v3h2v7h3v-7h2.5l.5-3H13V9.5c0-.3.2-.5.5-.5z"/></svg>
-            </a>
-            <a
-              href="#youtube"
-              aria-label="YouTube"
-              className="h-9 w-9 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] flex items-center justify-center text-[var(--text)] transition"
+            </span>
+            <span
+              aria-label="YouTube (เร็วๆ นี้)"
+              className="h-11 w-11 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)]"
             >
               <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5A2.7 2.7 0 0 0 2.4 7.2 28.5 28.5 0 0 0 2 12a28.5 28.5 0 0 0 .4 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9A28.5 28.5 0 0 0 22 12a28.5 28.5 0 0 0-.4-4.8zM10 15V9l5.2 3-5.2 3z"/></svg>
-            </a>
-            <a
-              href="#instagram"
-              aria-label="Instagram"
-              className="h-9 w-9 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] flex items-center justify-center text-[var(--text)] transition"
+            </span>
+            <span
+              aria-label="Instagram (เร็วๆ นี้)"
+              className="h-11 w-11 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)]"
             >
               <svg className="w-4 h-4 stroke-current fill-none" strokeWidth="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
-            </a>
+            </span>
           </div>
         </div>
       </div>
 
-      <div className="border-t border-[var(--border)] py-5 px-4 text-xs text-[var(--text-muted)]">
+      <div className="border-t border-[var(--border)] py-5 px-4 sm:px-6 text-xs text-[var(--text-muted)]">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <p>© 2026 LOOPCORE — อัปเกรดได้ ไม่ต้องทิ้ง</p>
           <p>

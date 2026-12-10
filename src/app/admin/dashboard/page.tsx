@@ -26,6 +26,7 @@ import {
   Cell,
 } from "recharts";
 import { useApp } from "@/components/providers/AppProvider";
+import { SectionHeader } from "@/components/shared/SectionHeader";
 import { formatDateTime, formatTHB, ORDER_STATUS_LABELS } from "@/lib/format";
 
 interface DashboardPayload {
@@ -100,35 +101,34 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text)] font-[family-name:var(--font-heading)]">
-            {t("ภาพรวมระบบธุรกิจ LOOPCORE", "Executive Business Overview")}
-          </h1>
-          <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-            {t("ข้อมูลเรียลไทม์จาก PostgreSQL ครบทั้งยอดขาย สต็อก งานซ่อม และ Trade-in", "Live PostgreSQL metrics across E-Commerce, Inventory, Repairs & Trade-in")}
-          </p>
-        </div>
-
-        <div className="flex gap-1.5 bg-[var(--surface-elevated)] p-1 rounded-xl border border-[var(--border)]">
-          {[
-            { id: "daily", label: t("รายวัน", "Daily") },
-            { id: "monthly", label: t("รายเดือน", "Monthly") },
-            { id: "yearly", label: t("รายปี", "Yearly") },
-          ].map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setPeriod(p.id as typeof period)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                period === p.id ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "text-[var(--text-muted)]"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <SectionHeader
+        as="h1"
+        title={t("ภาพรวมระบบธุรกิจ LOOPCORE", "Executive Business Overview")}
+        description={t(
+          "ข้อมูลเรียลไทม์จาก PostgreSQL ครบทั้งยอดขาย สต็อก งานซ่อม และ Trade-in",
+          "Live PostgreSQL metrics across E-Commerce, Inventory, Repairs & Trade-in"
+        )}
+        action={
+          <div className="flex gap-1.5 bg-[var(--surface-elevated)] p-1 rounded-xl border border-[var(--border-strong)]">
+            {[
+              { id: "daily", label: t("รายวัน", "Daily") },
+              { id: "monthly", label: t("รายเดือน", "Monthly") },
+              { id: "yearly", label: t("รายปี", "Yearly") },
+            ].map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setPeriod(p.id as typeof period)}
+                className={`min-h-[40px] px-3.5 rounded-lg text-xs font-bold cursor-pointer ${
+                  period === p.id ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -143,10 +143,10 @@ export default function AdminDashboardPage() {
             <div key={i} className="loop-glass rounded-2xl p-5 flex items-start justify-between">
               <div className="space-y-1">
                 <div className="text-xs text-[var(--text-muted)]">{card.label}</div>
-                <div className="text-2xl font-bold text-[var(--text)] font-[family-name:var(--font-heading)]">
+                <div className="text-2xl font-bold text-[var(--text)] font-[family-name:var(--font-heading)] tabular-nums">
                   {card.value}
                 </div>
-                {card.sub && <div className="text-xs text-[var(--grade-a-text)] font-mono">{card.sub}</div>}
+                {card.sub && <div className="text-xs text-[var(--grade-a-text)] font-mono tabular-nums">{card.sub}</div>}
               </div>
               <div className={`h-10 w-10 rounded-xl bg-[var(--bg)] border border-[var(--border)] flex items-center justify-center ${card.color}`}>
                 <Icon className="w-5 h-5" />
@@ -163,7 +163,7 @@ export default function AdminDashboardPage() {
             <Wrench className="w-5 h-5 text-[var(--grade-b-text)]" />
             <div>
               <div className="text-xs text-[var(--text-muted)]">{t("งานซ่อมที่กำลังดำเนินการ", "Active Repair Jobs")}</div>
-              <div className="text-xl font-bold text-[var(--text)]">{k.activeRepairs}</div>
+              <div className="text-xl font-bold text-[var(--text)] font-mono tabular-nums">{k.activeRepairs}</div>
             </div>
           </div>
           <span className="text-xs text-[var(--grade-b-text)] font-bold">{t("จัดการ →", "Manage →")}</span>
@@ -174,7 +174,7 @@ export default function AdminDashboardPage() {
             <RefreshCw className="w-5 h-5 text-[var(--text)]" />
             <div>
               <div className="text-xs text-[var(--text-muted)]">{t("รายการ Trade-in รอตรวจสอบ", "Pending Trade-ins")}</div>
-              <div className="text-xl font-bold text-[var(--text)]">{k.pendingTradeIns}</div>
+              <div className="text-xl font-bold text-[var(--text)] font-mono tabular-nums">{k.pendingTradeIns}</div>
             </div>
           </div>
           <span className="text-xs text-[var(--primary)] font-bold">{t("ประเมินราคา →", "Appraise →")}</span>
@@ -185,7 +185,7 @@ export default function AdminDashboardPage() {
             <AlertTriangle className="w-5 h-5 text-[var(--grade-c-text)]" />
             <div>
               <div className="text-xs text-[var(--text-muted)]">{t("สินค้าใกล้หมดสต็อก", "Low Stock Alerts")}</div>
-              <div className="text-xl font-bold text-[var(--grade-c-text)]">{data.lowStock.length}</div>
+              <div className="text-xl font-bold text-[var(--grade-c-text)] font-mono tabular-nums">{data.lowStock.length}</div>
             </div>
           </div>
           <span className="text-xs text-[var(--grade-c-text)] font-bold">{t("เติมสต็อก →", "Restock →")}</span>
@@ -195,7 +195,7 @@ export default function AdminDashboardPage() {
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 loop-glass rounded-2xl p-5 space-y-4">
-          <h2 className="text-base font-bold text-[var(--text)]">
+          <h2 className="type-h2 text-[var(--text)]">
             {t("กราฟยอดขายและกำไรขั้นต้น", "Revenue & Gross Profit Over Time")}
           </h2>
           <div className="h-72 w-full">
@@ -230,7 +230,7 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="lg:col-span-4 loop-glass rounded-2xl p-5 space-y-4">
-          <h2 className="text-base font-bold text-[var(--text)]">
+          <h2 className="type-h2 text-[var(--text)]">
             {t("ยอดขายแยกตามช่องทางชำระเงิน", "Sales by Payment Channel")}
           </h2>
           <div className="h-52 w-full">
@@ -266,7 +266,7 @@ export default function AdminDashboardPage() {
                   <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }} />
                   {ch.channel}
                 </span>
-                <span className="font-mono font-bold text-[var(--text)]">{formatTHB(ch.amount)}</span>
+                <span className="font-mono tabular-nums font-bold text-[var(--text)]">{formatTHB(ch.amount)}</span>
               </div>
             ))}
           </div>
@@ -277,7 +277,7 @@ export default function AdminDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Best Sellers */}
         <div className="lg:col-span-7 loop-glass rounded-2xl p-5 space-y-4">
-          <h2 className="text-base font-bold text-[var(--text)]">{t("สินค้าขายดี Top Products", "Top Selling Hardware")}</h2>
+          <h2 className="type-h2 text-[var(--text)]">{t("สินค้าขายดี Top Products", "Top Selling Hardware")}</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-xs sm:text-sm">
               <thead className="border-b border-[var(--border)] text-[var(--text-muted)] text-left">
@@ -293,11 +293,11 @@ export default function AdminDashboardPage() {
                   <tr key={b.id}>
                     <td className="py-2.5 pr-3">
                       <div className="font-semibold text-[var(--text)] line-clamp-1">{b.name_th}</div>
-                      <div className="text-[11px] font-mono text-[var(--text-muted)]">{b.sku}</div>
+                      <div className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">{b.sku}</div>
                     </td>
-                    <td className="py-2.5 text-center font-mono">{b.units_sold}</td>
-                    <td className="py-2.5 text-center font-mono text-[var(--grade-a-text)]">{b.stock_qty}</td>
-                    <td className="py-2.5 text-right font-mono font-bold text-[var(--price)]">{formatTHB(b.revenue)}</td>
+                    <td className="py-2.5 text-center font-mono tabular-nums">{b.units_sold}</td>
+                    <td className="py-2.5 text-center font-mono tabular-nums text-[var(--grade-a-text)]">{b.stock_qty}</td>
+                    <td className="py-2.5 text-right font-mono tabular-nums font-bold text-[var(--price)]">{formatTHB(b.revenue)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -308,7 +308,7 @@ export default function AdminDashboardPage() {
         {/* Low Stock & Recent Orders */}
         <div className="lg:col-span-5 space-y-5">
           <div className="loop-glass rounded-2xl p-5 space-y-3">
-            <h2 className="text-base font-bold text-[var(--text)] flex items-center gap-2">
+            <h2 className="type-h2 text-[var(--text)] flex items-center gap-2">
               <Bell className="w-4 h-4 text-[var(--grade-b-text)]" />
               {t("คำสั่งซื้อล่าสุด & การแจ้งเตือน", "Recent Orders & Alerts")}
             </h2>
@@ -320,8 +320,8 @@ export default function AdminDashboardPage() {
                   className="block rounded-xl bg-[var(--bg)] border border-[var(--border)] p-3 hover:border-[var(--primary)]/40 transition"
                 >
                   <div className="flex justify-between text-xs">
-                    <span className="font-mono font-bold text-[var(--primary)]">{o.order_number}</span>
-                    <span className="font-mono font-bold text-[var(--text)]">{formatTHB(o.total_amount)}</span>
+                    <span className="font-mono tabular-nums font-bold text-[var(--primary)]">{o.order_number}</span>
+                    <span className="font-mono tabular-nums font-bold text-[var(--text)]">{formatTHB(o.total_amount)}</span>
                   </div>
                   <div className="flex justify-between items-center text-[11px] text-[var(--text-muted)] mt-1">
                     <span>{o.customer_name}</span>
@@ -333,7 +333,7 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="loop-glass rounded-2xl p-5 space-y-3 border border-[var(--grade-c)]/25">
-            <h2 className="text-sm font-bold text-[var(--grade-c-text)] flex items-center gap-2">
+            <h2 className="type-h2 text-[var(--grade-c-text)] flex items-center gap-2">
               <AlertTriangle className="w-4 h-4" />
               {t("แจ้งเตือนสินค้าใกล้หมดสต็อก", "Low Stock Threshold Alerts")}
             </h2>
@@ -341,7 +341,7 @@ export default function AdminDashboardPage() {
               {data.lowStock.map((l) => (
                 <div key={l.id} className="flex justify-between items-center bg-[var(--bg)] px-3 py-2 rounded-lg">
                   <span className="truncate pr-2 text-[var(--text)]">{l.name_th}</span>
-                  <span className="font-mono font-bold text-[var(--grade-c-text)] shrink-0">
+                  <span className="font-mono tabular-nums font-bold text-[var(--grade-c-text)] shrink-0">
                     {l.quantity_on_hand} left
                   </span>
                 </div>

@@ -15,6 +15,7 @@ import { StoreNavbar } from "@/components/layout/StoreNavbar";
 import { StoreFooter } from "@/components/layout/StoreFooter";
 import { ProductCard } from "@/components/product/ProductCard";
 import { CompareBar } from "@/components/product/CompareBar";
+import { SectionHeader } from "@/components/shared/SectionHeader";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/components/providers/AppProvider";
 import { formatTHB } from "@/lib/format";
@@ -87,7 +88,7 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
               </div>
 
               <div className="space-y-3">
-                <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[var(--text)] leading-[1.15]">
+                <h1 className="type-display text-[var(--text)]">
                   {initialData.settings?.homepage_copy?.hero_title_th || "อัปเกรดได้ ไม่ต้องทิ้ง"}
                 </h1>
                 <p className="text-base text-[var(--text-muted)] leading-relaxed max-w-xl">
@@ -132,7 +133,7 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
                       LOOPCORE APEX X1 (Ryzen 7 9800X3D + RTX 4080 SUPER)
                     </div>
                   </div>
-                  <span className="font-mono text-lg font-bold text-[var(--price)]">
+                  <span className="font-mono tabular-nums text-lg font-bold text-[var(--price)]">
                     ฿89,900
                   </span>
                 </div>
@@ -169,21 +170,19 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
 
         {/* 3. BUDGET SELECTOR: 15K | 25K | 35K | 50K | 80K+ */}
         <section data-section="budget-selector" className="max-w-7xl mx-auto px-4 sm:px-6 py-16 space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="type-h1 text-[var(--text)]">เลือกสเปกตามงบประมาณ</h2>
-              <p className="text-sm text-[var(--text-muted)] mt-1">
-                กดเลือกงบเพื่อเข้าหน้าจัดสเปกคอมพร้อมตั้งงบประมาณให้อัตโนมัติ
-              </p>
-            </div>
-            <Link
-              href="/pc-builder"
-              className="btn-tertiary text-sm inline-flex items-center gap-1"
-            >
-              จัดสเปกเองทุกชิ้น
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
+          <SectionHeader
+            title="เลือกสเปกตามงบประมาณ"
+            description="กดเลือกงบเพื่อเข้าหน้าจัดสเปกคอมพร้อมตั้งงบประมาณให้อัตโนมัติ"
+            action={
+              <Link
+                href="/pc-builder"
+                className="btn-tertiary text-sm inline-flex items-center gap-1"
+              >
+                จัดสเปกเองทุกชิ้น
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            }
+          />
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
             {BUDGET_TIERS.map((tier) => (
@@ -192,7 +191,7 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
                 href={`/pc-builder?budget=${tier.amount}`}
                 className="group loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] p-5 flex flex-col justify-between gap-2"
               >
-                <div className="font-mono text-2xl font-bold text-[var(--text)]">
+                <div className="font-mono tabular-nums text-2xl font-bold text-[var(--text)]">
                   งบ {tier.label}
                 </div>
                 <div className="text-xs text-[var(--text-muted)]">{tier.usage}</div>
@@ -203,21 +202,19 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
 
         {/* 4. LOOP CERTIFIED NEW ARRIVALS */}
         <section data-section="certified-new-arrivals" className="max-w-7xl mx-auto px-4 sm:px-6 py-16 border-t border-[var(--border)] space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="type-h1 text-[var(--text)]">LOOP Certified มาใหม่</h2>
-              <p className="text-sm text-[var(--text-muted)] mt-1">
-                สินค้ามือสองผ่านการตรวจ Lab 32 จุด พร้อมผลเทสจริงและประกันร้านตามเกรด
-              </p>
-            </div>
-            <Link
-              href="/certified"
-              className="btn-tertiary text-sm inline-flex items-center gap-1"
-            >
-              ดูสินค้า LOOP Certified ทั้งหมด
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
+          <SectionHeader
+            title="LOOP Certified มาใหม่"
+            description="สินค้ามือสองผ่านการตรวจ Lab 32 จุด พร้อมผลเทสจริงและประกันร้านตามเกรด"
+            action={
+              <Link
+                href="/certified"
+                className="btn-tertiary text-sm inline-flex items-center gap-1"
+              >
+                ดูสินค้า LOOP Certified ทั้งหมด
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            }
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {initialData.certified.slice(0, 4).map((p) => (
@@ -228,21 +225,19 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
 
         {/* 5. READY-TO-SHIP GAMING PCS */}
         <section data-section="ready-to-ship-pcs" className="max-w-7xl mx-auto px-4 sm:px-6 py-16 border-t border-[var(--border)] space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="type-h1 text-[var(--text)]">คอมเซ็ตพร้อมส่ง</h2>
-              <p className="text-sm text-[var(--text-muted)] mt-1">
-                ประกอบ จัดสาย และทดสอบความเสถียร 24 ชม. พร้อมใบผลเทสประจำเครื่อง
-              </p>
-            </div>
-            <Link
-              href="/shop?category=gaming-pc"
-              className="btn-tertiary text-sm inline-flex items-center gap-1"
-            >
-              ดูคอมเซ็ตทั้งหมด
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
+          <SectionHeader
+            title="คอมเซ็ตพร้อมส่ง"
+            description="ประกอบ จัดสาย และทดสอบความเสถียร 24 ชม. พร้อมใบผลเทสประจำเครื่อง"
+            action={
+              <Link
+                href="/shop?category=gaming-pc"
+                className="btn-tertiary text-sm inline-flex items-center gap-1"
+              >
+                ดูคอมเซ็ตทั้งหมด
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            }
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {initialData.gamingPcs.map((pc) => (
@@ -275,7 +270,7 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
                       setTiCategory(e.target.value as "GPU" | "CPU" | "Notebook");
                       setTiModelIdx(0);
                     }}
-                    className="w-full px-3 py-2.5 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)]"
+                    className="w-full px-3 h-11 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"
                   >
                     <option value="GPU">การ์ดจอ (GPU)</option>
                     <option value="CPU">ซีพียู (CPU)</option>
@@ -288,7 +283,7 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
                   <select
                     value={tiModelIdx}
                     onChange={(e) => setTiModelIdx(Number(e.target.value))}
-                    className="w-full px-3 py-2.5 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)]"
+                    className="w-full px-3 h-11 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"
                   >
                     {models.map((m, i) => (
                       <option key={m.label} value={i}>
@@ -303,7 +298,7 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
                   <select
                     value={tiCondition}
                     onChange={(e) => setTiCondition(e.target.value as "excellent" | "good" | "fair")}
-                    className="w-full px-3 py-2.5 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)]"
+                    className="w-full px-3 h-11 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"
                   >
                     <option value="excellent">สวยครบกล่อง</option>
                     <option value="good">ใช้งานปกติ ไม่มีกล่อง</option>
@@ -315,11 +310,11 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
               <div className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="text-xs text-[var(--text-muted)]">ช่วงราคาประเมินเบื้องต้น</div>
-                  <div className="font-mono text-xl font-bold text-[var(--price)]">
+                  <div className="font-mono tabular-nums text-xl font-bold text-[var(--price)]">
                     {formatTHB(estMin)} – {formatTHB(estMax)}
                   </div>
                   <div className="text-xs text-[var(--grade-a-text)]">
-                    เลือกรับเครดิตร้านได้สูงสุด {formatTHB(creditMax)} (+10% โบนัส)
+                    เลือกรับเครดิตร้านได้สูงสุด <span className="font-mono tabular-nums">{formatTHB(creditMax)}</span> (+10% โบนัส)
                   </div>
                 </div>
                 <Button asChild size="lg" className="shrink-0">
@@ -332,21 +327,19 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
 
         {/* 7. GRADE A / B / C / CLEARANCE STANDARD */}
         <section data-section="grade-standards" className="max-w-7xl mx-auto px-4 sm:px-6 py-16 border-t border-[var(--border)] space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="type-h1 text-[var(--text)]">มาตรฐานเกรดสินค้ามือสอง</h2>
-              <p className="text-sm text-[var(--text-muted)] mt-1">
-                เกณฑ์ตรวจสอบเดียวกันทั้งเว็บไซต์ ชัดเจนทั้งสภาพภายนอกและระยะประกันร้าน
-              </p>
-            </div>
-            <Link
-              href="/certified"
-              className="btn-tertiary text-sm inline-flex items-center gap-1"
-            >
-              ดูรายละเอียดมาตรฐาน Lab 32 จุด
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
+          <SectionHeader
+            title="มาตรฐานเกรดสินค้ามือสอง"
+            description="เกณฑ์ตรวจสอบเดียวกันทั้งเว็บไซต์ ชัดเจนทั้งสภาพภายนอกและระยะประกันร้าน"
+            action={
+              <Link
+                href="/certified"
+                className="btn-tertiary text-sm inline-flex items-center gap-1"
+              >
+                ดูรายละเอียดมาตรฐาน Lab 32 จุด
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            }
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {(["A", "B", "C", "Clearance"] as ProductGrade[]).map((gKey) => {
@@ -360,7 +353,7 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
                     <span className="text-base font-bold text-[var(--text)]">
                       {spec.shortLabelTh}
                     </span>
-                    <span className="font-mono text-xs text-[var(--text-muted)]">
+                    <span className="font-mono tabular-nums text-xs text-[var(--text-muted)]">
                       {spec.conditionRange}
                     </span>
                   </div>
@@ -378,12 +371,10 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
 
         {/* 8. CUSTOMER REVIEWS */}
         <section data-section="reviews" className="max-w-7xl mx-auto px-4 sm:px-6 py-16 border-t border-[var(--border)] space-y-6">
-          <div>
-            <h2 className="type-h1 text-[var(--text)]">รีวิวจากลูกค้าที่สั่งซื้อจริง</h2>
-            <p className="text-sm text-[var(--text-muted)] mt-1">
-              ความเห็นจากผู้ซื้อสินค้าใหม่ มือสอง LOOP Certified และผู้ประกอบคอมกับเรา
-            </p>
-          </div>
+          <SectionHeader
+            title="รีวิวจากลูกค้าที่สั่งซื้อจริง"
+            description="ความเห็นจากผู้ซื้อสินค้าใหม่ มือสอง LOOP Certified และผู้ประกอบคอมกับเรา"
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {initialData.reviews.slice(0, 3).map((r) => (

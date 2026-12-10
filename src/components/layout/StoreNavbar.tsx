@@ -145,7 +145,7 @@ export function StoreNavbar() {
   return (
     <header className="sticky top-0 z-50 no-print border-b border-[var(--border)] bg-[var(--bg)]">
       {/* Slim Top Coupon & Utility Strip */}
-      <div className="bg-[var(--surface)] border-b border-[var(--border)] text-xs py-1.5 px-4">
+      <div className="bg-[var(--surface)] border-b border-[var(--border)] text-xs py-1.5 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-[var(--text-muted)]">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 overflow-x-auto">
             <span className="font-medium text-[var(--text)] shrink-0">
@@ -196,7 +196,7 @@ export function StoreNavbar() {
       </div>
 
       {/* Tier 1: Brand Logo + Centered Pill Search + Quick Action Icons */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-5">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-5">
         <Link
           href="/"
           onClick={() => setCatOpen(false)}
@@ -219,7 +219,7 @@ export function StoreNavbar() {
               "ค้นหาสินค้า เช่น RTX 4070, Ryzen 7, RAM DDR5...",
               "Search products e.g. RTX 4070, Ryzen 7..."
             )}
-            className="w-full h-10.5 pl-11 pr-20 rounded-full bg-[var(--surface)] border border-[var(--border)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--ring)] focus:ring-2 focus:ring-[var(--ring)]/20 transition"
+            className="w-full h-11 min-h-[44px] pl-11 pr-20 rounded-full bg-[var(--surface)] border border-[var(--border-strong)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--ring)] focus:ring-2 focus:ring-[var(--ring)]/20 transition"
           />
           {search.trim() ? (
             <button
@@ -237,14 +237,14 @@ export function StoreNavbar() {
             href="/services"
             title={t("ซ่อม & ติดตามสถานะ", "Service & Tracking")}
             aria-label={t("ซ่อม & ติดตามสถานะ", "Service & Tracking")}
-            className="hidden sm:inline-flex items-center justify-center h-10 w-10 rounded-full bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] text-[var(--text)] transition"
+            className="hidden sm:inline-flex items-center justify-center h-11 w-11 min-h-[44px] rounded-full bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] text-[var(--text)] transition"
           >
             <Truck className="w-4 h-4 text-[var(--text-muted)]" />
           </Link>
 
           <Link
             href="/account"
-            className="relative inline-flex items-center gap-1 sm:gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-full bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--text-muted)] text-sm font-medium text-[var(--text)] transition"
+            className="relative inline-flex items-center justify-center gap-1 sm:gap-1.5 h-11 min-h-[44px] min-w-[44px] px-3 sm:px-3.5 rounded-full bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--text-muted)] text-sm font-medium text-[var(--text)] transition"
           >
             <User className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
             <span className="hidden sm:inline max-w-[104px] truncate">
@@ -260,7 +260,7 @@ export function StoreNavbar() {
 
           <Link
             href="/cart"
-            className="relative inline-flex items-center justify-center h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] text-[var(--text)] transition"
+            className="relative inline-flex items-center justify-center h-11 w-11 min-h-[44px] rounded-full bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] text-[var(--text)] transition"
             aria-label={t("ตะกร้าสินค้า", "Shopping Cart")}
           >
             <ShoppingCart className="w-4 h-4" />
@@ -274,7 +274,7 @@ export function StoreNavbar() {
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
-            className="lg:hidden inline-flex items-center justify-center h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] cursor-pointer"
+            className="lg:hidden inline-flex items-center justify-center h-11 w-11 min-h-[44px] rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] cursor-pointer"
             aria-label="เมนู"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -376,15 +376,15 @@ export function StoreNavbar() {
 
       {/* Mobile / Tablet Drawer (< lg) */}
       {mobileOpen && (
-        <div className="loop-drawer-in lg:hidden border-t border-[var(--border)] bg-[var(--bg)] px-4 py-4 space-y-4 max-h-[80vh] overflow-y-auto">
+        <div className="loop-drawer-in lg:hidden border-t border-[var(--border)] bg-[var(--bg)] px-4 sm:px-6 py-4 space-y-4 max-h-[80vh] overflow-y-auto">
           <form onSubmit={handleSearch} className="relative">
-            <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-3" />
+            <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("ค้นหาสินค้า หรือ SKU...", "Search products or SKU...")}
-              className="w-full pl-10 pr-4 py-2.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-sm text-[var(--text)] focus:outline-none focus:border-[var(--ring)]"
+              className="w-full h-11 min-h-[44px] pl-10 pr-4 rounded-full bg-[var(--surface)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:outline-none focus:border-[var(--ring)]"
             />
           </form>
 
@@ -396,7 +396,7 @@ export function StoreNavbar() {
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2 p-2.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-xs sm:text-sm text-[var(--text)]"
+                  className="flex items-center gap-2 p-2.5 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-xs sm:text-sm text-[var(--text)]"
                 >
                   <Icon className={`w-4 h-4 shrink-0 ${item.accent ?? "text-[var(--text)]"}`} />
                   <span className="truncate">{lang === "th" ? item.labelTh : item.labelEn}</span>
@@ -407,7 +407,7 @@ export function StoreNavbar() {
               <Link
                 href="/admin/dashboard"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2 p-2.5 rounded-[var(--radius-btn)] bg-[var(--surface-elevated)] border border-[var(--border)] text-xs sm:text-sm text-[var(--grade-b-text)]"
+                className="flex items-center gap-2 p-2.5 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--surface-elevated)] border border-[var(--border)] text-xs sm:text-sm text-[var(--grade-b-text)]"
               >
                 <LayoutDashboard className="w-4 h-4 shrink-0" />
                 <span className="truncate">{t("ระบบหลังบ้าน Admin", "Admin Console")}</span>
@@ -434,7 +434,7 @@ export function StoreNavbar() {
                   key={cat.slug}
                   href={`/shop?category=${cat.slug}`}
                   onClick={() => setMobileOpen(false)}
-                  className="px-2.5 py-1 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text-muted)] hover:text-[var(--text)]"
+                  className="inline-flex items-center min-h-[44px] px-3 py-1 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text-muted)] hover:text-[var(--text)]"
                 >
                   {lang === "th" ? cat.labelTh : cat.labelEn}
                 </Link>

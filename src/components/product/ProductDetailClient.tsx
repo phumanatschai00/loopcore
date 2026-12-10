@@ -132,7 +132,7 @@ export function ProductDetailClient() {
     return (
       <div className="min-h-screen flex flex-col">
         <StoreNavbar />
-        <div className="flex-1 max-w-7xl w-full mx-auto px-4 py-12">
+        <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-12">
           <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] h-96 motion-safe:animate-pulse" />
         </div>
         <StoreFooter />
@@ -144,7 +144,7 @@ export function ProductDetailClient() {
     return (
       <div className="min-h-screen flex flex-col">
         <StoreNavbar />
-        <div className="flex-1 max-w-3xl mx-auto px-4 py-20 text-center space-y-4">
+        <div className="flex-1 max-w-3xl mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
           <h1 className="type-h1 text-[var(--text)]">{t("ไม่พบสินค้า", "Product Not Found")}</h1>
           <Button asChild>
             <Link href="/shop">{t("กลับไปหน้ารายการสินค้า", "Back to Marketplace")}</Link>
@@ -275,11 +275,11 @@ export function ProductDetailClient() {
 
             <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-5 space-y-4">
               <div className="flex flex-wrap items-baseline gap-3">
-                <span className="font-mono text-3xl font-bold text-[var(--price)]">
+                <span className="font-mono tabular-nums text-3xl font-bold text-[var(--price)]">
                   {formatTHB(p.sale_price)}
                 </span>
                 {p.compare_at_price && p.compare_at_price > p.sale_price && (
-                  <span className="text-sm text-[var(--text-muted)] line-through font-mono">
+                  <span className="text-sm text-[var(--text-muted)] line-through font-mono tabular-nums">
                     ราคามือหนึ่ง {formatTHB(p.compare_at_price)}
                   </span>
                 )}
@@ -293,19 +293,19 @@ export function ProductDetailClient() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                <div className="flex items-center rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)]">
+                <div className="flex items-center rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)]">
                   <button
                     type="button"
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
-                    className="px-3.5 py-2.5 text-[var(--text)] hover:text-[var(--primary)] font-bold cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text)] hover:text-[var(--primary)] font-bold cursor-pointer"
                   >
                     -
                   </button>
-                  <span className="px-3 font-mono text-sm font-bold">{qty}</span>
+                  <span className="px-3 font-mono tabular-nums text-sm font-bold">{qty}</span>
                   <button
                     type="button"
                     onClick={() => setQty((q) => Math.min(Math.max(1, p.stock_qty), q + 1))}
-                    className="px-3.5 py-2.5 text-[var(--text)] hover:text-[var(--primary)] font-bold cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text)] hover:text-[var(--primary)] font-bold cursor-pointer"
                   >
                     +
                   </button>
@@ -357,7 +357,7 @@ export function ProductDetailClient() {
                     <div className="font-semibold text-sm text-[var(--text)]">
                       ผลเทสต์ Lab 32 จุด {p.inspection_score ? `(${p.inspection_score}/100 คะแนน)` : ""}
                     </div>
-                    <div className="font-mono text-xs text-[var(--grade-a-text)]">
+                    <div className="font-mono tabular-nums text-xs text-[var(--grade-a-text)]">
                       {p.qc?.burn_in_hours ? `Burn-in ${p.qc.burn_in_hours} ชม.` : "Burn-in 24 ชม."}
                       {p.qc?.max_temp_c ? ` · อุณหภูมิสูงสุด ${p.qc.max_temp_c}°C` : ""}
                       {p.qc?.time_spy ? ` · Time Spy ${p.qc.time_spy.toLocaleString()} คะแนน` : ""}
@@ -382,7 +382,7 @@ export function ProductDetailClient() {
                             className="rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] px-3 py-2 text-xs flex justify-between gap-2"
                           >
                             <span className="text-[var(--text-muted)] capitalize">{k.replace(/_/g, " ")}</span>
-                            <span className="font-mono font-semibold text-[var(--text)]">
+                            <span className="font-mono tabular-nums font-semibold text-[var(--text)]">
                               {v === null ? "-" : String(v)}
                             </span>
                           </div>
@@ -408,14 +408,14 @@ export function ProductDetailClient() {
               data.specs.map((s) => (
                 <div key={s.id} className="py-3 flex justify-between gap-4">
                   <span className="text-[var(--text-muted)]">{s.spec_label}</span>
-                  <span className="text-[var(--text)] font-mono text-right">{s.spec_value}</span>
+                  <span className="text-[var(--text)] font-mono tabular-nums text-right">{s.spec_value}</span>
                 </div>
               ))
             )}
             {p.shipping && (
               <div className="py-3 flex justify-between gap-4">
                 <span className="text-[var(--text-muted)]">ข้อมูลจัดส่ง (น้ำหนัก / ขนาดกล่อง)</span>
-                <span className="text-[var(--text)] font-mono text-right">
+                <span className="text-[var(--text)] font-mono tabular-nums text-right">
                   {p.shipping.weight_kg} กก. / {p.shipping.dimensions_cm} ซม.
                   {p.shipping.fragile ? " (แพ็กกันกระแทกพิเศษ)" : ""}
                 </span>
@@ -463,14 +463,14 @@ export function ProductDetailClient() {
 
           <form onSubmit={submitReview} className="border-t border-[var(--border)] pt-4 space-y-3 max-w-xl">
             <div className="text-sm font-semibold text-[var(--text)]">เขียนรีวิวสินค้านี้</div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-[var(--text-muted)]">คะแนน:</span>
+            <div className="flex items-center gap-1">
+              <span className="text-xs text-[var(--text-muted)] mr-1">คะแนน:</span>
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
                   key={star}
                   type="button"
                   onClick={() => setRevRating(star)}
-                  className={`cursor-pointer ${star <= revRating ? "text-[var(--grade-c-text)]" : "text-[var(--border)]"}`}
+                  className={`min-w-[44px] min-h-[44px] inline-flex items-center justify-center cursor-pointer ${star <= revRating ? "text-[var(--grade-c-text)]" : "text-[var(--border)]"}`}
                 >
                   <Star className="w-5 h-5 fill-current" />
                 </button>
@@ -482,7 +482,7 @@ export function ProductDetailClient() {
               value={revTitle}
               onChange={(e) => setRevTitle(e.target.value)}
               placeholder="หัวข้อรีวิว..."
-              className="w-full px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)]"
+              className="w-full px-3 py-2 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"
             />
             <textarea
               required
@@ -490,7 +490,7 @@ export function ProductDetailClient() {
               value={revComment}
               onChange={(e) => setRevComment(e.target.value)}
               placeholder="เล่าประสบการณ์การใช้งาน..."
-              className="w-full px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)]"
+              className="w-full px-3 py-2.5 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"
             />
             <Button type="submit" variant="outline" disabled={submittingRev} className="cursor-pointer">
               {submittingRev ? "กำลังบันทึก..." : "ส่งรีวิว"}
