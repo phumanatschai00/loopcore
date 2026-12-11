@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { formatTHB } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -24,10 +24,17 @@ export function StickyCtaBar({
   disabled = false,
   className,
 }: StickyCtaBarProps) {
+  useEffect(() => {
+    document.documentElement.dataset.stickyCta = "true";
+    return () => {
+      delete document.documentElement.dataset.stickyCta;
+    };
+  }, []);
+
   return (
     <div
       className={cn(
-        "lg:hidden fixed bottom-0 inset-x-0 z-40 no-print border-t border-[var(--border)] bg-[var(--surface)] px-4 py-3",
+        "lg:hidden fixed bottom-0 inset-x-0 z-40 no-print border-t border-[var(--border)] bg-[var(--surface)] px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]",
         className
       )}
     >

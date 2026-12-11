@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -27,6 +27,7 @@ import { LoopcoreLogo } from "@/components/brand/LoopcoreLogo";
 import { useApp } from "@/components/providers/AppProvider";
 import { STAFF_ROLES } from "@/lib/auth-shared";
 import { canAccessAdminPath } from "@/lib/rbac";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 
 const ADMIN_NAV = [
   { href: "/admin/dashboard", labelTh: "ภาพรวมธุรกิจ", labelEn: "Overview", icon: LayoutDashboard, perm: "dashboard.view" },
@@ -48,6 +49,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { lang, toggleLang, t, user, authLoading, refreshAuth } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  useFocusTrap(
+    sidebarOpen,
+    mobileDrawerRef,
+    () => setSidebarOpen(false),
+    menuButtonRef
+  );
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -121,7 +131,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </span>
         </div>
 
-        <nav className="flex-1 px-4 py-3 space-y-1 overflow-y-auto">
+        <nav
+          aria-label={t("เมนูนำทางระบบหลังบ้าน", "Admin navigation")}
+          className="flex-1 px-4 py-3 space-y-1 overflow-y-auto"
+        >
           {ADMIN_NAV.filter((item) => canSee(item.perm)).map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -160,7 +173,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Sidebar Drawer */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="w-64 bg-[var(--bg)] border-r border-[var(--border)] flex flex-col">
+          <div
+            id="admin-mobile-drawer"
+            ref={mobileDrawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("เมนูระบบหลังบ้าน", "Admin navigation menu")}
+            tabIndex={-1}
+            className="w-64 bg-[var(--bg)] border-r border-[var(--border)] flex flex-col"
+          >
             <div className="h-16 px-4 border-b border-[var(--border)] flex items-center justify-between">
               <Link href="/admin/dashboard" onClick={() => setSidebarOpen(false)} className="px-3">
                 <LoopcoreLogo size="sm" />
@@ -174,7 +195,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <nav className="flex-1 px-4 py-3 space-y-1 overflow-y-auto">
+            <nav
+          aria-label={t("เมนูนำทางระบบหลังบ้าน", "Admin navigation")}
+          className="flex-1 px-4 py-3 space-y-1 overflow-y-auto"
+        >
               {ADMIN_NAV.filter((item) => canSee(item.perm)).map((item) => {
                 const Icon = item.icon;
                 const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -219,9 +243,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <header className="h-16 border-b border-[var(--border)] bg-[var(--surface)] px-4 sm:px-6 flex items-center justify-between gap-4 no-print">
           <div className="flex items-center gap-3">
             <button
+              ref={menuButtonRef}
               type="button"
               onClick={() => setSidebarOpen(true)}
-              aria-label={t("เปิดเมนู", "Open menu")}
+              aria-expanded={sidebarOpen}
+              aria-controls="admin-mobile-drawer"
+              aria-label={t("เปิดเมนูผู้ดูแลระบบ", "Open admin menu")}
               className="lg:hidden h-11 w-11 min-h-[44px] rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] flex items-center justify-center cursor-pointer"
             >
               <Menu className="w-5 h-5" />
@@ -235,6 +262,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={toggleLang}
+              aria-label={t("สลับภาษา", "Toggle language")}
               className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Globe className="w-3.5 h-3.5 text-[var(--grade-b-text)]" />
@@ -243,6 +271,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={handleLogout}
+              aria-label={t("ออกจากระบบ", "Sign out")}
               className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--danger-bg)] border border-[var(--danger)]/30 text-[var(--danger-text)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />

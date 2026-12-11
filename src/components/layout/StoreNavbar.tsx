@@ -29,6 +29,7 @@ import { LoopcoreLogo } from "@/components/brand/LoopcoreLogo";
 import { useApp } from "@/components/providers/AppProvider";
 import { STAFF_ROLES } from "@/lib/auth-shared";
 import { TERMINOLOGY } from "@/lib/standards";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 
 const TOP_COUPONS = [
   { code: "LOOP10", hint: "ลด 10% (สูงสุด 2,500 บาท)" },
@@ -62,6 +63,16 @@ export function StoreNavbar() {
   const [catOpen, setCatOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const catMenuRef = useRef<HTMLDivElement>(null);
+  const catTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
+
+  useFocusTrap(
+    mobileOpen,
+    mobileDrawerRef,
+    () => setMobileOpen(false),
+    mobileToggleRef
+  );
 
   useEffect(() => {
     if (!catOpen) return;
@@ -76,6 +87,7 @@ export function StoreNavbar() {
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setCatOpen(false);
+        catTriggerRef.current?.focus();
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -157,6 +169,7 @@ export function StoreNavbar() {
                 type="button"
                 onClick={() => copyCoupon(c.code)}
                 title={c.hint}
+                aria-label={t(`คัดลอกโค้ดส่วนลด ${c.code}`, `Copy coupon code ${c.code}`)}
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--border-strong)] text-[var(--text)] font-mono text-[11px] transition cursor-pointer shrink-0"
               >
                 <span className="text-[var(--text)] font-semibold">{c.code}</span>
@@ -186,7 +199,7 @@ export function StoreNavbar() {
               type="button"
               onClick={toggleLang}
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--text-muted)] text-[var(--text)] transition cursor-pointer"
-              aria-label="Toggle language"
+              aria-label={t("สลับภาษาไทย / อังกฤษ", "Toggle language Thai / English")}
             >
               <Globe className="w-3 h-3 text-[var(--text-muted)]" />
               <span>{lang === "th" ? "TH / EN" : "EN / TH"}</span>
@@ -210,8 +223,12 @@ export function StoreNavbar() {
           onSubmit={handleSearch}
           className="hidden md:flex flex-1 max-w-2xl mx-auto items-center relative"
         >
+          <label htmlFor="store-search-desktop" className="sr-only">
+            ค้นหาสินค้า
+          </label>
           <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-4 pointer-events-none" />
           <input
+            id="store-search-desktop"
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -244,6 +261,11 @@ export function StoreNavbar() {
 
           <Link
             href="/account"
+            aria-label={
+              user
+                ? `${t("บัญชีของ", "Account")} ${user.fullName}`
+                : t("บัญชีสมาชิก / เข้าสู่ระบบ", "Account / Sign In")
+            }
             className="relative inline-flex items-center justify-center gap-1 sm:gap-1.5 h-11 min-h-[44px] min-w-[44px] px-3 sm:px-3.5 rounded-full bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--text-muted)] text-sm font-medium text-[var(--text)] transition"
           >
             <User className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
@@ -272,10 +294,17 @@ export function StoreNavbar() {
           </Link>
 
           <button
+            ref={mobileToggleRef}
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
+            aria-expanded={mobileOpen}
+            aria-controls="store-mobile-drawer"
+            aria-label={
+              mobileOpen
+                ? t("ปิดเมนูหลัก", "Close main menu")
+                : t("เปิดเมนูหลัก", "Open main menu")
+            }
             className="lg:hidden inline-flex items-center justify-center h-11 w-11 min-h-[44px] rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] cursor-pointer"
-            aria-label="เมนู"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -288,10 +317,12 @@ export function StoreNavbar() {
           {/* Categories Dropdown */}
           <div ref={catMenuRef} className="relative shrink-0">
             <button
+              ref={catTriggerRef}
               type="button"
               onClick={() => setCatOpen((v) => !v)}
               aria-expanded={catOpen}
               aria-haspopup="menu"
+              aria-controls="store-category-menu"
               className={`inline-flex items-center gap-2 h-8 px-3 rounded-[var(--radius-btn)] border text-[13px] font-semibold transition cursor-pointer ${
                 catOpen
                   ? "bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
@@ -309,6 +340,7 @@ export function StoreNavbar() {
 
             {catOpen && (
               <div
+                id="store-category-menu"
                 role="menu"
                 className="loop-scale-in origin-top-left absolute left-0 top-full mt-2 w-[520px] p-3 rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] shadow-2xl z-50"
               >
@@ -376,10 +408,35 @@ export function StoreNavbar() {
 
       {/* Mobile / Tablet Drawer (< lg) */}
       {mobileOpen && (
-        <div className="loop-drawer-in lg:hidden border-t border-[var(--border)] bg-[var(--bg)] px-4 sm:px-6 py-4 space-y-4 max-h-[80vh] overflow-y-auto">
+        <div
+          id="store-mobile-drawer"
+          ref={mobileDrawerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("เมนูนำทางหลัก", "Main navigation menu")}
+          tabIndex={-1}
+          className="loop-drawer-in lg:hidden border-t border-[var(--border)] bg-[var(--bg)] px-4 sm:px-6 py-4 space-y-4 max-h-[80vh] overflow-y-auto"
+        >
+          <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              {t("เมนูนำทางหลัก", "Main Navigation")}
+            </span>
+            <button
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              aria-label={t("ปิดเมนูหลัก", "Close main menu")}
+              className="h-11 w-11 min-h-[44px] rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] inline-flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
           <form onSubmit={handleSearch} className="relative">
+            <label htmlFor="store-search-mobile" className="sr-only">
+              ค้นหาสินค้า
+            </label>
             <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
+              id="store-search-mobile"
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}

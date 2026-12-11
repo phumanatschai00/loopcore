@@ -124,6 +124,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             onClick={() => toggleWishlist(product.id)}
             title={t("บันทึกในรายการโปรด", "Save to Wishlist")}
             aria-label={t("บันทึกในรายการโปรด", "Save to Wishlist")}
+            aria-pressed={isWishlisted}
             className={`h-8 w-8 rounded-[var(--radius-btn)] border flex items-center justify-center loop-press cursor-pointer ${
               isWishlisted
                 ? "bg-[var(--danger)]/20 border-[var(--danger)]/60 text-[var(--danger-text)]"
@@ -137,6 +138,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             onClick={() => toggleCompare(product.id)}
             title={t("เปรียบเทียบสินค้า", "Compare Product")}
             aria-label={t("เปรียบเทียบสินค้า", "Compare Product")}
+            aria-pressed={isCompared}
             className={`h-8 w-8 rounded-[var(--radius-btn)] border flex items-center justify-center loop-press cursor-pointer ${
               isCompared
                 ? "bg-[var(--grade-b)]/25 border-[var(--grade-b)] text-[var(--grade-b-text)]"

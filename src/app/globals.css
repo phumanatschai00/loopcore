@@ -130,6 +130,19 @@
   --muted-foreground: var(--text-muted);
   --destructive: var(--danger);
   --input: var(--border-strong);
+
+  /* Bottom-bar coordination offsets */
+  --sticky-cta-offset: 0px;
+  --compare-bar-offset: 0px;
+}
+
+@media (max-width: 1023px) {
+  html[data-sticky-cta="true"] {
+    --sticky-cta-offset: 84px;
+  }
+  html[data-compare-bar="true"] {
+    --compare-bar-offset: 72px;
+  }
 }
 
 @layer base {

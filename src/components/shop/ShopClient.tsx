@@ -147,7 +147,11 @@ export function ShopClient({
             <span className="text-sm text-[var(--text-muted)]">
               {t(`พบสินค้า ${total} รายการ`, `Showing ${total} items`)}
             </span>
+            <label htmlFor="shop-sort" className="sr-only">
+              {t("เรียงลำดับสินค้า", "Sort products")}
+            </label>
             <select
+              id="shop-sort"
               value={sort}
               onChange={(e) => {
                 setLoading(true);

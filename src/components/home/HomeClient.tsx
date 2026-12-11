@@ -263,8 +263,9 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
             <div className="lg:col-span-7 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs text-[var(--text-muted)] mb-1">หมวดอุปกรณ์</label>
+                  <label htmlFor="home-ti-category" className="block text-xs text-[var(--text-muted)] mb-1">หมวดอุปกรณ์</label>
                   <select
+                    id="home-ti-category"
                     value={tiCategory}
                     onChange={(e) => {
                       setTiCategory(e.target.value as "GPU" | "CPU" | "Notebook");
@@ -279,8 +280,9 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
                 </div>
 
                 <div>
-                  <label className="block text-xs text-[var(--text-muted)] mb-1">รุ่นอุปกรณ์</label>
+                  <label htmlFor="home-ti-model" className="block text-xs text-[var(--text-muted)] mb-1">รุ่นอุปกรณ์</label>
                   <select
+                    id="home-ti-model"
                     value={tiModelIdx}
                     onChange={(e) => setTiModelIdx(Number(e.target.value))}
                     className="w-full px-3 h-11 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"
@@ -294,8 +296,9 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
                 </div>
 
                 <div>
-                  <label className="block text-xs text-[var(--text-muted)] mb-1">สภาพ</label>
+                  <label htmlFor="home-ti-condition" className="block text-xs text-[var(--text-muted)] mb-1">สภาพ</label>
                   <select
+                    id="home-ti-condition"
                     value={tiCondition}
                     onChange={(e) => setTiCondition(e.target.value as "excellent" | "good" | "fair")}
                     className="w-full px-3 h-11 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"

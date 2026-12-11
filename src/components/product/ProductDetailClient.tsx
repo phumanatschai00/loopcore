@@ -296,6 +296,7 @@ export function ProductDetailClient() {
                 <div className="flex items-center rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)]">
                   <button
                     type="button"
+                    aria-label={t("ลดจำนวนสินค้า", "Decrease quantity")}
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
                     className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text)] hover:text-[var(--primary)] font-bold cursor-pointer"
                   >
@@ -304,6 +305,7 @@ export function ProductDetailClient() {
                   <span className="px-3 font-mono tabular-nums text-sm font-bold">{qty}</span>
                   <button
                     type="button"
+                    aria-label={t("เพิ่มจำนวนสินค้า", "Increase quantity")}
                     onClick={() => setQty((q) => Math.min(Math.max(1, p.stock_qty), q + 1))}
                     className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text)] hover:text-[var(--primary)] font-bold cursor-pointer"
                   >
@@ -463,35 +465,52 @@ export function ProductDetailClient() {
 
           <form onSubmit={submitReview} className="border-t border-[var(--border)] pt-4 space-y-3 max-w-xl">
             <div className="text-sm font-semibold text-[var(--text)]">เขียนรีวิวสินค้านี้</div>
-            <div className="flex items-center gap-1">
-              <span className="text-xs text-[var(--text-muted)] mr-1">คะแนน:</span>
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  type="button"
-                  onClick={() => setRevRating(star)}
-                  className={`min-w-[44px] min-h-[44px] inline-flex items-center justify-center cursor-pointer ${star <= revRating ? "text-[var(--grade-c-text)]" : "text-[var(--border)]"}`}
-                >
-                  <Star className="w-5 h-5 fill-current" />
-                </button>
-              ))}
+            <fieldset>
+              <legend className="sr-only">ให้คะแนนสินค้า</legend>
+              <div className="flex items-center gap-1">
+                <span className="text-xs text-[var(--text-muted)] mr-1" aria-hidden="true">คะแนน:</span>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    aria-label={`${star} ดาว`}
+                    aria-pressed={revRating === star}
+                    onClick={() => setRevRating(star)}
+                    className={`min-w-[44px] min-h-[44px] inline-flex items-center justify-center cursor-pointer ${star <= revRating ? "text-[var(--grade-c-text)]" : "text-[var(--border)]"}`}
+                  >
+                    <Star className="w-5 h-5 fill-current" />
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <div>
+              <label htmlFor="review-title" className="sr-only">
+                หัวข้อรีวิว
+              </label>
+              <input
+                id="review-title"
+                type="text"
+                required
+                value={revTitle}
+                onChange={(e) => setRevTitle(e.target.value)}
+                placeholder="หัวข้อรีวิว..."
+                className="w-full px-3 py-2 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"
+              />
             </div>
-            <input
-              type="text"
-              required
-              value={revTitle}
-              onChange={(e) => setRevTitle(e.target.value)}
-              placeholder="หัวข้อรีวิว..."
-              className="w-full px-3 py-2 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"
-            />
-            <textarea
-              required
-              rows={2}
-              value={revComment}
-              onChange={(e) => setRevComment(e.target.value)}
-              placeholder="เล่าประสบการณ์การใช้งาน..."
-              className="w-full px-3 py-2.5 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"
-            />
+            <div>
+              <label htmlFor="review-comment" className="sr-only">
+                รายละเอียดรีวิว
+              </label>
+              <textarea
+                id="review-comment"
+                required
+                rows={2}
+                value={revComment}
+                onChange={(e) => setRevComment(e.target.value)}
+                placeholder="เล่าประสบการณ์การใช้งาน..."
+                className="w-full px-3 py-2.5 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"
+              />
+            </div>
             <Button type="submit" variant="outline" disabled={submittingRev} className="cursor-pointer">
               {submittingRev ? "กำลังบันทึก..." : "ส่งรีวิว"}
             </Button>
