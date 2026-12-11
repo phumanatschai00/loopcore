@@ -31,8 +31,8 @@
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-ibm-plex-thai), var(--font-noto-thai), system-ui, sans-serif;
-  --font-heading: var(--font-ibm-plex-thai), var(--font-noto-thai), system-ui, sans-serif;
+  --font-sans: var(--font-ibm-plex-thai), system-ui, sans-serif;
+  --font-heading: var(--font-ibm-plex-thai), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), monospace;
 
   --color-ring: var(--ring);

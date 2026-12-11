@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Scale, X, ArrowRight, ShieldCheck, Cpu } from "lucide-react";
 import { useApp } from "@/components/providers/AppProvider";
 import { formatTHB } from "@/lib/format";
@@ -42,12 +43,15 @@ function CompareImage({ src, alt }: { src: string; alt: string }) {
   }
 
   return (
-    <div className="w-full h-40 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center p-3 overflow-hidden">
-      <img
+    <div className="relative w-full h-40 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center p-3 overflow-hidden">
+      <Image
         src={src}
         alt={alt}
+        fill
+        sizes="280px"
+        unoptimized={src.startsWith("data:") || src.startsWith("/api/")}
         onError={() => setFailed(true)}
-        className="w-full h-full object-contain"
+        className="object-contain p-3"
       />
     </div>
   );

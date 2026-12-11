@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import {
   ShoppingBag,
   CheckCircle2,
@@ -201,7 +202,7 @@ export default function AdminOrdersPage() {
                     <span className="font-mono text-xs text-[var(--grade-b-text)]">Ref: {selected.payments[0].transfer_reference || "-"}</span>
                   </div>
                   {selected.payments[0].slip_image_url && (
-                    <img src={selected.payments[0].slip_image_url} alt="Payment Slip" className="max-h-56 rounded-lg border border-[var(--border-strong)] object-contain" />
+                    <Image src={selected.payments[0].slip_image_url} alt="Payment Slip" width={320} height={224} unoptimized className="max-h-56 w-auto rounded-lg border border-[var(--border-strong)] object-contain" />
                   )}
                   {selected.payments[0].status === "pending" && (
                     <div className="grid grid-cols-2 gap-2">

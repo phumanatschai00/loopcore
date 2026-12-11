@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowRight,
   Clock,
@@ -118,10 +119,13 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
             <div className="lg:col-span-6 loop-hero-enter loop-hero-delay">
               <div className="group loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--text-muted)]/50 p-4 sm:p-5 space-y-3">
                 <div className="relative rounded-[var(--radius-card)] overflow-hidden aspect-[16/10] bg-[var(--bg)]">
-                  <img
+                  <Image
                     src="/images/hero-pc.jpg"
                     alt="LOOPCORE APEX X1 คอมเซ็ตสเปกเรือธง"
-                    className="w-full h-full object-cover transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
+                    fill
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                    className="object-cover transition-transform duration-250 ease-[var(--ease-smooth)] group-hover:scale-[1.03]"
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

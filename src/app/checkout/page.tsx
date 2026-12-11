@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
@@ -1014,7 +1015,7 @@ function CheckoutContent() {
                         canDisplayPromptPayQr(paymentAccounts.promptpay_id, grandTotal) &&
                         qrDataUrl && (
                           <div className="flex flex-col items-center gap-2 p-4 rounded-[var(--radius-card)] bg-white text-[var(--bg)]">
-                            <img src={qrDataUrl} alt="PromptPay QR Code" className="w-44 h-44" />
+                            <Image src={qrDataUrl} alt="PromptPay QR Code" width={176} height={176} unoptimized className="w-44 h-44" />
                             <div className="text-xs font-bold font-mono">
                               ยอดโอน {formatTHB(grandTotal)}
                             </div>

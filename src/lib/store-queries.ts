@@ -23,7 +23,7 @@ const PRODUCT_BASE_SELECT = `
          (SELECT ins.serial_number FROM inventory_serials ins WHERE ins.product_id = p.id AND ins.status = 'in_stock' ORDER BY ins.created_at ASC LIMIT 1) AS raw_serial,
          COALESCE(
            (SELECT url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1),
-           '/images/hardware/cpu.svg'
+           '/images/hardware/cpu.jpg'
          ) AS image_url,
          COALESCE(
            (SELECT json_agg(pi.url ORDER BY pi.is_primary DESC, pi.sort_order ASC)
@@ -326,7 +326,7 @@ export async function getProductsCatalog(
             (SELECT ins.serial_number FROM inventory_serials ins WHERE ins.product_id = p.id AND ins.status = 'in_stock' ORDER BY ins.created_at ASC LIMIT 1) AS raw_serial,
             COALESCE(
               (SELECT url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1),
-              '/images/hardware/cpu.svg'
+              '/images/hardware/cpu.jpg'
             ) AS image_url,
             COALESCE(
               (SELECT json_agg(pi.url ORDER BY pi.is_primary DESC, pi.sort_order ASC)
@@ -397,7 +397,7 @@ export async function getPcBuilderInitialData(opts?: {
             p.warranty_type, p.warranty_days, p.requires_consent,
             p.pc_builder_role, p.compatibility_meta, p.test_results,
             COALESCE(inv.quantity_on_hand, 0) AS stock_qty,
-            COALESCE((SELECT url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1), '/images/hardware/cpu.svg') AS image_url
+            COALESCE((SELECT url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1), '/images/hardware/cpu.jpg') AS image_url
      FROM products p
      LEFT JOIN inventory inv ON inv.product_id = p.id
      WHERE p.is_active = TRUE AND p.pc_builder_role IS NOT NULL

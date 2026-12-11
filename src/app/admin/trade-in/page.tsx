@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import {
   RefreshCw,
   CheckCircle2,
@@ -328,7 +329,7 @@ export default function AdminTradeInPage() {
                 <p className="text-xs text-[var(--text-muted)]">{selected.items?.[0]?.specs_text}</p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   {selected.items?.[0]?.photos?.map((url, idx) => (
-                    <img key={idx} src={url} alt="Trade-in device" className="w-24 h-24 rounded-lg object-cover border border-[var(--border-strong)]" />
+                    <Image key={idx} src={url} alt="Trade-in device" width={96} height={96} unoptimized className="w-24 h-24 rounded-lg object-cover border border-[var(--border-strong)]" />
                   ))}
                 </div>
                 <div className="grid grid-cols-2 gap-2 pt-2">

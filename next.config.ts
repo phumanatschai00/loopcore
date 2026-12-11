@@ -3,7 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   devIndicators: false,
   images: {
-    unoptimized: true,
+    formats: ["image/avif", "image/webp"],
+    localPatterns: [{ pathname: "/images/**" }, { pathname: "/api/uploads/**" }],
   },
   turbopack: {
     rules: {

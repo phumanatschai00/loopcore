@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -994,7 +995,7 @@ export default function AccountPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                 {(overview?.wishlist ?? []).map((w) => (
                   <Link key={w.id} href={`/product/${w.slug}`} className="rounded-2xl bg-[var(--bg)] border border-white/10 p-3 flex items-center gap-3 hover:border-[var(--border-strong)]">
-                    <img src={w.image_url} alt={w.name_th} className="w-16 h-16 rounded-xl object-cover" />
+                    <Image src={w.image_url} alt={w.name_th} width={64} height={64} unoptimized={w.image_url.startsWith("data:") || w.image_url.startsWith("/api/")} className="w-16 h-16 rounded-xl object-cover" />
                     <div className="min-w-0">
                       <div className="font-bold text-sm text-white truncate">{w.name_th}</div>
                       <div className="font-mono text-sm text-[var(--price)] font-bold">{formatTHB(w.sale_price)}</div>

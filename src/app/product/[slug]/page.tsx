@@ -28,7 +28,7 @@ async function getProductSeo(slug: string): Promise<ProductSeoRow | null> {
               COALESCE(inv.quantity_on_hand, 0) AS stock_qty,
               COALESCE(
                 (SELECT url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1),
-                '/images/hardware/cpu.svg'
+                '/images/hardware/cpu.jpg'
               ) AS image_url
        FROM products p
        LEFT JOIN inventory inv ON inv.product_id = p.id
@@ -123,6 +123,21 @@ export default async function ProductDetailPage({
       }
     : null;
 
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "หน้าแรก", item: `${BASE_URL}/` },
+      { "@type": "ListItem", position: 2, name: "สินค้าทั้งหมด", item: `${BASE_URL}/shop` },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: prod ? prod.name_th : slug,
+        item: `${BASE_URL}/product/${prod ? prod.slug : slug}`,
+      },
+    ],
+  };
+
   return (
     <>
       {jsonLd && (
@@ -131,6 +146,10 @@ export default async function ProductDetailPage({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       )}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <ProductDetailClient />
     </>
   );

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowRight,
   CheckCircle2,
@@ -542,10 +543,13 @@ export function TradeInClient({
                   />
                 </label>
                 {photos.map((url, idx) => (
-                  <img
+                  <Image
                     key={idx}
                     src={url}
                     alt="Uploaded device"
+                    width={96}
+                    height={96}
+                    unoptimized
                     className="w-12 h-12 rounded-[var(--radius-btn)] object-cover border border-[var(--border)]"
                   />
                 ))}

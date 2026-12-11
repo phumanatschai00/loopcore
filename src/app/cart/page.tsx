@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ShoppingCart, Tag, Trash2, Truck } from "lucide-react";
 import { toast } from "sonner";
@@ -167,9 +168,12 @@ export default function CartPage() {
                   className="loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--text-muted)]/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-center gap-4 min-w-0">
-                    <img
+                    <Image
                       src={item.imageUrl}
                       alt={item.nameTh}
+                      width={80}
+                      height={80}
+                      unoptimized={item.imageUrl.startsWith("data:") || item.imageUrl.startsWith("/api/")}
                       className="w-20 h-20 rounded-[var(--radius-btn)] object-contain p-1.5 shrink-0 bg-[var(--bg)] border border-[var(--border)]"
                     />
                     <div className="min-w-0 space-y-1.5">

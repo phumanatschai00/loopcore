@@ -9,10 +9,37 @@ import { getProductsCatalog, type ProductsCatalogData } from "@/lib/store-querie
 
 export const dynamic = "force-dynamic";
 
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
 export const metadata: Metadata = {
   title: "LOOP Certified มาตรฐานตรวจ 32 จุด | LOOPCORE",
   description:
     "สินค้ามือสอง LOOP Certified ผ่านการทดสอบในห้อง Lab 32 จุด และ Burn-in 24 ชม. ระบุเกรด A/B/C และ Clearance ตามจริง พร้อมรับประกันร้านชัดเจน",
+  openGraph: {
+    title: "LOOP Certified มาตรฐานตรวจ 32 จุด | LOOPCORE",
+    description:
+      "สินค้ามือสอง LOOP Certified ผ่านการทดสอบในห้อง Lab 32 จุด และ Burn-in 24 ชม. ระบุเกรด A/B/C และ Clearance ตามจริง พร้อมรับประกันร้านชัดเจน",
+    url: `${BASE_URL}/certified`,
+    type: "website",
+  },
+};
+
+const certifiedJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: "LOOP Certified มาตรฐานตรวจ 32 จุด | LOOPCORE",
+  url: `${BASE_URL}/certified`,
+  description:
+    "สินค้ามือสอง LOOP Certified ผ่านการทดสอบในห้อง Lab 32 จุด และ Burn-in 24 ชม. ระบุเกรด A/B/C และ Clearance ตามจริง พร้อมรับประกันร้านชัดเจน",
+};
+
+const breadcrumbJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "หน้าแรก", item: `${BASE_URL}/` },
+    { "@type": "ListItem", position: 2, name: "LOOP Certified", item: `${BASE_URL}/certified` },
+  ],
 };
 
 function strParam(val: string | string[] | undefined): string {
@@ -72,6 +99,14 @@ export default async function CertifiedPage({
 
   return (
     <div className="min-h-screen flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(certifiedJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <StoreNavbar />
       <Suspense fallback={null}>
         <CertifiedClient initialFilters={initialFilters} initialData={data} />

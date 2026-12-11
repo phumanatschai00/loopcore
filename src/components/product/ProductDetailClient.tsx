@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -186,6 +187,19 @@ export function ProductDetailClient() {
     );
   };
 
+  const activePhoto = gallery[activeImage] || gallery[0];
+  const activeUrl = activePhoto?.url || "/images/hardware/cpu.svg";
+  const showConditionCaption =
+    p.condition_type === "used_certified" || p.condition_type === "clearance";
+  const conditionLocationText =
+    p.condition_type === "clearance" || p.condition_grade === "Clearance"
+      ? "ตำแหน่งจุดสังเกตตำหนิ: พบรอยใช้งานบริเวณกรอบภายนอกและพอร์ตเชื่อมต่อ (ไม่มีกล่องเดิม)"
+      : p.condition_grade === "A"
+        ? "ตำแหน่งตรวจสภาพ: สภาพนางฟ้า ไร้รอยขีดข่วนเด่นชัดทุกมุม (มุมเฟรม/พอร์ต/ฝาหลัง)"
+        : p.condition_grade === "B"
+          ? "ตำแหน่งจุดสังเกตตำหนิ: พบรอยขนแมวเล็กน้อยบริเวณขอบเฟรมด้านข้าง (ไม่มีผลต่อการใช้งาน)"
+          : "ตำแหน่งจุดสังเกตตำหนิ: พบรอยถลอก/รอยใช้งานบริเวณฝาหลังและขอบมุมชัดเจน";
+
   return (
     <div className="min-h-screen flex flex-col">
       <StoreNavbar />
@@ -206,23 +220,46 @@ export function ProductDetailClient() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-6 space-y-3">
-            <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden aspect-[4/3] relative">
-              <img
-                key={gallery[activeImage]?.url || activeImage}
-                src={gallery[activeImage]?.url}
-                alt={gallery[activeImage]?.alt_text || p.name_th}
-                className={
-                  gallery[activeImage]?.url.endsWith(".svg")
-                    ? "loop-image-swap w-full h-full object-contain p-6"
-                    : "loop-image-swap w-full h-full object-cover"
-                }
-              />
-              {gallery[activeImage]?.is_actual_photo && (
-                <span className="absolute bottom-3 left-3 px-3 py-1 rounded-full badge-grade-a text-xs font-medium">
-                  รูปถ่ายสินค้าจริงจาก Lab
-                </span>
+            <figure className="space-y-2">
+              <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden aspect-[4/3] relative">
+                <Image
+                  key={activeUrl || activeImage}
+                  src={activeUrl}
+                  alt={activePhoto?.alt_text || p.name_th}
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  unoptimized={activeUrl.startsWith("data:") || activeUrl.startsWith("/api/")}
+                  className={
+                    activeUrl.endsWith(".svg")
+                      ? "loop-image-swap object-contain p-6"
+                      : "loop-image-swap object-cover"
+                  }
+                />
+                {(activePhoto?.is_actual_photo || activeUrl.includes("defect-closeup")) && (
+                  <div className="absolute bottom-3 left-3 flex flex-wrap items-center gap-2">
+                    {activePhoto?.is_actual_photo && (
+                      <span className="px-3 py-1 rounded-full badge-grade-a text-xs font-medium">
+                        รูปถ่ายสินค้าจริงจาก Lab
+                      </span>
+                    )}
+                    {activeUrl.includes("defect-closeup") && (
+                      <span className="px-3 py-1 rounded-full badge-grade-c text-xs font-medium">
+                        ตำแหน่งตำหนิ: ขอบเฟรม/ฝาหลัง
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+              {showConditionCaption && (
+                <figcaption className="rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] px-3.5 py-2.5 text-xs text-[var(--text-muted)] space-y-0.5">
+                  <div className="font-medium text-[var(--text)]">
+                    มุมภาพ: {activePhoto?.alt_text || p.name_th}
+                  </div>
+                  <div>{conditionLocationText}</div>
+                </figcaption>
               )}
-            </div>
+            </figure>
 
             {gallery.length > 1 && (
               <div className="flex gap-3 overflow-x-auto pb-1">
@@ -231,13 +268,20 @@ export function ProductDetailClient() {
                     key={img.id}
                     type="button"
                     onClick={() => setActiveImage(i)}
-                    className={`loop-press w-20 h-16 rounded-[var(--radius-btn)] overflow-hidden border-2 cursor-pointer shrink-0 bg-[var(--surface)] ${
+                    className={`relative loop-press w-20 h-16 rounded-[var(--radius-btn)] overflow-hidden border-2 cursor-pointer shrink-0 bg-[var(--surface)] ${
                       activeImage === i
                         ? "border-[var(--border-strong)] scale-[1.03]"
                         : "border-[var(--border)] opacity-75 hover:opacity-100 hover:scale-[1.02]"
                     }`}
                   >
-                    <img src={img.url} alt={img.alt_text} className="w-full h-full object-cover" />
+                    <Image
+                      src={img.url}
+                      alt={img.alt_text}
+                      fill
+                      sizes="80px"
+                      unoptimized={img.url.startsWith("data:") || img.url.startsWith("/api/")}
+                      className="object-cover"
+                    />
                   </button>
                 ))}
               </div>

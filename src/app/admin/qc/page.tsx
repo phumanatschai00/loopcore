@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import { ClipboardCheck, Flame, CheckCircle2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/components/providers/AppProvider";
@@ -140,9 +141,12 @@ export default function AdminQcPage() {
           >
             <div className="space-y-2.5">
               <div className="flex items-start gap-3">
-                <img
+                <Image
                   src={item.image_url}
                   alt={item.name_th}
+                  width={160}
+                  height={120}
+                  unoptimized
                   className="w-14 h-14 rounded-xl bg-[var(--bg)] object-contain p-1 shrink-0"
                 />
                 <div className="min-w-0 flex-1 space-y-1">

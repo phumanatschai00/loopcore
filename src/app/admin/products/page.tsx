@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import {
   Plus,
   Edit3,
@@ -258,7 +259,7 @@ export default function AdminProductsPage() {
                 <tr key={p.id} className="hover:bg-[var(--surface-elevated)]/60">
                   <td className="p-3.5">
                     <div className="flex items-center gap-3">
-                      <img src={p.image_url} alt={p.name_th} className="w-11 h-11 rounded-lg object-cover bg-[var(--bg)]" />
+                      <Image src={p.image_url} alt={p.name_th} width={44} height={44} unoptimized={p.image_url.startsWith("data:") || p.image_url.startsWith("/api/")} className="w-11 h-11 rounded-lg object-cover bg-[var(--bg)]" />
                       <div>
                         <div className="font-semibold text-[var(--text)] line-clamp-1">{p.name_th}</div>
                         <div className="text-[11px] font-mono text-[var(--text-muted)]">{p.sku} • {p.warranty_days}D Warranty</div>

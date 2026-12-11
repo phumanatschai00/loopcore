@@ -9,10 +9,37 @@ import { getProductsCatalog, type ProductsCatalogData } from "@/lib/store-querie
 
 export const dynamic = "force-dynamic";
 
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
 export const metadata: Metadata = {
   title: "สินค้าทั้งหมด | LOOPCORE",
   description:
     "ค้นหาและกรองสินค้าใหม่ สินค้ามือสอง LOOP Certified เกรด A/B/C และ Clearance ตาม Socket ชนิด RAM และช่วงราคา",
+  openGraph: {
+    title: "สินค้าทั้งหมด | LOOPCORE",
+    description:
+      "ค้นหาและกรองสินค้าใหม่ สินค้ามือสอง LOOP Certified เกรด A/B/C และ Clearance ตาม Socket ชนิด RAM และช่วงราคา",
+    url: `${BASE_URL}/shop`,
+    type: "website",
+  },
+};
+
+const shopJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: "สินค้าทั้งหมด | LOOPCORE",
+  url: `${BASE_URL}/shop`,
+  description:
+    "ค้นหาและกรองสินค้าใหม่ สินค้ามือสอง LOOP Certified เกรด A/B/C และ Clearance ตาม Socket ชนิด RAM และช่วงราคา",
+};
+
+const breadcrumbJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "หน้าแรก", item: `${BASE_URL}/` },
+    { "@type": "ListItem", position: 2, name: "สินค้าทั้งหมด", item: `${BASE_URL}/shop` },
+  ],
 };
 
 function strParam(val: string | string[] | undefined): string {
@@ -75,6 +102,14 @@ export default async function ShopPage({
 
   return (
     <div className="min-h-screen flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(shopJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <StoreNavbar />
       <Suspense fallback={null}>
         <ShopClient

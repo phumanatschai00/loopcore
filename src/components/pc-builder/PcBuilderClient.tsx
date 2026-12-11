@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
@@ -209,9 +210,12 @@ function PartImage({
   }
 
   return (
-    <img
+    <Image
       src={src}
       alt={alt}
+      fill
+      sizes="160px"
+      unoptimized={src.startsWith("data:") || src.startsWith("/api/")}
       onError={() => setFailed(true)}
       className={className}
     />
@@ -899,7 +903,7 @@ export function PcBuilderClient({
                           key={part.id}
                           className="mt-2.5 pt-2.5 border-t border-[var(--border)]/70 flex items-center gap-2.5"
                         >
-                          <div className="w-10 h-10 rounded bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center p-1 shrink-0 overflow-hidden">
+                          <div className="relative w-10 h-10 rounded bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center p-1 shrink-0 overflow-hidden">
                             <PartImage
                               src={part.image_url}
                               alt={part.name_th}

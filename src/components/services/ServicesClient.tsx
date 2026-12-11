@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import {
   Calendar,
@@ -716,10 +717,13 @@ export function ServicesClient() {
                     <input type="file" accept="image/*" onChange={handleUpload} className="hidden" />
                   </label>
                   {photos.map((url, idx) => (
-                    <img
+                    <Image
                       key={idx}
                       src={url}
                       alt="Repair"
+                      width={96}
+                      height={96}
+                      unoptimized
                       className="w-12 h-12 rounded-[var(--radius-btn)] object-cover border border-[var(--border)]"
                     />
                   ))}
