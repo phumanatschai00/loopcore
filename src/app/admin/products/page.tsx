@@ -89,7 +89,18 @@ export default function AdminProductsPage() {
   };
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    fetch("/api/admin/products")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (cancelled || !d) return;
+        setProducts(d.products || []);
+        setCategories(d.categories || []);
+        if (d.categories?.[0]) setCategoryId(d.categories[0].id);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const openCreate = () => {

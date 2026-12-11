@@ -60,7 +60,16 @@ export default function AdminOrdersPage() {
   };
 
   useEffect(() => {
-    loadOrders();
+    let cancelled = false;
+    fetch("/api/admin/orders")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (cancelled || !d) return;
+        setOrders(d.orders || []);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const openOrder = (o: AdminOrder) => {

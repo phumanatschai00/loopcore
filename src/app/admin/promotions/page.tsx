@@ -52,7 +52,17 @@ export default function AdminPromotionsPage() {
   };
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    fetch("/api/admin/promotions")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (cancelled || !d) return;
+        setPromotions(d.promotions || []);
+        setCoupons(d.coupons || []);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const createPromo = async (e: React.FormEvent) => {

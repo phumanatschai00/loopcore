@@ -39,7 +39,23 @@ export default function AdminCmsPage() {
   };
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    fetch("/api/admin/cms")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (cancelled || !d) return;
+        setBanners(d.banners || []);
+        setArticles(d.articles || []);
+        setFaqs(d.faqs || []);
+        setReviews(d.reviews || []);
+        const hc = d.settings?.homepage_copy || {};
+        setHeroTitle(hc.hero_title_th || "");
+        setHeroSubtitle(hc.hero_subtitle_th || "");
+        setPromoTitle(hc.monthly_promo_title || "");
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const saveHomepageCopy = async (e: React.FormEvent) => {

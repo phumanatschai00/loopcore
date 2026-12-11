@@ -46,7 +46,16 @@ export default function AdminCustomersPage() {
   };
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    fetch("/api/admin/customers")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (cancelled || !d) return;
+        setCustomers(d.customers || []);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const openEdit = (c: CustomerRow) => {
