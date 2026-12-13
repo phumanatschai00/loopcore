@@ -211,7 +211,7 @@ async function seed() {
         best_seller: true,
         popularity: 98,
         stock: 14,
-        img: "/images/hardware/cpu.svg",
+        img: "/images/hardware/cpu.jpg",
         specs: [
           ["Socket", "AM5"],
           ["Cores / Threads", "8 Cores / 16 Threads"],
@@ -247,7 +247,7 @@ async function seed() {
         best_seller: true,
         popularity: 92,
         stock: 5,
-        img: "/images/hardware/cpu.svg",
+        img: "/images/hardware/cpu.jpg",
         specs: [
           ["Socket", "LGA1700"],
           ["Cores / Threads", "20 Cores / 28 Threads"],
@@ -283,7 +283,7 @@ async function seed() {
         best_seller: true,
         popularity: 90,
         stock: 20,
-        img: "/images/hardware/cpu.svg",
+        img: "/images/hardware/cpu.jpg",
         specs: [
           ["Socket", "AM5"],
           ["Cores / Threads", "6 Cores / 12 Threads"],
@@ -353,7 +353,7 @@ async function seed() {
         best_seller: true,
         popularity: 95,
         stock: 4,
-        img: "/images/gpu-rtx.jpg",
+        img: "/images/hardware/gpu-used.jpg",
         specs: [
           ["VRAM", "10GB GDDR6X"],
           ["Grade", "LOOP Certified Grade A"],
@@ -422,7 +422,7 @@ async function seed() {
         best_seller: false,
         popularity: 79,
         stock: 3,
-        img: "/images/gpu-rtx.jpg",
+        img: "/images/hardware/gpu-used.jpg",
         specs: [
           ["VRAM", "12GB GDDR6"],
           ["Grade", "LOOP Certified Grade B"],
@@ -560,7 +560,7 @@ async function seed() {
         best_seller: true,
         popularity: 93,
         stock: 18,
-        img: "/images/hardware/ram.svg",
+        img: "/images/hardware/ram.jpg",
         specs: [
           ["Type", "DDR5"],
           ["Capacity", "32GB (2x16GB)"],
@@ -594,7 +594,7 @@ async function seed() {
         best_seller: false,
         popularity: 81,
         stock: 6,
-        img: "/images/hardware/ram.svg",
+        img: "/images/hardware/ram.jpg",
         specs: [
           ["Type", "DDR4"],
           ["Capacity", "32GB (2x16GB)"],
@@ -628,7 +628,7 @@ async function seed() {
         best_seller: true,
         popularity: 94,
         stock: 16,
-        img: "/images/hardware/ssd.svg",
+        img: "/images/hardware/ssd.jpg",
         specs: [
           ["Capacity", "2TB"],
           ["Interface", "PCIe 4.0 x4 NVMe"],
@@ -662,7 +662,7 @@ async function seed() {
         best_seller: false,
         popularity: 82,
         stock: 7,
-        img: "/images/hardware/ssd.svg",
+        img: "/images/hardware/ssd.jpg",
         specs: [
           ["Capacity", "1TB"],
           ["Health Status", "98% Verified"],
@@ -696,7 +696,7 @@ async function seed() {
         best_seller: true,
         popularity: 86,
         stock: 10,
-        img: "/images/hardware/psu.svg",
+        img: "/images/hardware/psu.jpg",
         specs: [
           ["Wattage", "1000W"],
           ["Efficiency", "80+ Gold"],
@@ -730,7 +730,7 @@ async function seed() {
         best_seller: false,
         popularity: 77,
         stock: 15,
-        img: "/images/hardware/psu.svg",
+        img: "/images/hardware/psu.jpg",
         specs: [
           ["Wattage", "650W"],
           ["Efficiency", "80+ Bronze"],
@@ -763,7 +763,7 @@ async function seed() {
         best_seller: false,
         popularity: 87,
         stock: 8,
-        img: "/images/hardware/case.svg",
+        img: "/images/hardware/case.jpg",
         specs: [
           ["Form Factor", "ATX / mATX / ITX"],
           ["Max GPU Length", "455 mm"],
@@ -797,7 +797,7 @@ async function seed() {
         best_seller: false,
         popularity: 74,
         stock: 12,
-        img: "/images/hardware/case.svg",
+        img: "/images/hardware/case.jpg",
         specs: [
           ["Form Factor", "mATX / ITX Only"],
           ["Max GPU Length", "320 mm"],
@@ -831,7 +831,7 @@ async function seed() {
         best_seller: false,
         popularity: 84,
         stock: 6,
-        img: "/images/hardware/cooling.svg",
+        img: "/images/hardware/cooling.jpg",
         specs: [
           ["Radiator", "360 mm Aluminum"],
           ["Display", "2.36-inch IPS LCD"],
@@ -864,7 +864,7 @@ async function seed() {
         best_seller: true,
         popularity: 85,
         stock: 11,
-        img: "/images/hardware/cooling.svg",
+        img: "/images/hardware/cooling.jpg",
         specs: [
           ["Radiator", "240 mm Thick Core"],
           ["VRM Fan", "Integrated"],
@@ -897,7 +897,7 @@ async function seed() {
         best_seller: false,
         popularity: 83,
         stock: 5,
-        img: "/images/hardware/monitor.svg",
+        img: "/images/hardware/monitor.jpg",
         specs: [
           ["Panel", "27\" OLED QHD"],
           ["Refresh Rate", "240Hz / 0.03ms"],
@@ -930,7 +930,7 @@ async function seed() {
         best_seller: false,
         popularity: 80,
         stock: 4,
-        img: "/images/hardware/monitor.svg",
+        img: "/images/hardware/monitor.jpg",
         specs: [
           ["Resolution", "4K UHD (3840x2160)"],
           ["Grade", "LOOP Certified Grade A"],
@@ -964,7 +964,7 @@ async function seed() {
         best_seller: true,
         popularity: 90,
         stock: 10,
-        img: "/images/hardware/gaming-gear.svg",
+        img: "/images/hardware/gaming-gear.jpg",
         specs: [
           ["Switches", "Lekker L60 Hall Effect"],
           ["Polling Rate", "1000Hz / Tachyon Mode"],
@@ -997,7 +997,7 @@ async function seed() {
         best_seller: false,
         popularity: 92,
         stock: 2,
-        img: "/images/hardware/notebook.svg",
+        img: "/images/hardware/notebook.jpg",
         specs: [
           ["CPU / GPU", "Ultra 9 185H / RTX 4070 8GB"],
           ["Display", "16\" 2.5K OLED 240Hz"],
@@ -1067,7 +1067,7 @@ async function seed() {
         best_seller: true,
         popularity: 93,
         stock: 4,
-        img: "/images/hardware/certified-rig.svg",
+        img: "/images/hardware/certified-rig.jpg",
         specs: [
           ["CPU / GPU", "i5-13400F / RTX 3070 8GB"],
           ["RAM / SSD", "16GB DDR4 / 1TB NVMe (New)"],
@@ -1101,7 +1101,7 @@ async function seed() {
         best_seller: false,
         popularity: 75,
         stock: 25,
-        img: "/images/hardware/repair-lab.svg",
+        img: "/images/hardware/repair-lab.jpg",
         specs: [
           ["Thermal Pad", "Phase-change PTM7950"],
           ["Cables", "24-pin ATX + 2x 8-pin PCIe Orange/Blue"],
@@ -1157,10 +1157,13 @@ async function seed() {
         [pid, p.img, p.name_th, p.condition_type === "used_certified"]
       );
       if (p.cat === "gaming-pc" || p.cat === "gpu") {
+        const angle2Url = p.cat === "gpu" && p.condition_type === "used_certified"
+          ? "/images/hardware/defect-closeup.jpg"
+          : "/images/motherboard.jpg";
         await client.query(
           `INSERT INTO product_images (product_id, url, alt_text, is_primary, is_actual_photo, sort_order)
            VALUES ($1, $2, $3, FALSE, $4, 2)`,
-          [pid, "/images/motherboard.jpg", `${p.name} Angle 2`, p.condition_type === "used_certified"]
+          [pid, angle2Url, `${p.name} Angle 2`, p.condition_type === "used_certified"]
         );
       }
 
@@ -1336,7 +1339,7 @@ async function seed() {
     );
     await client.query(
       `INSERT INTO trade_in_items (trade_in_id, device_category, brand, model, specs_text, condition_self_rating, has_box, has_receipt, photos)
-       VALUES ($1, 'Notebook', 'ASUS ROG', 'ROG Zephyrus G14 RTX 4060', 'Ryzen 9 7940HS / 16GB / 1TB SSD สภาพ 95%', 'excellent', TRUE, FALSE, '["/images/hardware/notebook.svg"]'::jsonb)`,
+       VALUES ($1, 'Notebook', 'ASUS ROG', 'ROG Zephyrus G14 RTX 4060', 'Ryzen 9 7940HS / 16GB / 1TB SSD สภาพ 95%', 'excellent', TRUE, FALSE, '["/images/hardware/notebook.jpg"]'::jsonb)`,
       [ti2.rows[0].id]
     );
 
@@ -1410,7 +1413,7 @@ async function seed() {
     await client.query(
       `INSERT INTO cms_articles (slug, title, title_th, excerpt, content, category, cover_image_url)
        VALUES
-       ('what-is-loop-certified-32-point-inspection', 'Inside the LOOP Certified 32-Point Hardware Lab', 'เจาะลึกมาตรฐาน LOOP Certified ตรวจเช็ก 32 จุดก่อนส่งมอบ', 'ทุกชิ้นส่วนมือสองผ่านการทดสอบ Stress Test, Thermal Imaging และทำความสะอาดระดับ Ultrasonic', 'LOOPCORE เชื่อว่าฮาร์ดแวร์มือสองคุณภาพสูงควรได้รับความมั่นใจเทียบเท่าของใหม่ ทุกชิ้นส่วนในโปรแกรม LOOP Certified ต้องผ่านการตรวจด้วยเครื่องมือเฉพาะทาง การทดสอบ FurMark / Prime95 / MemTest86 พร้อมระบุเกรด A, B, C ตามจริงและรับประกัน 7–90 วัน', 'Circular Tech', '/images/hardware/certified-rig.svg'),
+       ('what-is-loop-certified-32-point-inspection', 'Inside the LOOP Certified 32-Point Hardware Lab', 'เจาะลึกมาตรฐาน LOOP Certified ตรวจเช็ก 32 จุดก่อนส่งมอบ', 'ทุกชิ้นส่วนมือสองผ่านการทดสอบ Stress Test, Thermal Imaging และทำความสะอาดระดับ Ultrasonic', 'LOOPCORE เชื่อว่าฮาร์ดแวร์มือสองคุณภาพสูงควรได้รับความมั่นใจเทียบเท่าของใหม่ ทุกชิ้นส่วนในโปรแกรม LOOP Certified ต้องผ่านการตรวจด้วยเครื่องมือเฉพาะทาง การทดสอบ FurMark / Prime95 / MemTest86 พร้อมระบุเกรด A, B, C ตามจริงและรับประกัน 7–90 วัน', 'Circular Tech', '/images/hardware/certified-rig.jpg'),
        ('how-to-upgrade-pc-with-trade-in-credit', 'How Trade-in Credit Helps You Upgrade Smarter', 'วิธีเปลี่ยนการ์ดจอเก่าเป็น RTX Series ใหม่ด้วย Trade-in Credit +8%', 'ไม่ต้องทิ้งอุปกรณ์เก่าไว้เฉยๆ ส่งประเมินออนไลน์ได้ใน 2 นาที', 'เพียงเลือกหมวดหมู่ กรอกรุ่นและสเปก อัปโหลดรูปจริง ทีมช่างจะตีราคาและมอบโบนัสเพิ่ม 5–10% เมื่อเลือกรับเป็น Trade-in Credit เพื่อใช้ลดราคาสินค้าในคำสั่งซื้อถัดไปได้ทันที', 'Upgrade Guide', '/images/gpu-rtx.jpg')`
     );
 

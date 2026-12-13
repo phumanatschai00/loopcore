@@ -41,12 +41,20 @@ async function run() {
     const html = await prodRes.text();
     assert.ok(/<title>.*LOOPCORE.*<\/title>/.test(html), `Missing <title> on ${slug}`);
     assert.ok(/<meta name="description"/.test(html), `Missing meta description on ${slug}`);
-    const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
-    assert.ok(ldMatch, `Missing JSON-LD Product schema on ${slug}`);
-    const ld = JSON.parse(ldMatch[1]);
-    assert.equal(ld["@type"], "Product");
-    assert.equal(ld.offers?.priceCurrency, "THB");
-    assert.ok(ld.offers?.price > 0);
+    const ldMatches = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+    const productLd = ldMatches
+      .map((m) => {
+        try {
+          return JSON.parse(m[1]);
+        } catch {
+          return null;
+        }
+      })
+      .find((d) => d && d["@type"] === "Product");
+    assert.ok(productLd, `Missing JSON-LD Product schema on ${slug}`);
+    assert.equal(productLd["@type"], "Product");
+    assert.equal(productLd.offers?.priceCurrency, "THB");
+    assert.ok(productLd.offers?.price > 0);
   }
   console.log(`  Verified /sitemap.xml (${productUrlCount} products), /robots.txt & JSON-LD Product Schema.`);
 

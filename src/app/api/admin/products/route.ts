@@ -14,7 +14,7 @@ export async function GET() {
              c.slug AS category_slug, c.name_th AS category_name_th,
              COALESCE(inv.quantity_on_hand, 0) AS stock_qty,
              inv.low_stock_threshold,
-             COALESCE((SELECT url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC LIMIT 1), '/images/hardware/cpu.svg') AS image_url,
+             COALESCE((SELECT url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC LIMIT 1), '/images/hardware/cpu.jpg') AS image_url,
              COALESCE((SELECT json_agg(ins.serial_number) FROM inventory_serials ins WHERE ins.product_id = p.id AND ins.status = 'in_stock'), '[]'::json) AS serials
       FROM products p
       JOIN categories c ON c.id = p.category_id
@@ -56,7 +56,7 @@ const productSchema = z.object({
   isNewArrival: z.boolean().default(false),
   isBestSeller: z.boolean().default(false),
   stockQty: z.number().int().min(0).default(1),
-  imageUrl: z.string().optional().default("/images/hardware/cpu.svg"),
+  imageUrl: z.string().optional().default("/images/hardware/cpu.jpg"),
   serialNumber: z.string().optional().default(""),
   specsText: z.string().optional().default(""),
 });
@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
       await client.query(
         `INSERT INTO product_images (product_id, url, alt_text, is_primary, is_actual_photo, sort_order)
          VALUES ($1, $2, $3, TRUE, $4, 1)`,
-        [prod.id, d.imageUrl || "/images/hardware/cpu.svg", d.nameTh, d.conditionType === "used_certified"]
+        [prod.id, d.imageUrl || "/images/hardware/cpu.jpg", d.nameTh, d.conditionType === "used_certified"]
       );
 
       if (d.specsText) {

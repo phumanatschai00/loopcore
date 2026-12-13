@@ -57,12 +57,12 @@ export const ORDER_STATUS_LABELS: Record<
   confirmed: {
     th: "ยืนยันคำสั่งซื้อ",
     en: "Confirmed",
-    color: "bg-[#168BFF]/15 text-[#62B2FF] border-[#168BFF]/30",
+    color: "bg-[var(--grade-b-bg)] text-[var(--grade-b-text)] border-[var(--grade-b)]/30",
   },
   preparing: {
     th: "กำลังเตรียมสินค้า",
     en: "Preparing",
-    color: "bg-[#FF842F]/15 text-[#FF9D57] border-[#FF842F]/30",
+    color: "bg-[var(--grade-c-bg)] text-[var(--grade-c-text)] border-[var(--grade-c)]/30",
   },
   shipped: {
     th: "จัดส่งแล้ว",
@@ -72,7 +72,7 @@ export const ORDER_STATUS_LABELS: Record<
   delivered: {
     th: "ส่งมอบสำเร็จ",
     en: "Delivered",
-    color: "bg-[#13C879]/15 text-[#13C879] border-[#13C879]/30",
+    color: "bg-[var(--grade-a-bg)] text-[var(--grade-a-text)] border-[var(--grade-a)]/30",
   },
   cancelled: {
     th: "ยกเลิก",
@@ -99,7 +99,7 @@ export const REPAIR_STATUS_LABELS: Record<
   diagnosing: {
     th: "กำลังตรวจสอบ",
     en: "Diagnosing",
-    color: "bg-[#168BFF]/15 text-[#62B2FF] border-[#168BFF]/30",
+    color: "bg-[var(--grade-b-bg)] text-[var(--grade-b-text)] border-[var(--grade-b)]/30",
     step: 2,
   },
   awaiting_approval: {
@@ -111,7 +111,7 @@ export const REPAIR_STATUS_LABELS: Record<
   repairing: {
     th: "กำลังซ่อม",
     en: "Repairing",
-    color: "bg-[#FF842F]/15 text-[#FF9D57] border-[#FF842F]/30",
+    color: "bg-[var(--grade-c-bg)] text-[var(--grade-c-text)] border-[var(--grade-c)]/30",
     step: 4,
   },
   waiting_parts: {
@@ -123,7 +123,7 @@ export const REPAIR_STATUS_LABELS: Record<
   completed: {
     th: "ซ่อมเสร็จ",
     en: "Completed",
-    color: "bg-[#13C879]/15 text-[#13C879] border-[#13C879]/30",
+    color: "bg-[var(--grade-a-bg)] text-[var(--grade-a-text)] border-[var(--grade-a)]/30",
     step: 6,
   },
   delivered: {
@@ -146,12 +146,12 @@ export const TRADE_IN_STATUS_LABELS: Record<
   inspecting: {
     th: "เจ้าหน้าที่กำลังตรวจสอบ",
     en: "Inspecting",
-    color: "bg-[#168BFF]/15 text-[#62B2FF] border-[#168BFF]/30",
+    color: "bg-[var(--grade-b-bg)] text-[var(--grade-b-text)] border-[var(--grade-b)]/30",
   },
   quoted: {
     th: "เสนอราคาแล้ว",
     en: "Quoted",
-    color: "bg-[#FF842F]/15 text-[#FF9D57] border-[#FF842F]/30",
+    color: "bg-[var(--grade-c-bg)] text-[var(--grade-c-text)] border-[var(--grade-c)]/30",
   },
   customer_accepted: {
     th: "ลูกค้ายืนยันข้อเสนอ",
@@ -166,7 +166,7 @@ export const TRADE_IN_STATUS_LABELS: Record<
   completed: {
     th: "รับเข้าคลังและโอนเครดิตแล้ว",
     en: "Completed",
-    color: "bg-[#13C879]/15 text-[#13C879] border-[#13C879]/30",
+    color: "bg-[var(--grade-a-bg)] text-[var(--grade-a-text)] border-[var(--grade-a)]/30",
   },
   rejected: {
     th: "ไม่ผ่านเงื่อนไข",

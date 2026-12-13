@@ -23,15 +23,15 @@ export function LoopcoreLogo({
       >
         <defs>
           <linearGradient id="lcOrange" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#FF9E57" />
-            <stop offset="1" stopColor="#FF842F" />
+            <stop stopColor="var(--primary-hover)" />
+            <stop offset="1" stopColor="var(--primary)" />
           </linearGradient>
           <linearGradient id="lcBlue" x1="48" y1="0" x2="0" y2="48" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#4BA6FF" />
-            <stop offset="1" stopColor="#168BFF" />
+            <stop stopColor="var(--grade-b-text)" />
+            <stop offset="1" stopColor="var(--grade-b)" />
           </linearGradient>
         </defs>
-        <rect width="48" height="48" rx="12" fill="#071D38" stroke="rgba(255,255,255,0.12)" />
+        <rect width="48" height="48" rx="12" fill="var(--bg)" stroke="rgba(255,255,255,0.12)" />
         {/* Infinity / Circular Tech Loop */}
         <path
           d="M15.5 16.5C11.36 16.5 8 19.86 8 24C8 28.14 11.36 31.5 15.5 31.5C20.2 31.5 23.2 26.8 25 24"
@@ -45,17 +45,17 @@ export function LoopcoreLogo({
           strokeWidth="4.2"
           strokeLinecap="round"
         />
-        <circle cx="24" cy="24" r="3" fill="#13C879" />
+        <circle cx="24" cy="24" r="3" fill="var(--grade-a)" />
       </svg>
       <div className="flex flex-col leading-none">
         <span
           className={`font-[family-name:var(--font-heading)] font-bold tracking-wider ${textSize}`}
         >
-          <span className="text-white">LOOP</span>
-          <span className="text-[#FF842F]">CORE</span>
+          <span className="text-[var(--text)]">LOOP</span>
+          <span className="text-[var(--primary)]">CORE</span>
         </span>
         {showTagline && (
-          <span className="text-[10px] tracking-[0.18em] text-[#88A3C7] uppercase mt-1">
+          <span className="text-[10px] tracking-[0.18em] text-[var(--text-muted)] uppercase mt-1">
             UPGRADE THE LOOP
           </span>
         )}

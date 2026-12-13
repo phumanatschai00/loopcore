@@ -53,7 +53,7 @@ export function StatusTimeline({
   return (
     <div className={cn("space-y-4", className)}>
       {isCancelled && (
-        <div className="rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--danger)_40%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,var(--surface))] px-4 py-3 flex items-center gap-2.5 text-sm text-[#F48387]">
+        <div className="rounded-[var(--radius-card)] border border-[color-mix(in_srgb,var(--danger)_40%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,var(--surface))] px-4 py-3 flex items-center gap-2.5 text-sm text-[var(--danger-text)]">
           <XCircle className="w-4 h-4 shrink-0" />
           <span>รายการนี้ถูกยกเลิกแล้ว</span>
         </div>
@@ -73,11 +73,10 @@ export function StatusTimeline({
           return (
             <div
               key={step.key}
-              style={{ animationDelay: `${idx * 45}ms` }}
               className={cn(
-                "loop-fade-up rounded-[var(--radius-card)] border p-3 flex md:flex-col items-start gap-2.5 transition-all duration-200",
+                "rounded-[var(--radius-card)] border p-3 flex md:flex-col items-start gap-2.5 transition-colors duration-200",
                 isCurrent
-                  ? "bg-[var(--surface-elevated)] border-[var(--accent)]/60"
+                  ? "bg-[var(--surface-elevated)] border-[var(--border-strong)]"
                   : isCompleted
                     ? "bg-[var(--surface)] border-[color-mix(in_srgb,var(--grade-a)_40%,transparent)]"
                     : "bg-[var(--surface)]/60 border-[var(--border)] opacity-75"
@@ -88,9 +87,9 @@ export function StatusTimeline({
                   className={cn(
                     "h-6 w-6 rounded-full flex items-center justify-center text-[11px] font-mono font-bold border transition-transform duration-200",
                     isCurrent
-                      ? "loop-beacon bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)]"
+                      ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]"
                       : isCompleted
-                        ? "bg-[color-mix(in_srgb,var(--grade-a)_20%,transparent)] text-[#6EE7A2] border-[var(--grade-a)]/50"
+                        ? "bg-[color-mix(in_srgb,var(--grade-a)_20%,transparent)] text-[var(--grade-a-text)] border-[var(--grade-a)]/50"
                         : "bg-[var(--bg)] text-[var(--text-muted)] border-[var(--border)]"
                   )}
                 >

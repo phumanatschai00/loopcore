@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Scale, X, ArrowRight, ShieldCheck, Cpu } from "lucide-react";
 import { useApp } from "@/components/providers/AppProvider";
 import { formatTHB } from "@/lib/format";
@@ -42,12 +43,15 @@ function CompareImage({ src, alt }: { src: string; alt: string }) {
   }
 
   return (
-    <div className="w-full h-40 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center p-3 overflow-hidden">
-      <img
+    <div className="relative w-full h-40 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center p-3 overflow-hidden">
+      <Image
         src={src}
         alt={alt}
+        fill
+        sizes="280px"
+        unoptimized={src.startsWith("data:") || src.startsWith("/api/")}
         onError={() => setFailed(true)}
-        className="w-full h-full object-contain"
+        className="object-contain p-3"
       />
     </div>
   );
@@ -57,6 +61,17 @@ export function CompareBar() {
   const { compareIds, toggleCompare, clearCompare, t, lang } = useApp();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<ComparedProduct[]>([]);
+
+  useEffect(() => {
+    if (compareIds.length > 0) {
+      document.documentElement.dataset.compareBar = "true";
+    } else {
+      delete document.documentElement.dataset.compareBar;
+    }
+    return () => {
+      delete document.documentElement.dataset.compareBar;
+    };
+  }, [compareIds.length]);
 
   useEffect(() => {
     if (!open || compareIds.length === 0) return;
@@ -77,32 +92,34 @@ export function CompareBar() {
 
   return (
     <>
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 no-print loop-fade-up">
-        <div className="loop-glass-elevated rounded-full px-5 py-2.5 flex items-center gap-4 border border-[var(--accent)]/40 shadow-2xl">
-          <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
-            <Scale className="w-4 h-4 text-[var(--accent)]" />
-            <span className="whitespace-nowrap">
+      <div className="fixed left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 bottom-[calc(1rem+var(--sticky-cta-offset,0px))] z-40 no-print loop-dock-up">
+        <div className="loop-glass-elevated rounded-full px-4 sm:px-5 py-2 flex items-center justify-between sm:justify-start gap-2 sm:gap-4 border border-[var(--border-strong)] shadow-2xl">
+          <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)] min-w-0">
+            <Scale className="w-4 h-4 text-[var(--text)] shrink-0" />
+            <span className="whitespace-nowrap truncate">
               {t(
                 `เลือกเปรียบเทียบ ${compareIds.length}/3 รายการ`,
                 `Comparing ${compareIds.length}/3 items`
               )}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="px-4 py-1.5 rounded-full bg-[var(--accent)] hover:opacity-90 text-[var(--accent-foreground)] text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
-          >
-            <span>{t("เปรียบเทียบเลย", "Compare Now")}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={clearCompare}
-            className="text-xs text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer whitespace-nowrap"
-          >
-            {t("ล้าง", "Clear")}
-          </button>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="px-3 sm:px-4 py-2.5 min-h-[44px] rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            >
+              <span>{t("เปรียบเทียบเลย", "Compare Now")}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={clearCompare}
+              className="px-3 py-2.5 min-h-[44px] inline-flex items-center justify-center text-xs text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer whitespace-nowrap"
+            >
+              {t("ล้าง", "Clear")}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -110,7 +127,7 @@ export function CompareBar() {
         <DialogContent className="w-[95vw] sm:max-w-5xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] max-h-[88vh] overflow-y-auto p-5 sm:p-6">
           <DialogHeader className="pr-8">
             <DialogTitle className="flex items-center gap-2.5 text-lg sm:text-xl font-bold text-[var(--text)]">
-              <Scale className="w-5 h-5 text-[var(--accent)] shrink-0" />
+              <Scale className="w-5 h-5 text-[var(--text)] shrink-0" />
               <span>{t("เปรียบเทียบสเปกและราคา", "Hardware Comparison")}</span>
               <span className="text-xs font-normal text-[var(--text-muted)]">
                 ({items.length} {t("รายการ", "items")})
@@ -128,7 +145,7 @@ export function CompareBar() {
                   type="button"
                   onClick={() => toggleCompare(item.id)}
                   aria-label={t("นำออกจากการเปรียบเทียบ", "Remove from compare")}
-                  className="absolute top-3 right-3 z-10 inline-flex items-center justify-center w-7 h-7 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer transition"
+                  className="absolute top-3 right-3 z-10 inline-flex items-center justify-center w-7 h-7 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] hover:border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer transition"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -142,13 +159,13 @@ export function CompareBar() {
                   <Link
                     href={`/product/${item.slug}`}
                     onClick={() => setOpen(false)}
-                    className="block font-semibold text-sm sm:text-base text-[var(--text)] hover:text-[var(--accent)] mt-1 leading-snug line-clamp-2 min-h-[2.75rem]"
+                    className="block font-semibold text-sm sm:text-base text-[var(--text)] hover:text-[var(--primary)] mt-1 leading-snug line-clamp-2 min-h-[2.75rem]"
                   >
                     {lang === "th" ? item.name_th : item.name}
                   </Link>
                 </div>
 
-                <div className="text-xl font-mono font-bold text-[var(--accent)]">
+                <div className="text-xl font-mono font-bold text-[var(--price)]">
                   {formatTHB(item.sale_price)}
                 </div>
 
@@ -159,16 +176,16 @@ export function CompareBar() {
                     </span>
                     <span className="text-right">
                       {item.condition_type === "used_certified" ? (
-                        <span className="text-[#6EE7A2] inline-flex items-center gap-1 font-medium whitespace-nowrap">
+                        <span className="text-[var(--grade-a-text)] inline-flex items-center gap-1 font-medium whitespace-nowrap">
                           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                           Certified {item.condition_grade}
                         </span>
                       ) : item.condition_type === "clearance" ? (
-                        <span className="text-[#F3C969] font-medium whitespace-nowrap">
+                        <span className="text-[var(--grade-c-text)] font-medium whitespace-nowrap">
                           Clearance
                         </span>
                       ) : (
-                        <span className="text-[#7DB8EC] font-medium whitespace-nowrap">
+                        <span className="text-[var(--grade-b-text)] font-medium whitespace-nowrap">
                           {t("สินค้าใหม่", "New")}
                         </span>
                       )}

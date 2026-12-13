@@ -52,7 +52,17 @@ export default function AdminPromotionsPage() {
   };
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    fetch("/api/admin/promotions")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (cancelled || !d) return;
+        setPromotions(d.promotions || []);
+        setCoupons(d.coupons || []);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const createPromo = async (e: React.FormEvent) => {
@@ -111,11 +121,11 @@ export default function AdminPromotionsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-          <TicketPercent className="w-6 h-6 text-[#FF842F]" />
+        <h1 className="text-2xl font-bold text-[var(--text)] flex items-center gap-2">
+          <TicketPercent className="w-6 h-6 text-[var(--grade-b-text)]" />
           {t("จัดการโปรโมชั่น แคมเปญ Trade-in และคูปอง", "Promotions & Coupons")}
         </h1>
-        <p className="text-xs text-[#8FA8C8]">
+        <p className="text-xs text-[var(--text-muted)]">
           {t("ตั้งค่าแคมเปญ Trade-in Bonus 5–10% โปรโมชั่นประจำเดือน และรหัสคูปองส่วนลด", "Manage Trade-in 5–10% bonus campaigns, seasonal discounts, and coupon codes")}
         </p>
       </div>
@@ -123,33 +133,33 @@ export default function AdminPromotionsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Promotions */}
         <div className="loop-glass rounded-2xl p-5 space-y-4">
-          <h2 className="font-bold text-white flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#FF842F]" />
+          <h2 className="font-bold text-[var(--text)] flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[var(--grade-b-text)]" />
             {t("แคมเปญโปรโมชั่น & Trade-in Bonus", "Promotions & Trade-in Boost")}
           </h2>
 
-          <form onSubmit={createPromo} className="space-y-3 bg-[#07172D] p-4 rounded-xl border border-white/10 text-xs">
-            <input required value={promoName} onChange={(e) => setPromoName(e.target.value)} placeholder={t("ชื่อโปรโมชั่น เช่น Trade-in Boost 10%", "Promotion title...")} className="w-full px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 text-white" />
+          <form onSubmit={createPromo} className="space-y-3 bg-[var(--bg)] p-4 rounded-xl border border-[var(--border)] text-xs">
+            <input required value={promoName} onChange={(e) => setPromoName(e.target.value)} placeholder={t("ชื่อโปรโมชั่น เช่น Trade-in Boost 10%", "Promotion title...")} className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)]" />
             <div className="grid grid-cols-3 gap-2">
-              <select value={promoType} onChange={(e) => setPromoType(e.target.value)} className="px-2.5 py-2 rounded-lg bg-[#071D38] border border-white/15 text-white">
+              <select value={promoType} onChange={(e) => setPromoType(e.target.value)} className="px-2.5 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)]">
                 <option value="trade_in_bonus">Trade-in Bonus</option>
                 <option value="category_discount">Category Discount</option>
                 <option value="flash_sale">Flash Sale</option>
               </select>
-              <input type="number" value={promoDiscountPct} onChange={(e) => setPromoDiscountPct(Number(e.target.value))} placeholder="Discount %" className="px-2.5 py-2 rounded-lg bg-[#071D38] border border-white/15 font-mono text-white" />
-              <input type="number" min={0} max={20} value={tradeInBonusPct} onChange={(e) => setTradeInBonusPct(Number(e.target.value))} placeholder="Trade-in +%" className="px-2.5 py-2 rounded-lg bg-[#071D38] border border-[#13C879]/40 font-mono text-white" />
+              <input type="number" value={promoDiscountPct} onChange={(e) => setPromoDiscountPct(Number(e.target.value))} placeholder="Discount %" className="px-2.5 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono text-[var(--text)]" />
+              <input type="number" min={0} max={20} value={tradeInBonusPct} onChange={(e) => setTradeInBonusPct(Number(e.target.value))} placeholder="Trade-in +%" className="px-2.5 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--grade-a)]/40 focus:border-[var(--ring)] focus:outline-none font-mono text-[var(--text)]" />
             </div>
-            <button type="submit" className="px-4 py-2 rounded-lg bg-[#FF842F] text-[#07172D] font-bold inline-flex items-center gap-1 cursor-pointer">
+            <button type="submit" className="px-4 py-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-bold inline-flex items-center gap-1 cursor-pointer">
               <Plus className="w-3.5 h-3.5" /> {t("สร้างแคมเปญ", "Add Promotion")}
             </button>
           </form>
 
           <div className="space-y-2.5">
             {promotions.map((p) => (
-              <div key={p.id} className="rounded-xl bg-[#07172D] border border-white/10 p-3.5 flex items-center justify-between gap-3 text-xs">
+              <div key={p.id} className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-3.5 flex items-center justify-between gap-3 text-xs">
                 <div>
-                  <div className="font-bold text-white">{p.name_th}</div>
-                  <div className="text-[#8FA8C8]">
+                  <div className="font-bold text-[var(--text)]">{p.name_th}</div>
+                  <div className="text-[var(--text-muted)]">
                     {p.promo_type} • Bonus +{p.trade_in_bonus_percent}% • {t("หมดเขต", "Ends")}: {formatDate(p.ends_at, lang)}
                   </div>
                 </div>
@@ -157,7 +167,7 @@ export default function AdminPromotionsPage() {
                   type="button"
                   onClick={() => toggleActive("promotion", p.id, p.is_active)}
                   className={`px-3 py-1 rounded-full font-bold cursor-pointer ${
-                    p.is_active ? "bg-[#13C879]/20 text-[#13C879]" : "bg-white/10 text-white/50"
+                    p.is_active ? "bg-[var(--grade-a-bg)] text-[var(--grade-a-text)]" : "bg-[var(--surface-elevated)] text-[var(--text-muted)]"
                   }`}
                 >
                   {p.is_active ? "ACTIVE" : "PAUSED"}
@@ -169,42 +179,42 @@ export default function AdminPromotionsPage() {
 
         {/* Coupons */}
         <div className="loop-glass rounded-2xl p-5 space-y-4">
-          <h2 className="font-bold text-white flex items-center gap-2">
-            <Tag className="w-4 h-4 text-[#168BFF]" />
+          <h2 className="font-bold text-[var(--text)] flex items-center gap-2">
+            <Tag className="w-4 h-4 text-[var(--grade-b-text)]" />
             {t("คูปองส่วนลด (Coupons)", "Discount Coupons")}
           </h2>
 
-          <form onSubmit={createCoupon} className="space-y-3 bg-[#07172D] p-4 rounded-xl border border-white/10 text-xs">
+          <form onSubmit={createCoupon} className="space-y-3 bg-[var(--bg)] p-4 rounded-xl border border-[var(--border)] text-xs">
             <div className="grid grid-cols-2 gap-2">
-              <input required value={couponCode} onChange={(e) => setCouponCode(e.target.value)} placeholder="CODE (e.g. CYBER15)" className="px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 font-mono uppercase text-white" />
-              <select value={couponType} onChange={(e) => setCouponType(e.target.value as "percentage" | "fixed")} className="px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 text-white">
+              <input required value={couponCode} onChange={(e) => setCouponCode(e.target.value)} placeholder="CODE (e.g. CYBER15)" className="px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono uppercase text-[var(--text)]" />
+              <select value={couponType} onChange={(e) => setCouponType(e.target.value as "percentage" | "fixed")} className="px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)]">
                 <option value="percentage">Percentage (%)</option>
                 <option value="fixed">Fixed Amount (฿)</option>
               </select>
             </div>
-            <input value={couponDesc} onChange={(e) => setCouponDesc(e.target.value)} placeholder={t("รายละเอียดคูปอง", "Description")} className="w-full px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 text-white" />
+            <input value={couponDesc} onChange={(e) => setCouponDesc(e.target.value)} placeholder={t("รายละเอียดคูปอง", "Description")} className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)]" />
             <div className="grid grid-cols-2 gap-2">
-              <input type="number" required value={couponVal} onChange={(e) => setCouponVal(Number(e.target.value))} placeholder="Value" className="px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 font-mono text-white" />
-              <input type="number" value={couponMin} onChange={(e) => setCouponMin(Number(e.target.value))} placeholder="Min Order (฿)" className="px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 font-mono text-white" />
+              <input type="number" required value={couponVal} onChange={(e) => setCouponVal(Number(e.target.value))} placeholder="Value" className="px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono text-[var(--text)]" />
+              <input type="number" value={couponMin} onChange={(e) => setCouponMin(Number(e.target.value))} placeholder="Min Order (฿)" className="px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono text-[var(--text)]" />
             </div>
-            <button type="submit" className="px-4 py-2 rounded-lg bg-[#168BFF] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+            <button type="submit" className="px-4 py-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-bold inline-flex items-center gap-1 cursor-pointer">
               <Plus className="w-3.5 h-3.5" /> {t("สร้างคูปอง", "Create Coupon")}
             </button>
           </form>
 
           <div className="space-y-2.5">
             {coupons.map((c) => (
-              <div key={c.id} className="rounded-xl bg-[#07172D] border border-white/10 p-3.5 flex items-center justify-between gap-3 text-xs">
+              <div key={c.id} className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-3.5 flex items-center justify-between gap-3 text-xs">
                 <div>
-                  <div className="font-mono font-bold text-[#FF842F]">{c.code}</div>
-                  <div className="text-[#A5BCDA]">{c.description}</div>
-                  <div className="text-[#7E98BB]">Min {formatTHB(c.min_order_amount)} • Used {c.used_count}/{c.usage_limit}</div>
+                  <div className="font-mono font-bold text-[var(--price)]">{c.code}</div>
+                  <div className="text-[var(--text-muted)]">{c.description}</div>
+                  <div className="text-[var(--text-muted)]">Min {formatTHB(c.min_order_amount)} • Used {c.used_count}/{c.usage_limit}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => toggleActive("coupon", c.id, c.is_active)}
                   className={`px-3 py-1 rounded-full font-bold cursor-pointer ${
-                    c.is_active ? "bg-[#13C879]/20 text-[#13C879]" : "bg-white/10 text-white/50"
+                    c.is_active ? "bg-[var(--grade-a-bg)] text-[var(--grade-a-text)]" : "bg-[var(--surface-elevated)] text-[var(--text-muted)]"
                   }`}
                 >
                   {c.is_active ? "ACTIVE" : "OFF"}

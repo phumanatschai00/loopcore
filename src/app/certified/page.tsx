@@ -1,227 +1,116 @@
-"use client";
-
-import React, { useEffect, useState } from "react";
-import { Activity, CheckCircle2, Clock, Cpu, ShieldCheck } from "lucide-react";
+import React, { Suspense } from "react";
+import type { Metadata } from "next";
 import { StoreNavbar } from "@/components/layout/StoreNavbar";
 import { StoreFooter } from "@/components/layout/StoreFooter";
-import { ProductCard, type ProductCardData } from "@/components/product/ProductCard";
 import { CompareBar } from "@/components/product/CompareBar";
-import {
-  DEFAULT_FILTERS,
-  FilterPanel,
-  type FilterCategoryOption,
-  type FilterFacets,
-  type FilterState,
-} from "@/components/shared/FilterPanel";
-import { GRADE_STANDARDS, type ProductGrade } from "@/lib/standards";
-import { useApp } from "@/components/providers/AppProvider";
+import { DEFAULT_FILTERS, type FilterState } from "@/components/shared/FilterPanel";
+import { CertifiedClient } from "@/components/certified/CertifiedClient";
+import { getProductsCatalog, type ProductsCatalogData } from "@/lib/store-queries";
 
-export default function CertifiedPage() {
-  const { t } = useApp();
-  const [products, setProducts] = useState<ProductCardData[]>([]);
-  const [categories, setCategories] = useState<FilterCategoryOption[]>([]);
-  const [facets, setFacets] = useState<FilterFacets>({
-    brands: [],
-    sockets: [],
-    ramTypes: ["DDR5", "DDR4"],
-  });
-  const [filters, setFilters] = useState<FilterState>({
+export const dynamic = "force-dynamic";
+
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
+export const metadata: Metadata = {
+  title: "LOOP Certified มาตรฐานตรวจ 32 จุด | LOOPCORE",
+  description:
+    "สินค้ามือสอง LOOP Certified ผ่านการทดสอบในห้อง Lab 32 จุด และ Burn-in 24 ชม. ระบุเกรด A/B/C และ Clearance ตามจริง พร้อมรับประกันร้านชัดเจน",
+  openGraph: {
+    title: "LOOP Certified มาตรฐานตรวจ 32 จุด | LOOPCORE",
+    description:
+      "สินค้ามือสอง LOOP Certified ผ่านการทดสอบในห้อง Lab 32 จุด และ Burn-in 24 ชม. ระบุเกรด A/B/C และ Clearance ตามจริง พร้อมรับประกันร้านชัดเจน",
+    url: `${BASE_URL}/certified`,
+    type: "website",
+  },
+};
+
+const certifiedJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: "LOOP Certified มาตรฐานตรวจ 32 จุด | LOOPCORE",
+  url: `${BASE_URL}/certified`,
+  description:
+    "สินค้ามือสอง LOOP Certified ผ่านการทดสอบในห้อง Lab 32 จุด และ Burn-in 24 ชม. ระบุเกรด A/B/C และ Clearance ตามจริง พร้อมรับประกันร้านชัดเจน",
+};
+
+const breadcrumbJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "หน้าแรก", item: `${BASE_URL}/` },
+    { "@type": "ListItem", position: 2, name: "LOOP Certified", item: `${BASE_URL}/certified` },
+  ],
+};
+
+function strParam(val: string | string[] | undefined): string {
+  if (typeof val === "string") return val;
+  if (Array.isArray(val)) return val[0] ?? "";
+  return "";
+}
+
+export default async function CertifiedPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sp = await searchParams;
+  const gradeParam = strParam(sp.grade) || "all";
+  const condition = gradeParam === "Clearance" ? "clearance" : "used_certified";
+
+  const initialFilters: FilterState = {
     ...DEFAULT_FILTERS,
-    condition: "used_certified",
-  });
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    const qs = new URLSearchParams();
-    if (filters.grade === "Clearance") {
-      qs.set("condition", "clearance");
-    } else {
-      qs.set("condition", filters.condition === "clearance" ? "clearance" : "used_certified");
-    }
-    if (filters.grade !== "all") qs.set("grade", filters.grade);
-    if (filters.category !== "all") qs.set("category", filters.category);
-    if (filters.socket !== "all") qs.set("socket", filters.socket);
-    if (filters.ramType !== "all") qs.set("ramType", filters.ramType);
-    if (filters.brand !== "all") qs.set("brand", filters.brand);
-    if (filters.search.trim()) qs.set("search", filters.search.trim());
-    if (filters.minPrice) qs.set("minPrice", filters.minPrice);
-    if (filters.maxPrice) qs.set("maxPrice", filters.maxPrice);
-    if (filters.inStockOnly) qs.set("inStock", "true");
-    qs.set("limit", "40");
-
-    fetch(`/api/products?${qs.toString()}`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (!active) return;
-        setProducts(d.products || []);
-        setCategories(d.categories || []);
-        if (d.facets) setFacets(d.facets);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [filters]);
-
-  const selectGrade = (gradeVal: string) => {
-    setLoading(true);
-    setFilters((prev) => ({
-      ...prev,
-      condition: gradeVal === "Clearance" ? "clearance" : "used_certified",
-      grade: gradeVal,
-    }));
+    condition,
+    grade: gradeParam,
+    category: strParam(sp.category) || "all",
+    socket: strParam(sp.socket) || "all",
+    ramType: strParam(sp.ramType) || "all",
+    brand: strParam(sp.brand) || "all",
+    search: strParam(sp.search) || "",
+    minPrice: strParam(sp.minPrice) || "",
+    maxPrice: strParam(sp.maxPrice) || "",
+    inStockOnly: strParam(sp.inStock) === "true",
   };
+
+  const fallbackData: ProductsCatalogData = {
+    products: [],
+    categories: [],
+    facets: { brands: [], sockets: [], ramTypes: ["DDR5", "DDR4"] },
+    pagination: { total: 0, page: 1, limit: 40, totalPages: 1 },
+  };
+
+  let data: ProductsCatalogData = fallbackData;
+  try {
+    data = await getProductsCatalog({
+      condition: initialFilters.condition,
+      grade: initialFilters.grade !== "all" ? initialFilters.grade : undefined,
+      category: initialFilters.category !== "all" ? initialFilters.category : undefined,
+      socket: initialFilters.socket !== "all" ? initialFilters.socket : undefined,
+      ramType: initialFilters.ramType !== "all" ? initialFilters.ramType : undefined,
+      brand: initialFilters.brand !== "all" ? initialFilters.brand : undefined,
+      search: initialFilters.search.trim() || undefined,
+      minPrice: initialFilters.minPrice ? Number(initialFilters.minPrice) : undefined,
+      maxPrice: initialFilters.maxPrice ? Number(initialFilters.maxPrice) : undefined,
+      inStock: initialFilters.inStockOnly || undefined,
+      limit: 40,
+    });
+  } catch {
+    data = fallbackData;
+  }
 
   return (
     <div className="min-h-screen flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(certifiedJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <StoreNavbar />
-
-      <main className="flex-1">
-        {/* Hero Assurance Banner */}
-        <section className="border-b border-[var(--border)] bg-[var(--bg)]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 space-y-4">
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full badge-grade-a text-xs font-medium">
-                <ShieldCheck className="w-4 h-4" />
-                มาตรฐาน LOOP Certified • ตรวจ Lab 32 จุด
-              </span>
-              <h1 className="type-display text-[var(--text)]">
-                {t(
-                  "สินค้ามือสอง LOOP Certified",
-                  "LOOP Certified Pre-Owned Hardware"
-                )}
-              </h1>
-              <p className="text-base text-[var(--text-muted)] leading-relaxed">
-                {t(
-                  "สินค้าทุกชิ้นผ่านการทดสอบในห้อง Lab 32 จุด และ Burn-in 24 ชม. ระบุเกรด A / B / C / Clearance ตามจริง พร้อมรับประกันร้านชัดเจน",
-                  "Every unit passes a 32-point bench check and 24-hour burn-in with transparent A/B/C/Clearance grading."
-                )}
-              </p>
-
-              {/* Grade Filter Cards */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => selectGrade("all")}
-                  className={`loop-press p-3 rounded-[var(--radius-card)] text-left border cursor-pointer ${
-                    filters.grade === "all"
-                      ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--accent)] text-[var(--text)]"
-                      : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)]"
-                  }`}
-                >
-                  <div className="text-sm font-semibold">ทุกเกรด</div>
-                  <div className="text-[11px] text-[var(--text-muted)] mt-0.5">ผ่าน Lab 32 จุด</div>
-                </button>
-                {(["A", "B", "C", "Clearance"] as ProductGrade[]).map((gKey) => {
-                  const spec = GRADE_STANDARDS[gKey];
-                  const active = filters.grade === gKey;
-                  return (
-                    <button
-                      key={gKey}
-                      type="button"
-                      onClick={() => selectGrade(gKey)}
-                      className={`loop-press p-3 rounded-[var(--radius-card)] text-left border cursor-pointer ${
-                        active
-                          ? "loop-pill-pop bg-[var(--surface-elevated)] border-[var(--accent)] text-[var(--text)]"
-                          : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--text-muted)]"
-                      }`}
-                    >
-                      <div className="text-sm font-semibold">{spec.shortLabelTh}</div>
-                      <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                        {spec.warrantyDays > 0 ? `ประกัน ${spec.warrantyDays} วัน` : "ไม่มีประกันร้าน"}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="lg:col-span-5">
-              <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-4">
-                <div className="font-semibold text-[var(--text)]">
-                  ขั้นตอนตรวจรับรอง Lab 32 จุด
-                </div>
-                <div className="space-y-3 text-sm text-[var(--text-muted)]">
-                  {[
-                    { icon: Activity, text: "ทดสอบ Stress Test (Time Spy / FurMark / MemTest86) 24 ชม." },
-                    { icon: Cpu, text: "ทำความสะอาดและเปลี่ยนซิลิโคนระบายความร้อนใหม่" },
-                    { icon: CheckCircle2, text: "ถ่ายรูปจริงทุกมุมรวมจุดตำหนิ พร้อมซ่อนรหัส Serial อย่างปลอดภัย" },
-                    { icon: Clock, text: "รับประกันร้านสูงสุด 90 วัน และคืนสินค้าได้ใน 7 วัน" },
-                  ].map((row, idx) => {
-                    const Icon = row.icon;
-                    return (
-                      <div key={idx} className="flex items-start gap-2.5">
-                        <Icon className="w-4 h-4 text-[#6EE7A2] shrink-0 mt-0.5" />
-                        <span>{row.text}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Unified Filter + Certified Inventory */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <aside className="lg:col-span-3">
-            <FilterPanel
-              value={filters}
-              onChange={(next) => {
-                setLoading(true);
-                setFilters(next);
-              }}
-              onReset={() => {
-                setLoading(true);
-                setFilters({ ...DEFAULT_FILTERS, condition: "used_certified" });
-              }}
-              categories={categories}
-              facets={facets}
-              hideConditionTabs
-            />
-          </aside>
-
-          <div className="lg:col-span-9 space-y-5">
-            <div className="flex items-center justify-between">
-              <h2 className="type-h2 text-[var(--text)]">
-                สินค้าพร้อมส่ง ({products.length} รายการ)
-              </h2>
-            </div>
-
-            {loading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] h-80 animate-pulse"
-                  />
-                ))}
-              </div>
-            ) : products.length === 0 ? (
-              <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-10 text-center text-sm text-[var(--text-muted)]">
-                ยังไม่มีสินค้าในเงื่อนไขที่เลือก
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-                {products.map((p, idx) => (
-                  <div
-                    key={p.id}
-                    style={{ animationDelay: `${Math.min(idx * 30, 150)}ms` }}
-                    className="loop-fade-up"
-                  >
-                    <ProductCard product={p} />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-      </main>
-
+      <Suspense fallback={null}>
+        <CertifiedClient initialFilters={initialFilters} initialData={data} />
+      </Suspense>
       <CompareBar />
       <StoreFooter />
     </div>

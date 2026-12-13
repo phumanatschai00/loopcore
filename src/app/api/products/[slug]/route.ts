@@ -45,7 +45,7 @@ export async function GET(
                 p.condition_type, p.condition_grade, p.is_loop_certified,
                 p.warranty_type, p.warranty_days, p.sale_price::float8 AS sale_price,
                 COALESCE(inv.quantity_on_hand, 0) AS stock_qty,
-                COALESCE((SELECT url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC LIMIT 1), '/images/hardware/cpu.svg') AS image_url
+                COALESCE((SELECT url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC LIMIT 1), '/images/hardware/cpu.jpg') AS image_url
          FROM products p
          LEFT JOIN inventory inv ON inv.product_id = p.id
          WHERE p.category_id = $1 AND p.id <> $2 AND p.is_active = TRUE
@@ -56,7 +56,7 @@ export async function GET(
 
     const product = serializeV3Product({
       ...productRow,
-      image_url: images[0]?.url || "/images/hardware/cpu.svg",
+      image_url: images[0]?.url || "/images/hardware/cpu.jpg",
       photos: images.map((im) => im.url),
     });
 

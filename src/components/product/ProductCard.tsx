@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Heart, Scale, ShoppingCart } from "lucide-react";
 import { useApp } from "@/components/providers/AppProvider";
 import { StatusBadge } from "@/components/shared/StatusBadge";
@@ -94,25 +95,32 @@ export function ProductCard({ product }: { product: ProductCardData }) {
     toggleCompare,
   } = useApp();
 
+  const [imgError, setImgError] = useState(false);
   const isWishlisted = wishlistIds.includes(product.id);
   const isCompared = compareIds.includes(product.id);
   const isClearance =
     product.condition_type === "clearance" || product.condition_grade === "Clearance";
-  const isSvg = (product.image_url || "").endsWith(".svg");
+  const imageSrc =
+    imgError || !product.image_url ? "/images/hardware/cpu.svg" : product.image_url;
+  const isSvg = imageSrc.endsWith(".svg");
   const monoSpecLine = buildOneLineMonoSpec(product);
 
   return (
     <article className="group loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden flex flex-col hover:border-[var(--text-muted)]/60">
       {/* 1. Image */}
       <div className="relative aspect-[4/3] bg-[var(--bg)] overflow-hidden">
-        <Link href={`/product/${product.slug}`} className="block w-full h-full">
-          <img
-            src={product.image_url || "/images/hardware/cpu.svg"}
+        <Link href={`/product/${product.slug}`} className="relative block w-full h-full">
+          <Image
+            src={imageSrc}
             alt={product.name_th}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+            unoptimized={imageSrc.startsWith("data:") || imageSrc.startsWith("/api/")}
+            onError={() => setImgError(true)}
             className={
               isSvg
-                ? "w-full h-full object-contain p-4 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
-                : "w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                ? "object-contain p-4 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                : "object-cover transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
             }
           />
         </Link>
@@ -124,9 +132,10 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             onClick={() => toggleWishlist(product.id)}
             title={t("บันทึกในรายการโปรด", "Save to Wishlist")}
             aria-label={t("บันทึกในรายการโปรด", "Save to Wishlist")}
-            className={`h-8 w-8 rounded-[var(--radius-btn)] border flex items-center justify-center loop-press hover:scale-105 cursor-pointer ${
+            aria-pressed={isWishlisted}
+            className={`h-8 w-8 rounded-[var(--radius-btn)] border flex items-center justify-center loop-press cursor-pointer ${
               isWishlisted
-                ? "bg-[var(--danger)]/20 border-[var(--danger)]/60 text-[#F48387]"
+                ? "bg-[var(--danger)]/20 border-[var(--danger)]/60 text-[var(--danger-text)]"
                 : "bg-[var(--surface)]/85 border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
             }`}
           >
@@ -137,9 +146,10 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             onClick={() => toggleCompare(product.id)}
             title={t("เปรียบเทียบสินค้า", "Compare Product")}
             aria-label={t("เปรียบเทียบสินค้า", "Compare Product")}
-            className={`h-8 w-8 rounded-[var(--radius-btn)] border flex items-center justify-center loop-press hover:scale-105 cursor-pointer ${
+            aria-pressed={isCompared}
+            className={`h-8 w-8 rounded-[var(--radius-btn)] border flex items-center justify-center loop-press cursor-pointer ${
               isCompared
-                ? "bg-[var(--grade-b)]/25 border-[var(--grade-b)] text-[#7DB8EC]"
+                ? "bg-[var(--grade-b)]/25 border-[var(--grade-b)] text-[var(--grade-b-text)]"
                 : "bg-[var(--surface)]/85 border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
             }`}
           >
@@ -164,7 +174,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
           {/* 3. Product name */}
           <Link
             href={`/product/${product.slug}`}
-            className="block font-semibold text-sm sm:text-base text-[var(--text)] hover:text-[var(--accent)] transition line-clamp-2 leading-snug"
+            className="block font-semibold text-sm sm:text-base text-[var(--text)] hover:text-[var(--primary)] transition line-clamp-2 leading-snug"
           >
             {lang === "th" ? product.name_th : product.name}
           </Link>
@@ -178,7 +188,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         {/* 5. Price + Reference New Price + Secondary Add-to-Cart */}
         <div className="pt-3 border-t border-[var(--border)] space-y-2.5">
           <div className="flex items-baseline justify-between gap-2 flex-wrap">
-            <span className="font-mono text-lg font-bold text-[var(--accent)]">
+            <span className="font-mono text-lg font-bold text-[var(--price)]">
               {formatTHB(product.sale_price)}
             </span>
             {product.compare_at_price && product.compare_at_price > product.sale_price && (

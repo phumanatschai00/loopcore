@@ -80,16 +80,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refreshAuth();
-    try {
-      const savedCart = localStorage.getItem(CART_STORAGE_KEY);
-      if (savedCart) setCart(JSON.parse(savedCart));
-      const savedLang = localStorage.getItem(LANG_STORAGE_KEY);
-      if (savedLang === "en" || savedLang === "th") setLangState(savedLang);
-    } catch {
-      // ignore storage errors
-    }
-  }, [refreshAuth]);
+    let cancelled = false;
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setUser(data.user ?? null);
+        setUnreadNotifications(data.unreadNotifications ?? 0);
+        setWishlistIds(data.wishlistIds ?? []);
+      })
+      .catch(() => {
+        // ignore transient errors
+      })
+      .finally(() => {
+        if (!cancelled) setAuthLoading(false);
+      });
+
+    queueMicrotask(() => {
+      if (cancelled) return;
+      try {
+        const savedCart = localStorage.getItem(CART_STORAGE_KEY);
+        if (savedCart) setCart(JSON.parse(savedCart));
+        const savedLang = localStorage.getItem(LANG_STORAGE_KEY);
+        if (savedLang === "en" || savedLang === "th") setLangState(savedLang);
+      } catch {
+        // ignore storage errors
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const persistCart = (next: CartItem[]) => {
     setCart(next);

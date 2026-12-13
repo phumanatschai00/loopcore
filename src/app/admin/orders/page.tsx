@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import {
   ShoppingBag,
   CheckCircle2,
@@ -59,7 +60,16 @@ export default function AdminOrdersPage() {
   };
 
   useEffect(() => {
-    loadOrders();
+    let cancelled = false;
+    fetch("/api/admin/orders")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (cancelled || !d) return;
+        setOrders(d.orders || []);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const openOrder = (o: AdminOrder) => {
@@ -87,11 +97,11 @@ export default function AdminOrdersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-          <ShoppingBag className="w-6 h-6 text-[#FF842F]" />
+        <h1 className="text-2xl font-bold text-[var(--text)] flex items-center gap-2">
+          <ShoppingBag className="w-6 h-6 text-[var(--text)]" />
           {t("จัดการคำสั่งซื้อและการชำระเงิน", "Order & Payment Management")}
         </h1>
-        <p className="text-xs text-[#8FA8C8]">
+        <p className="text-xs text-[var(--text-muted)]">
           {t("ตรวจสอบสลิปโอนเงิน อนุมัติชำระเงิน อัปเดตสถานะ ใส่เลข Tracking หรือคืนสินค้า/คืนสต็อก", "Verify payment slips, update order statuses, assign tracking numbers, and manage cancellations/refunds")}
         </p>
       </div>
@@ -99,7 +109,7 @@ export default function AdminOrdersPage() {
       <div className="loop-glass rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs sm:text-sm">
-            <thead className="bg-[#071D38] border-b border-white/10 text-[#8FA8C8] text-left">
+            <thead className="bg-[var(--surface-elevated)] border-b border-[var(--border)] text-[var(--text-muted)] text-left">
               <tr>
                 <th className="p-3.5">{t("เลขที่คำสั่งซื้อ", "Order #")}</th>
                 <th className="p-3.5">{t("ลูกค้า", "Customer")}</th>
@@ -110,27 +120,27 @@ export default function AdminOrdersPage() {
                 <th className="p-3.5 text-right">{t("จัดการ", "Action")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/8">
+            <tbody className="divide-y divide-[var(--border)]">
               {orders.map((o) => {
                 const st = ORDER_STATUS_LABELS[o.order_status] || ORDER_STATUS_LABELS.pending_payment;
                 return (
-                  <tr key={o.id} className="hover:bg-white/4">
+                  <tr key={o.id} className="hover:bg-[var(--surface-elevated)]/60">
                     <td className="p-3.5">
-                      <div className="font-mono font-bold text-[#FF842F]">{o.order_number}</div>
-                      <div className="text-[11px] text-[#7E98BB]">{formatDateTime(o.created_at, lang)}</div>
+                      <div className="font-mono font-bold text-[var(--primary)]">{o.order_number}</div>
+                      <div className="text-[11px] text-[var(--text-muted)]">{formatDateTime(o.created_at, lang)}</div>
                     </td>
                     <td className="p-3.5">
-                      <div className="font-semibold text-white">{o.customer_name}</div>
-                      <div className="text-[11px] text-[#8FA8C8]">{o.customer_phone}</div>
+                      <div className="font-semibold text-[var(--text)]">{o.customer_name}</div>
+                      <div className="text-[11px] text-[var(--text-muted)]">{o.customer_phone}</div>
                     </td>
                     <td className="p-3.5">
                       <span
                         className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                           o.payment_status === "paid"
-                            ? "bg-[#13C879]/15 text-[#13C879]"
+                            ? "bg-[var(--grade-a-bg)] text-[var(--grade-a-text)]"
                             : o.payment_status === "pending_verification"
-                              ? "bg-amber-500/15 text-amber-300"
-                              : "bg-rose-500/15 text-rose-300"
+                              ? "bg-[var(--grade-c-bg)] text-[var(--grade-c-text)]"
+                              : "bg-rose-500/15 text-rose-400"
                         }`}
                       >
                         {o.payment_status}
@@ -141,17 +151,17 @@ export default function AdminOrdersPage() {
                         {st[lang]}
                       </span>
                     </td>
-                    <td className="p-3.5 font-mono text-xs text-[#62B2FF]">
+                    <td className="p-3.5 font-mono text-xs text-[var(--grade-b-text)]">
                       {o.tracking_number || "-"}
                     </td>
-                    <td className="p-3.5 text-right font-mono font-bold text-white">
+                    <td className="p-3.5 text-right font-mono font-bold text-[var(--text)]">
                       {formatTHB(o.total_amount)}
                     </td>
                     <td className="p-3.5 text-right">
                       <button
                         type="button"
                         onClick={() => openOrder(o)}
-                        className="px-3 py-1.5 rounded-lg bg-[#168BFF]/20 hover:bg-[#168BFF]/35 text-[#62B2FF] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-[var(--grade-b-bg)] text-[var(--grade-b-text)] border border-[var(--grade-b)]/40 hover:bg-[var(--grade-b)]/25 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         {t("ตรวจสอบ", "Manage")}
@@ -167,11 +177,11 @@ export default function AdminOrdersPage() {
 
       {/* Order Detail & Slip Verification Modal */}
       <Dialog open={Boolean(selected)} onOpenChange={(o) => !o && setSelected(null)}>
-        <DialogContent className="max-w-2xl bg-[#071D38] border-white/15 text-white max-h-[88vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)] max-h-[88vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between">
-              <span>{t("จัดการคำสั่งซื้อ", "Order Details")}: <span className="text-[#FF842F] font-mono">{selected?.order_number}</span></span>
-              <button type="button" onClick={() => window.print()} className="text-xs px-3 py-1.5 rounded-lg bg-white/10 inline-flex items-center gap-1 cursor-pointer">
+              <span>{t("จัดการคำสั่งซื้อ", "Order Details")}: <span className="text-[var(--primary)] font-mono">{selected?.order_number}</span></span>
+              <button type="button" onClick={() => window.print()} className="text-xs px-3 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] inline-flex items-center gap-1 cursor-pointer">
                 <Printer className="w-3.5 h-3.5" /> {t("พิมพ์ใบสั่งซื้อ", "Print")}
               </button>
             </DialogTitle>
@@ -180,14 +190,14 @@ export default function AdminOrdersPage() {
           {selected && (
             <div className="space-y-5 pt-2 text-xs sm:text-sm">
               {/* Items */}
-              <div className="rounded-xl bg-[#07172D] border border-white/10 p-4 space-y-2">
+              <div className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-4 space-y-2">
                 {selected.items.map((it, idx) => (
                   <div key={idx} className="flex justify-between">
                     <span>{it.product_name_snapshot} x{it.quantity}</span>
                     <span className="font-mono font-bold">{formatTHB(it.line_total)}</span>
                   </div>
                 ))}
-                <div className="border-t border-white/10 pt-2 flex justify-between font-bold text-[#FF842F]">
+                <div className="border-t border-[var(--border)] pt-2 flex justify-between font-bold text-[var(--price)]">
                   <span>{t("ยอดสุทธิ", "Grand Total")}</span>
                   <span className="font-mono">{formatTHB(selected.total_amount)}</span>
                 </div>
@@ -195,20 +205,20 @@ export default function AdminOrdersPage() {
 
               {/* Payment Slip Verification */}
               {selected.payments?.[0] && (
-                <div className="rounded-xl bg-[#07172D] border border-white/10 p-4 space-y-3">
+                <div className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-4 space-y-3">
                   <div className="flex justify-between items-center">
                     <span className="font-bold">{t("หลักฐานการชำระเงิน", "Payment Proof")} ({selected.payments[0].payment_method})</span>
-                    <span className="font-mono text-xs text-[#62B2FF]">Ref: {selected.payments[0].transfer_reference || "-"}</span>
+                    <span className="font-mono text-xs text-[var(--grade-b-text)]">Ref: {selected.payments[0].transfer_reference || "-"}</span>
                   </div>
                   {selected.payments[0].slip_image_url && (
-                    <img src={selected.payments[0].slip_image_url} alt="Payment Slip" className="max-h-56 rounded-lg border border-white/15 object-contain" />
+                    <Image src={selected.payments[0].slip_image_url} alt="Payment Slip" width={320} height={224} unoptimized className="max-h-56 w-auto rounded-lg border border-[var(--border-strong)] object-contain" />
                   )}
                   {selected.payments[0].status === "pending" && (
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => mutateOrder({ orderId: selected.id, paymentDecision: "verified" })}
-                        className="py-2 rounded-xl bg-[#13C879] text-[#051B11] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="py-2 rounded-xl bg-[var(--grade-a-bg)] text-[var(--grade-a-text)] border border-[var(--grade-a)]/40 hover:bg-[var(--grade-a)]/25 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <CheckCircle2 className="w-4 h-4" />
                         {t("ยืนยันยอดเงินถูกต้อง", "Verify Payment")}
@@ -216,7 +226,7 @@ export default function AdminOrdersPage() {
                       <button
                         type="button"
                         onClick={() => mutateOrder({ orderId: selected.id, paymentDecision: "rejected", rejectionReason: "ยอดเงิน/สลิปไม่ถูกต้อง" })}
-                        className="py-2 rounded-xl bg-rose-500/20 text-rose-300 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="py-2 rounded-xl bg-rose-500/20 text-rose-400 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <XCircle className="w-4 h-4" />
                         {t("ปฏิเสธสลิป", "Reject Slip")}
@@ -227,19 +237,19 @@ export default function AdminOrdersPage() {
               )}
 
               {/* Order Status & Tracking Update */}
-              <div className="rounded-xl bg-[#07172D] border border-white/10 p-4 space-y-3">
+              <div className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-4 space-y-3">
                 <div className="font-bold flex items-center gap-2">
-                  <Truck className="w-4 h-4 text-[#168BFF]" />
+                  <Truck className="w-4 h-4 text-[var(--grade-b-text)]" />
                   {t("อัปเดตสถานะจัดส่ง & เลข Tracking", "Fulfillment & Tracking")}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <select value={nextStatus} onChange={(e) => setNextStatus(e.target.value)} className="px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 text-xs">
+                  <select value={nextStatus} onChange={(e) => setNextStatus(e.target.value)} className="px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-xs">
                     {Object.entries(ORDER_STATUS_LABELS).map(([k, v]) => (
                       <option key={k} value={k}>{v.th} ({v.en})</option>
                     ))}
                   </select>
-                  <input value={carrier} onChange={(e) => setCarrier(e.target.value)} placeholder="Kerry / Flash" className="px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 text-xs" />
-                  <input value={trackingNumber} onChange={(e) => setTrackingNumber(e.target.value)} placeholder="Tracking Number" className="px-3 py-2 rounded-lg bg-[#071D38] border border-white/15 text-xs font-mono" />
+                  <input value={carrier} onChange={(e) => setCarrier(e.target.value)} placeholder="Kerry / Flash" className="px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-xs" />
+                  <input value={trackingNumber} onChange={(e) => setTrackingNumber(e.target.value)} placeholder="Tracking Number" className="px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-xs font-mono" />
                 </div>
                 <button
                   type="button"
@@ -251,7 +261,7 @@ export default function AdminOrdersPage() {
                       trackingNumber,
                     })
                   }
-                  className="w-full py-2.5 rounded-xl bg-[#FF842F] text-[#07172D] font-bold text-xs cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-bold text-xs cursor-pointer"
                 >
                   {t("บันทึกสถานะคำสั่งซื้อ (คืนสต็อกอัตโนมัติหากยกเลิก/คืนเงิน)", "Save Order Status")}
                 </button>

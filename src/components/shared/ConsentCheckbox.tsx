@@ -60,12 +60,12 @@ export function ConsentCheckbox({
         required={required}
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--accent)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+        className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--primary)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
       />
       <span className="space-y-1 min-w-0">
         <span className="block font-semibold text-[var(--text)] leading-snug">
           {resolvedLabel}
-          {required && <span className="text-[var(--accent)] ml-1">*</span>}
+          {required && <span className="text-[var(--danger-text)] ml-1">*</span>}
         </span>
         {resolvedDesc && (
           <span className="block text-[var(--text-muted)] leading-relaxed">

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -132,8 +133,8 @@ export function ProductDetailClient() {
     return (
       <div className="min-h-screen flex flex-col">
         <StoreNavbar />
-        <div className="flex-1 max-w-7xl w-full mx-auto px-4 py-12">
-          <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] h-96 animate-pulse" />
+        <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-12">
+          <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] h-96 motion-safe:animate-pulse" />
         </div>
         <StoreFooter />
       </div>
@@ -144,7 +145,7 @@ export function ProductDetailClient() {
     return (
       <div className="min-h-screen flex flex-col">
         <StoreNavbar />
-        <div className="flex-1 max-w-3xl mx-auto px-4 py-20 text-center space-y-4">
+        <div className="flex-1 max-w-3xl mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
           <h1 className="type-h1 text-[var(--text)]">{t("ไม่พบสินค้า", "Product Not Found")}</h1>
           <Button asChild>
             <Link href="/shop">{t("กลับไปหน้ารายการสินค้า", "Back to Marketplace")}</Link>
@@ -186,6 +187,19 @@ export function ProductDetailClient() {
     );
   };
 
+  const activePhoto = gallery[activeImage] || gallery[0];
+  const activeUrl = activePhoto?.url || "/images/hardware/cpu.svg";
+  const showConditionCaption =
+    p.condition_type === "used_certified" || p.condition_type === "clearance";
+  const conditionLocationText =
+    p.condition_type === "clearance" || p.condition_grade === "Clearance"
+      ? "ตำแหน่งจุดสังเกตตำหนิ: พบรอยใช้งานบริเวณกรอบภายนอกและพอร์ตเชื่อมต่อ (ไม่มีกล่องเดิม)"
+      : p.condition_grade === "A"
+        ? "ตำแหน่งตรวจสภาพ: สภาพนางฟ้า ไร้รอยขีดข่วนเด่นชัดทุกมุม (มุมเฟรม/พอร์ต/ฝาหลัง)"
+        : p.condition_grade === "B"
+          ? "ตำแหน่งจุดสังเกตตำหนิ: พบรอยขนแมวเล็กน้อยบริเวณขอบเฟรมด้านข้าง (ไม่มีผลต่อการใช้งาน)"
+          : "ตำแหน่งจุดสังเกตตำหนิ: พบรอยถลอก/รอยใช้งานบริเวณฝาหลังและขอบมุมชัดเจน";
+
   return (
     <div className="min-h-screen flex flex-col">
       <StoreNavbar />
@@ -206,23 +220,46 @@ export function ProductDetailClient() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-6 space-y-3">
-            <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden aspect-[4/3] relative">
-              <img
-                key={gallery[activeImage]?.url || activeImage}
-                src={gallery[activeImage]?.url}
-                alt={gallery[activeImage]?.alt_text || p.name_th}
-                className={
-                  gallery[activeImage]?.url.endsWith(".svg")
-                    ? "loop-blur-in w-full h-full object-contain p-6"
-                    : "loop-blur-in w-full h-full object-cover"
-                }
-              />
-              {gallery[activeImage]?.is_actual_photo && (
-                <span className="loop-fade-up absolute bottom-3 left-3 px-3 py-1 rounded-full badge-grade-a text-xs font-medium backdrop-blur-md">
-                  รูปถ่ายสินค้าจริงจาก Lab
-                </span>
+            <figure className="space-y-2">
+              <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden aspect-[4/3] relative">
+                <Image
+                  key={activeUrl || activeImage}
+                  src={activeUrl}
+                  alt={activePhoto?.alt_text || p.name_th}
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  unoptimized={activeUrl.startsWith("data:") || activeUrl.startsWith("/api/")}
+                  className={
+                    activeUrl.endsWith(".svg")
+                      ? "loop-image-swap object-contain p-6"
+                      : "loop-image-swap object-cover"
+                  }
+                />
+                {(activePhoto?.is_actual_photo || activeUrl.includes("defect-closeup")) && (
+                  <div className="absolute bottom-3 left-3 flex flex-wrap items-center gap-2">
+                    {activePhoto?.is_actual_photo && (
+                      <span className="px-3 py-1 rounded-full badge-grade-a text-xs font-medium">
+                        รูปถ่ายสินค้าจริงจาก Lab
+                      </span>
+                    )}
+                    {activeUrl.includes("defect-closeup") && (
+                      <span className="px-3 py-1 rounded-full badge-grade-c text-xs font-medium">
+                        ตำแหน่งตำหนิ: ขอบเฟรม/ฝาหลัง
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+              {showConditionCaption && (
+                <figcaption className="rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] px-3.5 py-2.5 text-xs text-[var(--text-muted)] space-y-0.5">
+                  <div className="font-medium text-[var(--text)]">
+                    มุมภาพ: {activePhoto?.alt_text || p.name_th}
+                  </div>
+                  <div>{conditionLocationText}</div>
+                </figcaption>
               )}
-            </div>
+            </figure>
 
             {gallery.length > 1 && (
               <div className="flex gap-3 overflow-x-auto pb-1">
@@ -231,13 +268,20 @@ export function ProductDetailClient() {
                     key={img.id}
                     type="button"
                     onClick={() => setActiveImage(i)}
-                    className={`loop-press w-20 h-16 rounded-[var(--radius-btn)] overflow-hidden border-2 cursor-pointer shrink-0 bg-[var(--surface)] ${
+                    className={`relative loop-press w-20 h-16 rounded-[var(--radius-btn)] overflow-hidden border-2 cursor-pointer shrink-0 bg-[var(--surface)] ${
                       activeImage === i
-                        ? "border-[var(--accent)] scale-[1.03]"
+                        ? "border-[var(--border-strong)] scale-[1.03]"
                         : "border-[var(--border)] opacity-75 hover:opacity-100 hover:scale-[1.02]"
                     }`}
                   >
-                    <img src={img.url} alt={img.alt_text} className="w-full h-full object-cover" />
+                    <Image
+                      src={img.url}
+                      alt={img.alt_text}
+                      fill
+                      sizes="80px"
+                      unoptimized={img.url.startsWith("data:") || img.url.startsWith("/api/")}
+                      className="object-cover"
+                    />
                   </button>
                 ))}
               </div>
@@ -275,11 +319,11 @@ export function ProductDetailClient() {
 
             <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-5 space-y-4">
               <div className="flex flex-wrap items-baseline gap-3">
-                <span className="font-mono text-3xl font-bold text-[var(--accent)]">
+                <span className="font-mono tabular-nums text-3xl font-bold text-[var(--price)]">
                   {formatTHB(p.sale_price)}
                 </span>
                 {p.compare_at_price && p.compare_at_price > p.sale_price && (
-                  <span className="text-sm text-[var(--text-muted)] line-through font-mono">
+                  <span className="text-sm text-[var(--text-muted)] line-through font-mono tabular-nums">
                     ราคามือหนึ่ง {formatTHB(p.compare_at_price)}
                   </span>
                 )}
@@ -287,25 +331,27 @@ export function ProductDetailClient() {
 
               <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
                 <Package className="w-4 h-4 text-[var(--grade-b)] shrink-0" />
-                <span className={p.stock_qty > 0 ? "text-[#6EE7A2] font-medium" : "text-[#F48387] font-medium"}>
+                <span className={p.stock_qty > 0 ? "text-[var(--grade-a-text)] font-medium" : "text-[var(--danger-text)] font-medium"}>
                   {p.stock_qty > 0 ? `พร้อมส่ง ${p.stock_qty} ชิ้น` : "สินค้าหมดชั่วคราว"}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                <div className="flex items-center rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)]">
+                <div className="flex items-center rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)]">
                   <button
                     type="button"
+                    aria-label={t("ลดจำนวนสินค้า", "Decrease quantity")}
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
-                    className="px-3.5 py-2.5 text-[var(--text)] hover:text-[var(--accent)] font-bold cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text)] hover:text-[var(--primary)] font-bold cursor-pointer"
                   >
                     -
                   </button>
-                  <span className="px-3 font-mono text-sm font-bold">{qty}</span>
+                  <span className="px-3 font-mono tabular-nums text-sm font-bold">{qty}</span>
                   <button
                     type="button"
+                    aria-label={t("เพิ่มจำนวนสินค้า", "Increase quantity")}
                     onClick={() => setQty((q) => Math.min(Math.max(1, p.stock_qty), q + 1))}
-                    className="px-3.5 py-2.5 text-[var(--text)] hover:text-[var(--accent)] font-bold cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text)] hover:text-[var(--primary)] font-bold cursor-pointer"
                   >
                     +
                   </button>
@@ -328,7 +374,7 @@ export function ProductDetailClient() {
                   size="icon-lg"
                   onClick={() => toggleWishlist(p.id)}
                   aria-label="รายการโปรด"
-                  className={isWishlisted ? "border-[var(--danger)] text-[#F48387] cursor-pointer" : "cursor-pointer"}
+                  className={isWishlisted ? "border-[var(--danger)] text-[var(--danger-text)] cursor-pointer" : "cursor-pointer"}
                 >
                   <Heart className={`w-4 h-4 ${isWishlisted ? "fill-current" : ""}`} />
                 </Button>
@@ -339,7 +385,7 @@ export function ProductDetailClient() {
                   size="icon-lg"
                   onClick={() => toggleCompare(p.id)}
                   aria-label="เปรียบเทียบ"
-                  className={isCompared ? "border-[var(--grade-b)] text-[#7DB8EC] cursor-pointer" : "cursor-pointer"}
+                  className={isCompared ? "border-[var(--grade-b)] text-[var(--grade-b-text)] cursor-pointer" : "cursor-pointer"}
                 >
                   <Scale className="w-4 h-4" />
                 </Button>
@@ -357,7 +403,7 @@ export function ProductDetailClient() {
                     <div className="font-semibold text-sm text-[var(--text)]">
                       ผลเทสต์ Lab 32 จุด {p.inspection_score ? `(${p.inspection_score}/100 คะแนน)` : ""}
                     </div>
-                    <div className="font-mono text-xs text-[#6EE7A2]">
+                    <div className="font-mono tabular-nums text-xs text-[var(--grade-a-text)]">
                       {p.qc?.burn_in_hours ? `Burn-in ${p.qc.burn_in_hours} ชม.` : "Burn-in 24 ชม."}
                       {p.qc?.max_temp_c ? ` · อุณหภูมิสูงสุด ${p.qc.max_temp_c}°C` : ""}
                       {p.qc?.time_spy ? ` · Time Spy ${p.qc.time_spy.toLocaleString()} คะแนน` : ""}
@@ -382,7 +428,7 @@ export function ProductDetailClient() {
                             className="rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] px-3 py-2 text-xs flex justify-between gap-2"
                           >
                             <span className="text-[var(--text-muted)] capitalize">{k.replace(/_/g, " ")}</span>
-                            <span className="font-mono font-semibold text-[var(--text)]">
+                            <span className="font-mono tabular-nums font-semibold text-[var(--text)]">
                               {v === null ? "-" : String(v)}
                             </span>
                           </div>
@@ -408,14 +454,14 @@ export function ProductDetailClient() {
               data.specs.map((s) => (
                 <div key={s.id} className="py-3 flex justify-between gap-4">
                   <span className="text-[var(--text-muted)]">{s.spec_label}</span>
-                  <span className="text-[var(--text)] font-mono text-right">{s.spec_value}</span>
+                  <span className="text-[var(--text)] font-mono tabular-nums text-right">{s.spec_value}</span>
                 </div>
               ))
             )}
             {p.shipping && (
               <div className="py-3 flex justify-between gap-4">
                 <span className="text-[var(--text-muted)]">ข้อมูลจัดส่ง (น้ำหนัก / ขนาดกล่อง)</span>
-                <span className="text-[var(--text)] font-mono text-right">
+                <span className="text-[var(--text)] font-mono tabular-nums text-right">
                   {p.shipping.weight_kg} กก. / {p.shipping.dimensions_cm} ซม.
                   {p.shipping.fragile ? " (แพ็กกันกระแทกพิเศษ)" : ""}
                 </span>
@@ -447,7 +493,7 @@ export function ProductDetailClient() {
                 className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] p-4 space-y-1.5"
               >
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1 text-[var(--accent)]">
+                  <div className="flex items-center gap-1 text-[var(--grade-c-text)]">
                     {Array.from({ length: r.rating }).map((_, idx) => (
                       <Star key={idx} className="w-3.5 h-3.5 fill-current" />
                     ))}
@@ -456,42 +502,59 @@ export function ProductDetailClient() {
                 </div>
                 <div className="font-semibold text-sm text-[var(--text)]">{r.title}</div>
                 <p className="text-xs text-[var(--text-muted)]">{r.comment}</p>
-                <div className="text-[11px] text-[#6EE7A2]">{r.reviewer_name} • สั่งซื้อจริง</div>
+                <div className="text-[11px] text-[var(--grade-a-text)]">{r.reviewer_name} • สั่งซื้อจริง</div>
               </div>
             ))}
           </div>
 
           <form onSubmit={submitReview} className="border-t border-[var(--border)] pt-4 space-y-3 max-w-xl">
             <div className="text-sm font-semibold text-[var(--text)]">เขียนรีวิวสินค้านี้</div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-[var(--text-muted)]">คะแนน:</span>
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  type="button"
-                  onClick={() => setRevRating(star)}
-                  className={`cursor-pointer ${star <= revRating ? "text-[var(--accent)]" : "text-[var(--border)]"}`}
-                >
-                  <Star className="w-5 h-5 fill-current" />
-                </button>
-              ))}
+            <fieldset>
+              <legend className="sr-only">ให้คะแนนสินค้า</legend>
+              <div className="flex items-center gap-1">
+                <span className="text-xs text-[var(--text-muted)] mr-1" aria-hidden="true">คะแนน:</span>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    aria-label={`${star} ดาว`}
+                    aria-pressed={revRating === star}
+                    onClick={() => setRevRating(star)}
+                    className={`min-w-[44px] min-h-[44px] inline-flex items-center justify-center cursor-pointer ${star <= revRating ? "text-[var(--grade-c-text)]" : "text-[var(--border)]"}`}
+                  >
+                    <Star className="w-5 h-5 fill-current" />
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <div>
+              <label htmlFor="review-title" className="sr-only">
+                หัวข้อรีวิว
+              </label>
+              <input
+                id="review-title"
+                type="text"
+                required
+                value={revTitle}
+                onChange={(e) => setRevTitle(e.target.value)}
+                placeholder="หัวข้อรีวิว..."
+                className="w-full px-3 py-2 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"
+              />
             </div>
-            <input
-              type="text"
-              required
-              value={revTitle}
-              onChange={(e) => setRevTitle(e.target.value)}
-              placeholder="หัวข้อรีวิว..."
-              className="w-full px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)]"
-            />
-            <textarea
-              required
-              rows={2}
-              value={revComment}
-              onChange={(e) => setRevComment(e.target.value)}
-              placeholder="เล่าประสบการณ์การใช้งาน..."
-              className="w-full px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)]"
-            />
+            <div>
+              <label htmlFor="review-comment" className="sr-only">
+                รายละเอียดรีวิว
+              </label>
+              <textarea
+                id="review-comment"
+                required
+                rows={2}
+                value={revComment}
+                onChange={(e) => setRevComment(e.target.value)}
+                placeholder="เล่าประสบการณ์การใช้งาน..."
+                className="w-full px-3 py-2.5 min-h-[44px] rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm text-[var(--text)] focus:border-[var(--ring)] focus:outline-none"
+              />
+            </div>
             <Button type="submit" variant="outline" disabled={submittingRev} className="cursor-pointer">
               {submittingRev ? "กำลังบันทึก..." : "ส่งรีวิว"}
             </Button>

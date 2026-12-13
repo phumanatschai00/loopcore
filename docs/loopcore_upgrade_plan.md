@@ -9,7 +9,7 @@
 
 | สายงาน | ขอบเขต | สกิลหลัก & เอกสารอ้างอิง | สถานะ |
 | :--- | :--- | :--- | :--- |
-| **สาย A: UI/UX, Motion, A11y, SSR & SEO Upgrade** | ยกระดับภาพลักษณ์, Token System, Gridlines, Motion, Accessibility, ภาพฮาร์ดแวร์จริง, SSR + SEO | `ui-ux-pro-max`, `design-taste-frontend`, `design-motion-principles` + `impeccable`, `unslop`, `gridlines`, `make-interfaces-feel-better`, `a11y-debugging`, `seo` | **กำลังวางแผน (รอบการอนุมัติก่อน Phase 1)** |
+| **สาย A: UI/UX, Motion, A11y, SSR & SEO Upgrade** | ยกระดับภาพลักษณ์, Token System, Gridlines, Motion, Accessibility, ภาพฮาร์ดแวร์จริง, SSR + SEO | `ui-ux-pro-max`, `design-taste-frontend`, `design-motion-principles` + `impeccable`, `unslop`, `gridlines`, `make-interfaces-feel-better`, `a11y-debugging`, `seo` | **เสร็จสมบูรณ์ครบ Phase 1–6 (ผ่าน Full QA & Core Web Vitals Gate)** |
 | **สาย B: ระบบใช้งานจริงจากแผน v3** | ฐานข้อมูล, APIs, Auth & RBAC 6 ระดับ, PC Builder 7 กฎ, Hybrid Trade-in, Checkout 3 ขั้น, Repairs/QC Lab, Legal Compliance | แผน v3 Phases 0–10 (`scripts/verify-phase0-2.mjs` ถึง `verify-phase10.mjs`) | **พัฒนาและผ่าน Verify แล้ว (ต้องคง 100% ห้ามถอยหลัง)** |
 
 ---
