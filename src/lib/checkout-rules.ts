@@ -71,6 +71,13 @@ export function formatSatangThb(satang: number): string {
   })}`;
 }
 
+export function formatInstallmentDisplayTh(schedule: InstallmentSchedule): string {
+  if (schedule.finalSatang !== schedule.regularSatang) {
+    return `งวดละ ${formatSatangThb(schedule.regularSatang)} (งวดสุดท้าย ${formatSatangThb(schedule.finalSatang)})`;
+  }
+  return `งวดละ ${formatSatangThb(schedule.regularSatang)}`;
+}
+
 export type ShippingMethodId = "standard" | "fragile_special" | "bkk_express";
 
 export interface ShippingQuoteItem {
@@ -165,10 +172,12 @@ export function calculateShippingQuote(
       ? "จัดส่งพิเศษกันกระแทกฟรี (คิดจากยอดหลังหักคูปองครบ ฿15,000)"
       : `คำนวณตามน้ำหนักรวม ${totalWeightKg.toFixed(1)} กก. (ฐาน ฿180 + ฿25/กก. ส่วนเกิน 3 กก. • ส่งฟรีเมื่อยอดหลังหักคูปองครบ ฿15,000)`;
 
-  const bkkDescTh = !isBkkMetro
-    ? "รองรับเฉพาะกรุงเทพฯ นนทบุรี ปทุมธานี และสมุทรปราการ (น้ำหนักสูงสุด 15 กก.)"
-    : !withinBkkWeight
-      ? `น้ำหนักรวม ${totalWeightKg.toFixed(1)} กก. เกินพิกัดส่งด่วนสูงสุด 15 กก.`
+  const bkkDescTh = !withinBkkWeight
+    ? !isBkkMetro
+      ? `ไม่สามารถเลือกได้: รองรับเฉพาะ กทม./ปริมณฑล และน้ำหนักรวม ${totalWeightKg.toFixed(1)} กก. เกินพิกัดสูงสุด ${BKK_EXPRESS_MAX_WEIGHT_KG} กก.`
+      : `ไม่สามารถเลือกได้: น้ำหนักรวม ${totalWeightKg.toFixed(1)} กก. เกินพิกัดส่งด่วนสูงสุด ${BKK_EXPRESS_MAX_WEIGHT_KG} กก.`
+    : !isBkkMetro
+      ? "ไม่สามารถเลือกได้: รองรับเฉพาะกรุงเทพฯ นนทบุรี ปทุมธานี และสมุทรปราการ (น้ำหนักสูงสุด 15 กก.)"
       : "แมสเซนเจอร์ส่งถึงมือภายในวัน (กทม./ปริมณฑล • น้ำหนักไม่เกิน 15 กก.)";
 
   return {

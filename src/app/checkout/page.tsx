@@ -36,6 +36,7 @@ import {
   calculateInstallmentSchedule,
   calculateShippingQuote,
   COD_MAX_AMOUNT,
+  formatInstallmentDisplayTh,
   formatSatangThb,
   INSTALLMENT_MIN_AMOUNT,
   type ShippingMethodId,
@@ -1064,9 +1065,20 @@ function CheckoutContent() {
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)]">{opt.descriptionTh}</div>
                       </div>
-                      <span className="font-mono text-sm font-bold text-[var(--grade-a-text)] shrink-0">
-                        {opt.fee === 0 ? "ฟรี" : formatTHB(opt.fee)}
-                      </span>
+                      <div className="text-right shrink-0">
+                        <span
+                          className={`font-mono text-sm font-bold ${
+                            opt.available
+                              ? "text-[var(--grade-a-text)]"
+                              : "text-[var(--text-muted)] line-through"
+                          }`}
+                        >
+                          {opt.fee === 0 ? "ฟรี" : formatTHB(opt.fee)}
+                        </span>
+                        {!opt.available && (
+                          <div className="text-[10px] text-[var(--text-muted)]">ไม่รองรับ</div>
+                        )}
+                      </div>
                     </button>
                   );
                 })}
@@ -1196,17 +1208,14 @@ function CheckoutContent() {
                           })}
                         </div>
                       </div>
-                      <div className="text-[11px] font-mono text-[var(--text-muted)] border-t border-[var(--border)] pt-2">
-                        ตารางผ่อน {selectedInstallmentSchedule.months} งวด: งวดที่ 1–
-                        {selectedInstallmentSchedule.months - 1} ชำระ{" "}
-                        <span className="text-[var(--text)] font-semibold">
-                          {formatSatangThb(selectedInstallmentSchedule.regularSatang)}
-                        </span>
-                        /งวด • งวดสุดท้าย{" "}
-                        <span className="text-[var(--text)] font-semibold">
-                          {formatSatangThb(selectedInstallmentSchedule.finalSatang)}
-                        </span>{" "}
-                        (รวมตรงกับ {formatSatangThb(selectedInstallmentSchedule.totalSatang)})
+                      <div className="text-[11px] font-mono text-[var(--text-muted)] border-t border-[var(--border)] pt-2 space-y-1">
+                        <div className="text-xs font-semibold text-[var(--text)]">
+                          ผ่อน 0% {selectedInstallmentSchedule.months} เดือน:{" "}
+                          {formatInstallmentDisplayTh(selectedInstallmentSchedule)}
+                        </div>
+                        <div>
+                          รวมสุทธิ {formatSatangThb(selectedInstallmentSchedule.totalSatang)}
+                        </div>
                       </div>
                     </div>
                   )}

@@ -46,8 +46,46 @@ export interface AddonBreakdown {
   totalAddonFee: number;
   estimatedShipDateIso: string;
   estimatedShipLeadDays: number;
+  afterCutoff: boolean;
+  cutoffTimeBkk: string;
   estimatedShipLabelTh: string;
   summaryLinesTh: string[];
+}
+
+export interface ShipScheduleConfig {
+  /** Daily cutoff time in HH:mm (Asia/Bangkok, default "15:00") */
+  cutoffTimeBkk?: string;
+  /** Closed weekdays in Asia/Bangkok (0=Sunday .. 6=Saturday, default [0]) */
+  closedWeekdays?: number[];
+  /** Explicit store holiday dates in YYYY-MM-DD (Asia/Bangkok) */
+  holidayDates?: string[];
+}
+
+export const DEFAULT_SHIP_SCHEDULE_CONFIG: Required<ShipScheduleConfig> = {
+  cutoffTimeBkk: "15:00",
+  closedWeekdays: [0],
+  holidayDates: ["2026-12-31", "2027-01-01"],
+};
+
+function parseCutoffMinutes(cutoffTimeBkk: string): {
+  label: string;
+  totalMinutes: number;
+} {
+  const m = /^(\d{1,2}):(\d{2})$/.exec((cutoffTimeBkk || "").trim());
+  if (!m) return { label: "15:00", totalMinutes: 15 * 60 };
+  const hh = Math.min(23, Math.max(0, Number(m[1])));
+  const mm = Math.min(59, Math.max(0, Number(m[2])));
+  return {
+    label: `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`,
+    totalMinutes: hh * 60 + mm,
+  };
+}
+
+function toBkkYmd(d: Date): string {
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 export function countCoreAssemblyParts(
@@ -62,29 +100,79 @@ export function countCoreAssemblyParts(
 
 export function calculateEstimatedShipDate(
   addons: BuilderAddonsState,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  scheduleConfig?: ShipScheduleConfig
 ): {
   estimatedShipDateIso: string;
   estimatedShipLeadDays: number;
+  afterCutoff: boolean;
+  cutoffTimeBkk: string;
   estimatedShipLabelTh: string;
 } {
-  const estimatedShipLeadDays = addons.assembly ? 2 : 1;
-  const shipDate = new Date(referenceDate.getTime() + estimatedShipLeadDays * 86_400_000);
-  const estimatedShipDateIso = shipDate.toISOString().slice(0, 10);
+  const cutoffParsed = parseCutoffMinutes(
+    scheduleConfig?.cutoffTimeBkk ?? DEFAULT_SHIP_SCHEDULE_CONFIG.cutoffTimeBkk
+  );
+  const closedWeekdays =
+    scheduleConfig?.closedWeekdays ?? DEFAULT_SHIP_SCHEDULE_CONFIG.closedWeekdays;
+  const holidaySet = new Set(
+    scheduleConfig?.holidayDates ?? DEFAULT_SHIP_SCHEDULE_CONFIG.holidayDates
+  );
+
+  // Shift referenceDate by +7h so UTC getters represent Asia/Bangkok wall-clock time
+  const bkkWall = new Date(referenceDate.getTime() + 7 * 3600_000);
+  const nowMinutes =
+    bkkWall.getUTCHours() * 60 +
+    bkkWall.getUTCMinutes() +
+    bkkWall.getUTCSeconds() / 60;
+  const afterCutoff = nowMinutes > cutoffParsed.totalMinutes;
+
+  // Use 12:00 Bangkok (05:00 UTC) so Intl.DateTimeFormat(..., timeZone: "Asia/Bangkok") is always exact
+  const todayNoonUtc = new Date(
+    Date.UTC(bkkWall.getUTCFullYear(), bkkWall.getUTCMonth(), bkkWall.getUTCDate(), 5, 0, 0)
+  );
+  const cursor = new Date(todayNoonUtc.getTime());
+
+  const isStoreHoliday = (d: Date) => {
+    const bkkDay = new Date(d.getTime() + 7 * 3600_000);
+    return closedWeekdays.includes(bkkDay.getUTCDay()) || holidaySet.has(toBkkYmd(bkkDay));
+  };
+
+  if (afterCutoff) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  while (isStoreHoliday(cursor)) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+
+  const requiredBusinessDays = addons.assembly ? 2 : 1;
+  for (let i = 0; i < requiredBusinessDays; i++) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    while (isStoreHoliday(cursor)) {
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+  }
+
+  const cursorBkk = new Date(cursor.getTime() + 7 * 3600_000);
+  const estimatedShipDateIso = toBkkYmd(cursorBkk);
+  const estimatedShipLeadDays = Math.round(
+    (cursor.getTime() - todayNoonUtc.getTime()) / 86_400_000
+  );
   const dateTh = new Intl.DateTimeFormat("th-TH", {
     day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "Asia/Bangkok",
-  }).format(shipDate);
+  }).format(cursor);
 
   const estimatedShipLabelTh = addons.assembly
-    ? `คาดว่าจะจัดส่งวันที่ ${dateTh} (รวมเวลาประกอบ จัดสาย และ Stress Test 24 ชม. แล้ว)`
-    : `คาดว่าจะจัดส่งแยกชิ้นวันที่ ${dateTh} (ไม่รวมประกอบและ Stress Test 24 ชม.)`;
+    ? `คาดว่าจะจัดส่งวันที่ ${dateTh} (รวมเวลาประกอบ จัดสาย และ Stress Test 24 ชม. แล้ว • ตัดรอบ ${cutoffParsed.label} น. ไม่นับวันหยุดร้าน)`
+    : `คาดว่าจะจัดส่งแยกชิ้นวันที่ ${dateTh} (ตัดรอบ ${cutoffParsed.label} น. ไม่นับวันหยุดร้าน)`;
 
   return {
     estimatedShipDateIso,
     estimatedShipLeadDays,
+    afterCutoff,
+    cutoffTimeBkk: cutoffParsed.label,
     estimatedShipLabelTh,
   };
 }
@@ -92,7 +180,8 @@ export function calculateEstimatedShipDate(
 export function calculateBuilderAddons(
   addons: BuilderAddonsState,
   selectedOrCoreCount: number | Partial<Record<BuilderSlotKey, PcPartItem | null | undefined>>,
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  scheduleConfig?: ShipScheduleConfig
 ): AddonBreakdown {
   const corePartCount =
     typeof selectedOrCoreCount === "number"
@@ -105,7 +194,7 @@ export function calculateBuilderAddons(
       : BUILDER_ADDON_PRICING.assemblyBaseFee
     : 0;
   const windowsFee = addons.windows ? BUILDER_ADDON_PRICING.windowsFee : 0;
-  const shipEstimate = calculateEstimatedShipDate(addons, referenceDate);
+  const shipEstimate = calculateEstimatedShipDate(addons, referenceDate, scheduleConfig);
 
   const summaryLinesTh: string[] = [];
   if (addons.assembly) {
@@ -133,6 +222,8 @@ export function calculateBuilderAddons(
     totalAddonFee: assemblyFee + windowsFee,
     estimatedShipDateIso: shipEstimate.estimatedShipDateIso,
     estimatedShipLeadDays: shipEstimate.estimatedShipLeadDays,
+    afterCutoff: shipEstimate.afterCutoff,
+    cutoffTimeBkk: shipEstimate.cutoffTimeBkk,
     estimatedShipLabelTh: shipEstimate.estimatedShipLabelTh,
     summaryLinesTh,
   };

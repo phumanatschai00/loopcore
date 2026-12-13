@@ -52,6 +52,7 @@ import {
   calculateBuilderAddons,
   decodeBuildShareParams,
   DEFAULT_BUILDER_ADDONS,
+  DEFAULT_SHIP_SCHEDULE_CONFIG,
   encodeBuildShareParams,
   evaluateCandidateForSlot,
   findCertifiedSavings,
@@ -59,6 +60,7 @@ import {
   generateRecommendedBuild,
   type BuilderAddonsState,
   type BuilderUseCase,
+  type ShipScheduleConfig,
 } from "@/lib/pc-builder-advisor";
 
 const SLOTS: Array<{
@@ -362,6 +364,36 @@ export function PcBuilderClient({
   const [hideIncompatible, setHideIncompatible] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [shipScheduleConfig, setShipScheduleConfig] = useState<ShipScheduleConfig>(
+    DEFAULT_SHIP_SCHEDULE_CONFIG
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/store-config")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d?.shippingConfig) return;
+        const sc = d.shippingConfig as {
+          cutoff_time?: string;
+          closed_weekdays?: number[];
+          holidays?: string[];
+        };
+        setShipScheduleConfig({
+          cutoffTimeBkk: sc.cutoff_time || DEFAULT_SHIP_SCHEDULE_CONFIG.cutoffTimeBkk,
+          closedWeekdays: Array.isArray(sc.closed_weekdays)
+            ? sc.closed_weekdays
+            : DEFAULT_SHIP_SCHEDULE_CONFIG.closedWeekdays,
+          holidayDates: Array.isArray(sc.holidays)
+            ? sc.holidays
+            : DEFAULT_SHIP_SCHEDULE_CONFIG.holidayDates,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const sbCode = (initialSharedBuild as SharedBuildPayload | null)?.share_code;
@@ -430,8 +462,8 @@ export function PcBuilderClient({
 
   const report = useMemo(() => evaluatePcCompatibility(selected), [selected]);
   const addonCalc = useMemo(
-    () => calculateBuilderAddons(addons, selected),
-    [addons, selected]
+    () => calculateBuilderAddons(addons, selected, undefined, shipScheduleConfig),
+    [addons, selected, shipScheduleConfig]
   );
   const grandTotal = report.totalPrice + addonCalc.totalAddonFee;
 

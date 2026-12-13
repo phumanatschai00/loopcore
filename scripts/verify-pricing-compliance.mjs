@@ -3,10 +3,12 @@ import { Pool } from "pg";
 import {
   calculateInstallmentSchedule,
   calculateShippingQuote,
+  formatInstallmentDisplayTh,
   formatSatangThb,
 } from "../src/lib/checkout-rules.ts";
 import {
   calculateBuilderAddons,
+  calculateEstimatedShipDate,
   WINDOWS_INSTALL_LABEL_TH,
 } from "../src/lib/pc-builder-advisor.ts";
 
@@ -57,6 +59,10 @@ async function run() {
   );
   assert.equal(formatSatangThb(s1.regularSatang), "฿3,333.33");
   assert.equal(formatSatangThb(s1.finalSatang), "฿3,333.34");
+  assert.equal(
+    formatInstallmentDisplayTh(s1),
+    "งวดละ ฿3,333.33 (งวดสุดท้าย ฿3,333.34)"
+  );
 
   const s2 = calculateInstallmentSchedule(10001, 6);
   assert.equal(s2.totalSatang, 1000100);
@@ -77,7 +83,8 @@ async function run() {
     s3.scheduleSatang.reduce((a, b) => a + b, 0),
     s3.totalSatang
   );
-  console.log("  Passed: 10000/3, 10001/6, 3000/10 satang-exact installment schedules.");
+  assert.equal(formatInstallmentDisplayTh(s3), "งวดละ ฿300");
+  console.log("  Passed: 10000/3, 10001/6, 3000/10 satang-exact installment schedules & display format.");
 
   console.log("\n=== 2. ITEM 2: FRAGILE WEIGHT, MANDATORY CATEGORIES, BKK MAX WEIGHT, POST-COUPON FREE ===");
   // Fragile weight-based fee: 6kg -> 180 + (6 - 3) * 25 = 255
@@ -119,7 +126,10 @@ async function run() {
     20000,
     "กรุงเทพมหานคร"
   );
-  assert.equal(qBkkOver.options.find((o) => o.id === "bkk_express")?.available, false);
+  const bkkOverOpt = qBkkOver.options.find((o) => o.id === "bkk_express");
+  assert.equal(qBkkOver.options.length, 3, "BKK Express > 15kg must remain visible in options");
+  assert.equal(bkkOverOpt?.available, false);
+  assert.ok(bkkOverOpt?.descriptionTh.includes("15 กก."), "Disabled BKK Express must state 15 kg reason");
 
   // Post-coupon free shipping threshold: 3200 - 500 coupon = 2700 < 3000 -> NOT free (120)
   const qPostCouponPaid = calculateShippingQuote(
@@ -149,7 +159,7 @@ async function run() {
       cooling: mockPart("cooling"),
       monitor: mockPart("monitor"),
     },
-    new Date("2026-12-13T03:00:00.000Z")
+    new Date("2026-12-14T03:00:00.000Z")
   );
   assert.equal(mixedSix.corePartCount, 3);
   assert.equal(mixedSix.assemblyFree, false);
@@ -160,6 +170,30 @@ async function run() {
     mixedSix.summaryLinesTh.some((l) => l.includes(WINDOWS_INSTALL_LABEL_TH)),
     "Missing updated Windows customer-license copy"
   );
+
+  // Cutoff 15:00 Asia/Bangkok & store holiday skipping tests
+  const beforeCutoff = calculateEstimatedShipDate(
+    { assembly: true, windows: false, tradeIn: false },
+    new Date("2026-12-14T07:30:00.000Z"), // Mon 14 Dec 14:30 BKK (before 15:00)
+    { cutoffTimeBkk: "15:00", closedWeekdays: [0], holidayDates: [] }
+  );
+  assert.equal(beforeCutoff.afterCutoff, false);
+  assert.equal(beforeCutoff.estimatedShipDateIso, "2026-12-16");
+
+  const afterCutoff = calculateEstimatedShipDate(
+    { assembly: true, windows: false, tradeIn: false },
+    new Date("2026-12-14T08:30:00.000Z"), // Mon 14 Dec 15:30 BKK (after 15:00 -> counts from Tue 15 Dec)
+    { cutoffTimeBkk: "15:00", closedWeekdays: [0], holidayDates: [] }
+  );
+  assert.equal(afterCutoff.afterCutoff, true);
+  assert.equal(afterCutoff.estimatedShipDateIso, "2026-12-17");
+
+  const skipHoliday = calculateEstimatedShipDate(
+    { assembly: true, windows: false, tradeIn: false },
+    new Date("2026-12-14T07:30:00.000Z"), // Mon 14 Dec 14:30 BKK, Wed 16 Dec is store holiday -> ships Thu 17 Dec
+    { cutoffTimeBkk: "15:00", closedWeekdays: [0], holidayDates: ["2026-12-16"] }
+  );
+  assert.equal(skipHoliday.estimatedShipDateIso, "2026-12-17");
 
   // All 6 core parts -> FREE assembly
   const coreSix = calculateBuilderAddons(

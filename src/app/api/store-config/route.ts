@@ -30,10 +30,14 @@ export async function GET() {
         ...PAYMENT_ACCOUNT_DEFAULTS,
         ...(map.payment_accounts || {}),
       },
-      shippingConfig: map.shipping_config || {
+      shippingConfig: {
         standard_fee: 120,
         free_shipping_threshold: 3000,
         express_fee: 250,
+        cutoff_time: "15:00",
+        closed_weekdays: [0],
+        holidays: ["2026-12-31", "2027-01-01"],
+        ...(map.shipping_config || {}),
       },
       checkoutPolicy: {
         allow_coupon_with_installment_0: allowCouponWithInstallment0,
