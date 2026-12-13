@@ -89,7 +89,24 @@ async function run() {
   const memberCookie = await loginAs("member@loopcore.th", "Loop@2026!");
   const adminCookie = await loginAs("admin@loopcore.th", "Loop@2026!");
 
-  console.log("\n=== 4. TRADE-IN HYBRID FLOW (P0 KYC/PDPA, BASE PRICE, COUNTER-OFFER, PAYOUT) ===");
+  const pool = new Pool({ connectionString: DATABASE_URL });
+  const createdTradeInIds = [];
+  const createdRepairIds = [];
+  const createdClaimIds = [];
+  let initialCredit = 0;
+
+  const memberCreditRow = await pool.query(
+    `SELECT c.id, c.trade_in_credit::float8 AS credit
+     FROM customers c
+     JOIN users u ON u.id = c.user_id
+     WHERE u.email = 'member@loopcore.th'
+     LIMIT 1`
+  );
+  const memberCustId = memberCreditRow.rows[0]?.id;
+  initialCredit = Number(memberCreditRow.rows[0]?.credit ?? 0);
+
+  try {
+    console.log("\n=== 4. TRADE-IN HYBRID FLOW (P0 KYC/PDPA, BASE PRICE, COUNTER-OFFER, PAYOUT) ===");
   const tiGetRes = await fetch(`${BASE}/api/trade-ins`, { headers: { Cookie: memberCookie } });
   assert.equal(tiGetRes.status, 200);
   const tiGetJson = await tiGetRes.json();
@@ -138,7 +155,7 @@ async function run() {
   // Valid submission #1 -> Admin counter-offer -> Customer declines & requests return
   const validSub1 = await fetch(`${BASE}/api/trade-ins`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: memberCookie },
+    headers: { "Content-Type": "application/json", Cookie: memberCookie, "x-loopcore-test": "1" },
     body: JSON.stringify({
       catalogId: tiGetJson.catalog[0].id,
       deviceCategory: "GPU",
@@ -161,6 +178,8 @@ async function run() {
   const sub1Json = await validSub1.json();
   const tiId1 = sub1Json.tradeIn.id;
   const tiReq1 = sub1Json.tradeIn.request_number;
+  createdTradeInIds.push(tiId1);
+  assert.ok(tiReq1.startsWith("TI-TEST-"), `Expected TI-TEST- prefix, got ${tiReq1}`);
   assert.equal(sub1Json.tradeIn.kyc_national_id_masked, "1-XXXX-XXXXX-X5-0");
   assert.equal("kyc_national_id_encrypted" in sub1Json.tradeIn, false, "Must not leak encrypted national ID");
   assert.equal("kyc_national_id_hmac" in sub1Json.tradeIn, false, "Must not leak national ID HMAC");
@@ -200,7 +219,7 @@ async function run() {
   // Valid submission #2 -> Admin appraise -> Customer accepts -> Complete payout (+store credit)
   const validSub2 = await fetch(`${BASE}/api/trade-ins`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: memberCookie },
+    headers: { "Content-Type": "application/json", Cookie: memberCookie, "x-loopcore-test": "1" },
     body: JSON.stringify({
       catalogId: tiGetJson.catalog[0].id,
       deviceCategory: "GPU",
@@ -220,6 +239,11 @@ async function run() {
   assert.equal(validSub2.status, 200);
   const sub2Json = await validSub2.json();
   const tiId2 = sub2Json.tradeIn.id;
+  createdTradeInIds.push(tiId2);
+  assert.ok(
+    sub2Json.tradeIn.request_number.startsWith("TI-TEST-"),
+    `Expected TI-TEST- prefix, got ${sub2Json.tradeIn.request_number}`
+  );
 
   const adminQuote2 = await fetch(`${BASE}/api/admin/trade-ins`, {
     method: "PATCH",
@@ -264,6 +288,7 @@ async function run() {
   });
   assert.equal(biosRes.status, 200, "BIOS flash repair booking failed");
   const biosJson = await biosRes.json();
+  createdRepairIds.push(biosJson.repair.id);
   const biosRepairCode = biosJson.repair.repair_code;
 
   // Lookup official, shop, and unregistered warranty routing
@@ -284,6 +309,7 @@ async function run() {
   });
   assert.equal(claimCreate.status, 200);
   const claimJson = await claimCreate.json();
+  createdClaimIds.push(claimJson.claim.id);
   assert.equal(claimJson.routing.route, "manufacturer_center");
   const createdClaimCode = claimJson.claim.claim_code;
 
@@ -317,21 +343,35 @@ async function run() {
   }
 
   console.log("\n=== 7. EMAIL & LINE AUDIT LOGS CHECK + LIVE PAGES HTTP 200 ===");
-  const pool = new Pool({ connectionString: DATABASE_URL });
-  try {
-    const emailCnt = await pool.query("SELECT COUNT(*)::int AS cnt FROM email_notification_logs");
-    const lineCnt = await pool.query("SELECT COUNT(*)::int AS cnt FROM line_notification_logs");
-    assert.ok(emailCnt.rows[0].cnt > 0, "email_notification_logs is empty");
-    assert.ok(lineCnt.rows[0].cnt > 0, "line_notification_logs is empty");
-    console.log(`  Verified logs: email=${emailCnt.rows[0].cnt}, line=${lineCnt.rows[0].cnt}`);
-  } finally {
-    await pool.end();
-  }
+  const emailCnt = await pool.query("SELECT COUNT(*)::int AS cnt FROM email_notification_logs");
+  const lineCnt = await pool.query("SELECT COUNT(*)::int AS cnt FROM line_notification_logs");
+  assert.ok(emailCnt.rows[0].cnt > 0, "email_notification_logs is empty");
+  assert.ok(lineCnt.rows[0].cnt > 0, "line_notification_logs is empty");
+  console.log(`  Verified logs: email=${emailCnt.rows[0].cnt}, line=${lineCnt.rows[0].cnt}`);
 
   for (const route of ["/trade-in", "/services", `/services?q=${createdClaimCode}`]) {
     const r = await fetch(`${BASE}${route}`);
     assert.equal(r.status, 200, `Route ${route} returned ${r.status}`);
     console.log(`  ${route.padEnd(36)} -> HTTP ${r.status}`);
+  }
+  } finally {
+    const allEntityIds = [...createdTradeInIds, ...createdRepairIds, ...createdClaimIds];
+    if (allEntityIds.length > 0) {
+      await pool.query("DELETE FROM work_status_history WHERE entity_id = ANY($1::uuid[])", [allEntityIds]);
+    }
+    if (createdTradeInIds.length > 0) {
+      await pool.query("DELETE FROM trade_ins WHERE id = ANY($1::uuid[])", [createdTradeInIds]);
+    }
+    if (createdRepairIds.length > 0) {
+      await pool.query("DELETE FROM repairs WHERE id = ANY($1::uuid[])", [createdRepairIds]);
+    }
+    if (createdClaimIds.length > 0) {
+      await pool.query("DELETE FROM warranty_claims WHERE id = ANY($1::uuid[])", [createdClaimIds]);
+    }
+    if (memberCustId) {
+      await pool.query("UPDATE customers SET trade_in_credit = $1 WHERE id = $2", [initialCredit, memberCustId]);
+    }
+    await pool.end();
   }
 
   console.log("\nALL PHASES 7-8 VERIFICATION CHECKS PASSED!");

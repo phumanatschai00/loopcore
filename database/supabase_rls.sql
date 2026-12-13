@@ -82,11 +82,21 @@ GRANT SELECT (
   return_requested, counter_offer_reason, created_at, updated_at
 ) ON TABLE trade_ins TO authenticated;
 
--- Admin-only Storage Bucket policies for KYC ID documents & Payment Slips
+-- Storage Bucket policies for KYC ID documents & Payment Slips
 DROP POLICY IF EXISTS "Admins only read KYC and slips storage" ON storage.objects;
-CREATE POLICY "Admins only read KYC and slips storage"
+DROP POLICY IF EXISTS "Staff manage KYC storage" ON storage.objects;
+DROP POLICY IF EXISTS "Payment staff read slips storage" ON storage.objects;
+
+CREATE POLICY "Staff manage KYC storage"
   ON storage.objects FOR SELECT
   USING (
-    bucket_id IN ('kyc', 'slips')
-    AND public.current_loopcore_role() IN ('super_admin', 'admin')
+    bucket_id = 'kyc'
+    AND public.current_loopcore_role() IN ('super_admin', 'admin', 'sales')
+  );
+
+CREATE POLICY "Payment staff read slips storage"
+  ON storage.objects FOR SELECT
+  USING (
+    bucket_id = 'slips'
+    AND public.current_loopcore_role() IN ('super_admin', 'admin', 'sales')
   );

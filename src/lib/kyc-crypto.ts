@@ -68,7 +68,9 @@ export function validateKycCryptoAtStartup(
     return true;
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown KYC crypto config error";
-    console.error(`[KYC_CRYPTO_STARTUP_ERROR] ${msg} (Trade-in KYC will fail closed)`);
+    console.error(
+      `[KYC_CRYPTO_STARTUP_ERROR] ${msg} — KYC endpoints will return HTTP 503 while storefront remains available`
+    );
     return false;
   }
 }

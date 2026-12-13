@@ -100,6 +100,12 @@ interface OrderReceipt {
     warranty_days: number;
     serial_number?: string;
   }>;
+  payments?: Array<{
+    payment_method: string;
+    slip_image_url: string | null;
+    transfer_reference: string | null;
+    status: string;
+  }>;
 }
 
 function CheckoutContent() {
@@ -563,6 +569,27 @@ function CheckoutContent() {
               <div className="text-sm font-semibold text-[var(--grade-a-text)]">Payment: {o.payment_status}</div>
             </div>
           </div>
+
+          {receipt.payments?.[0]?.slip_image_url && (
+            <div className="rounded-[var(--radius-card)] bg-[var(--bg)] p-4 border border-[var(--border)] flex flex-wrap items-center gap-4">
+              <Image
+                src={
+                  guestToken
+                    ? `${receipt.payments[0].slip_image_url}?token=${encodeURIComponent(guestToken)}`
+                    : receipt.payments[0].slip_image_url
+                }
+                alt="สลิปโอนเงินที่แนบ"
+                width={140}
+                height={140}
+                unoptimized
+                className="max-h-36 w-auto rounded-[var(--radius-btn)] border border-[var(--border)] object-contain"
+              />
+              <div className="text-xs text-[var(--text-muted)] space-y-1">
+                <div className="font-semibold text-[var(--text)]">หลักฐานสลิปการโอนเงิน</div>
+                <div>เลขอ้างอิง: {receipt.payments[0].transfer_reference || "-"}</div>
+              </div>
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -1235,6 +1262,21 @@ function CheckoutContent() {
                           <input type="file" accept="image/*" onChange={handleSlipUpload} className="hidden" />
                         </label>
                       </div>
+                      {slipImageUrl && (
+                        <div className="rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] p-3 flex items-center gap-3">
+                          <Image
+                            src={slipImageUrl}
+                            alt="ตัวอย่างสลิปโอนเงิน"
+                            width={112}
+                            height={112}
+                            unoptimized
+                            className="max-h-28 w-auto rounded-[var(--radius-btn)] border border-[var(--border)] object-contain"
+                          />
+                          <div className="text-xs text-[var(--text-muted)]">
+                            ตัวอย่างสลิปที่แนบไว้สำหรับตรวจสอบการชำระเงิน
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </>

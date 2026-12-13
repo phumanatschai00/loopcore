@@ -202,7 +202,8 @@ export async function POST(req: NextRequest) {
       bonusPercent,
     });
 
-    const requestNumber = generateCode("TI");
+    const isTestRun = req.headers.get("x-loopcore-test") === "1";
+    const requestNumber = generateCode(isTestRun ? "TI-TEST" : "TI");
 
     const tradeIn = await withTransaction(async (client) => {
       const tiRes = await client.query(

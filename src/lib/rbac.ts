@@ -92,3 +92,39 @@ export function canAccessAdminPath(
   }
   return (permissions ?? []).includes(matched.permission);
 }
+
+export const PAYMENT_VERIFICATION_ROLES: readonly RbacRoleCode[] = [
+  "super_admin",
+  "admin",
+  "sales",
+] as const;
+
+export const TRADE_IN_KYC_FILE_ROLES: readonly RbacRoleCode[] = [
+  "super_admin",
+  "admin",
+  "sales",
+] as const;
+
+export function canVerifyPaymentSlip(
+  roleCode: string | null | undefined,
+  permissions: string[] | null | undefined
+): boolean {
+  if (!roleCode) return false;
+  if (roleCode === "super_admin") return true;
+  return (
+    (PAYMENT_VERIFICATION_ROLES as readonly string[]).includes(roleCode) &&
+    (permissions ?? []).includes("orders.manage")
+  );
+}
+
+export function canViewTradeInKycFile(
+  roleCode: string | null | undefined,
+  permissions: string[] | null | undefined
+): boolean {
+  if (!roleCode) return false;
+  if (roleCode === "super_admin") return true;
+  return (
+    (TRADE_IN_KYC_FILE_ROLES as readonly string[]).includes(roleCode) &&
+    (permissions ?? []).includes("trade_ins.manage")
+  );
+}

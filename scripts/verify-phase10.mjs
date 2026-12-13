@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { Pool } from "pg";
 
 const BASE = "http://localhost:3000";
+const DATABASE_URL =
+  process.env.DATABASE_URL ||
+  "postgresql://loopcore:loopcore_dev_pass@127.0.0.1:5433/loopcore";
 
 async function loginAs(email, password) {
   const res = await fetch(`${BASE}/api/auth/login`, {
@@ -99,153 +103,219 @@ async function run() {
   const clrGpu = bySku("LC-GPU-3060-CLR");
   assert.ok(newCpu && certGpu && clrGpu, "Missing test SKUs");
 
-  // Flow 1: Buy New Product (Guest Checkout)
-  const f1 = await fetch(`${BASE}/api/orders`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      items: [{ productId: newCpu.id, quantity: 1 }],
-      isGuest: true,
-      guestEmail: "e2e-new@loopcore.th",
-      guestPhone: "0891112222",
-      shippingMethod: "standard",
-      paymentMethod: "promptpay_qr",
-      pdpaConsentAccepted: true,
-      shippingAddress: {
-        recipient_name: "E2E New",
-        phone: "0891112222",
-        address_line: "123/4",
-        district: "จตุจักร",
-        province: "กรุงเทพมหานคร",
-        postal_code: "10900",
-      },
-    }),
-  });
-  assert.equal(f1.status, 200, "E2E Flow 1 (Buy New) failed");
+  const pool = new Pool({ connectionString: DATABASE_URL });
+  const createdOrderIds = [];
+  const restoredProducts = [];
+  const createdBuildIds = [];
+  const createdTradeInIds = [];
+  const createdClaimIds = [];
+  const createdRepairIds = [];
+  let usedCertified7Coupon = false;
 
-  // Flow 2: Buy LOOP Certified with CERTIFIED7 coupon
-  const f2 = await fetch(`${BASE}/api/orders`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: memberCookie },
-    body: JSON.stringify({
-      items: [{ productId: certGpu.id, quantity: 1 }],
-      couponCode: "CERTIFIED7",
-      shippingMethod: "standard",
-      paymentMethod: "promptpay_qr",
-      pdpaConsentAccepted: true,
-      shippingAddress: {
-        recipient_name: "Member Test",
-        phone: "0895551234",
-        address_line: "88/24",
-        district: "จตุจักร",
-        province: "กรุงเทพมหานคร",
-        postal_code: "10900",
-      },
-    }),
-  });
-  assert.equal(f2.status, 200, "E2E Flow 2 (Buy Certified) failed");
+  try {
+    // Flow 1: Buy New Product (Guest Checkout)
+    const f1 = await fetch(`${BASE}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: [{ productId: newCpu.id, quantity: 1 }],
+        isGuest: true,
+        guestEmail: "e2e-new@loopcore.th",
+        guestPhone: "0891112222",
+        shippingMethod: "standard",
+        paymentMethod: "promptpay_qr",
+        pdpaConsentAccepted: true,
+        shippingAddress: {
+          recipient_name: "E2E New",
+          phone: "0891112222",
+          address_line: "123/4",
+          district: "จตุจักร",
+          province: "กรุงเทพมหานคร",
+          postal_code: "10900",
+        },
+      }),
+    });
+    assert.equal(f1.status, 200, "E2E Flow 1 (Buy New) failed");
+    const f1Json = await f1.json();
+    createdOrderIds.push(f1Json.order.id);
+    restoredProducts.push(newCpu.id);
 
-  // Flow 3: Buy Clearance (blocked without consent, succeeds with consent)
-  const f3Blocked = await fetch(`${BASE}/api/orders`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: memberCookie },
-    body: JSON.stringify({
-      items: [{ productId: clrGpu.id, quantity: 1 }],
-      clearanceConsentAccepted: false,
-      pdpaConsentAccepted: true,
-      paymentMethod: "promptpay_qr",
-      shippingAddress: {
-        recipient_name: "Member Test",
-        phone: "0895551234",
-        address_line: "88/24",
-        district: "จตุจักร",
-        province: "กรุงเทพมหานคร",
-        postal_code: "10900",
-      },
-    }),
-  });
-  assert.equal(f3Blocked.status, 400, "Clearance must require consent");
+    // Flow 2: Buy LOOP Certified with CERTIFIED7 coupon
+    const f2 = await fetch(`${BASE}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: memberCookie },
+      body: JSON.stringify({
+        items: [{ productId: certGpu.id, quantity: 1 }],
+        couponCode: "CERTIFIED7",
+        shippingMethod: "standard",
+        paymentMethod: "promptpay_qr",
+        pdpaConsentAccepted: true,
+        shippingAddress: {
+          recipient_name: "Member Test",
+          phone: "0895551234",
+          address_line: "88/24",
+          district: "จตุจักร",
+          province: "กรุงเทพมหานคร",
+          postal_code: "10900",
+        },
+      }),
+    });
+    assert.equal(f2.status, 200, "E2E Flow 2 (Buy Certified) failed");
+    const f2Json = await f2.json();
+    createdOrderIds.push(f2Json.order.id);
+    restoredProducts.push(certGpu.id);
+    usedCertified7Coupon = true;
 
-  const f3Ok = await fetch(`${BASE}/api/orders`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: memberCookie },
-    body: JSON.stringify({
-      items: [{ productId: clrGpu.id, quantity: 1 }],
-      clearanceConsentAccepted: true,
-      pdpaConsentAccepted: true,
-      paymentMethod: "promptpay_qr",
-      shippingAddress: {
-        recipient_name: "Member Test",
-        phone: "0895551234",
-        address_line: "88/24",
-        district: "จตุจักร",
-        province: "กรุงเทพมหานคร",
-        postal_code: "10900",
-      },
-    }),
-  });
-  assert.equal(f3Ok.status, 200, "E2E Flow 3 (Buy Clearance) failed");
+    // Flow 3: Buy Clearance (blocked without consent, succeeds with consent)
+    const f3Blocked = await fetch(`${BASE}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: memberCookie },
+      body: JSON.stringify({
+        items: [{ productId: clrGpu.id, quantity: 1 }],
+        clearanceConsentAccepted: false,
+        pdpaConsentAccepted: true,
+        paymentMethod: "promptpay_qr",
+        shippingAddress: {
+          recipient_name: "Member Test",
+          phone: "0895551234",
+          address_line: "88/24",
+          district: "จตุจักร",
+          province: "กรุงเทพมหานคร",
+          postal_code: "10900",
+        },
+      }),
+    });
+    assert.equal(f3Blocked.status, 400, "Clearance must require consent");
 
-  // Flow 4: PC Builder share + order
-  const mb = bySku("LC-MB-B650M");
-  const shareRes = await fetch(`${BASE}/api/pc-builds`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: memberCookie },
-    body: JSON.stringify({
-      buildName: "E2E PC Builder",
-      budget: 35000,
-      selectedParts: { cpu: { id: newCpu.id, sku: newCpu.sku }, mainboard: { id: mb.id, sku: mb.sku } },
-      totalPrice: newCpu.sale_price + mb.sale_price,
-      estimatedWattage: 160,
-      action: "share",
-    }),
-  });
-  assert.equal(shareRes.status, 200, "E2E Flow 4 (PC Builder) failed");
+    const f3Ok = await fetch(`${BASE}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: memberCookie },
+      body: JSON.stringify({
+        items: [{ productId: clrGpu.id, quantity: 1 }],
+        clearanceConsentAccepted: true,
+        pdpaConsentAccepted: true,
+        paymentMethod: "promptpay_qr",
+        shippingAddress: {
+          recipient_name: "Member Test",
+          phone: "0895551234",
+          address_line: "88/24",
+          district: "จตุจักร",
+          province: "กรุงเทพมหานคร",
+          postal_code: "10900",
+        },
+      }),
+    });
+    assert.equal(f3Ok.status, 200, "E2E Flow 3 (Buy Clearance) failed");
+    const f3Json = await f3Ok.json();
+    createdOrderIds.push(f3Json.order.id);
+    restoredProducts.push(clrGpu.id);
 
-  // Flow 5: Trade-in Hybrid
-  const tiRes = await fetch(`${BASE}/api/trade-ins`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: memberCookie },
-    body: JSON.stringify({
-      deviceCategory: "GPU",
-      brand: "ASUS",
-      model: "ROG Strix RTX 3080 10GB",
-      specsText: "E2E test unit",
-      conditionRating: "excellent",
-      serialNumber: "SN-E2E-TI-100",
-      kycFullName: "อรรถพล เกมเมอร์",
-      kycNationalId: "1101700203450",
-      kycPhone: "0895551234",
-      pdpaConsentAccepted: true,
-    }),
-  });
-  assert.equal(tiRes.status, 200, "E2E Flow 5 (Trade-in) failed");
+    // Flow 4: PC Builder share + order
+    const mb = bySku("LC-MB-B650M");
+    const shareRes = await fetch(`${BASE}/api/pc-builds`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: memberCookie },
+      body: JSON.stringify({
+        buildName: "E2E PC Builder",
+        budget: 35000,
+        selectedParts: { cpu: { id: newCpu.id, sku: newCpu.sku }, mainboard: { id: mb.id, sku: mb.sku } },
+        totalPrice: newCpu.sale_price + mb.sale_price,
+        estimatedWattage: 160,
+        action: "share",
+      }),
+    });
+    assert.equal(shareRes.status, 200, "E2E Flow 4 (PC Builder) failed");
+    const shareJson = await shareRes.json();
+    if (shareJson.build?.id) createdBuildIds.push(shareJson.build.id);
 
-  // Flow 6: Warranty Claim + Tracking
-  const clRes = await fetch(`${BASE}/api/claims`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: memberCookie },
-    body: JSON.stringify({
-      serialNumber: "LC-GPU-3080-USED-SN1001",
-      issueDescription: "E2E test claim tracking",
-    }),
-  });
-  assert.equal(clRes.status, 200, "E2E Flow 6 (Claim) failed");
+    // Flow 5: Trade-in Hybrid (TI-TEST- prefix)
+    const tiRes = await fetch(`${BASE}/api/trade-ins`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: memberCookie, "x-loopcore-test": "1" },
+      body: JSON.stringify({
+        deviceCategory: "GPU",
+        brand: "ASUS",
+        model: "ROG Strix RTX 3080 10GB",
+        specsText: "E2E test unit",
+        conditionRating: "excellent",
+        serialNumber: "SN-E2E-TI-100",
+        kycFullName: "อรรถพล เกมเมอร์",
+        kycNationalId: "1101700203450",
+        kycPhone: "0895551234",
+        pdpaConsentAccepted: true,
+      }),
+    });
+    assert.equal(tiRes.status, 200, "E2E Flow 5 (Trade-in) failed");
+    const tiJson = await tiRes.json();
+    assert.ok(tiJson.tradeIn.request_number.startsWith("TI-TEST-"), "Expected TI-TEST- prefix");
+    createdTradeInIds.push(tiJson.tradeIn.id);
 
-  // Flow 7: Repair Booking
-  const repRes = await fetch(`${BASE}/api/repairs`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: memberCookie },
-    body: JSON.stringify({
-      serviceType: "bios_flash",
-      deviceDescription: "E2E Mainboard",
-      symptomDescription: "E2E BIOS flash booking",
-      appointmentDate: "2026-12-20",
-      appointmentSlot: "13:00 - 15:00",
-    }),
-  });
-  assert.equal(repRes.status, 200, "E2E Flow 7 (Repair) failed");
-  console.log("  All 7 core E2E flows passed.");
+    // Flow 6: Warranty Claim + Tracking
+    const clRes = await fetch(`${BASE}/api/claims`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: memberCookie },
+      body: JSON.stringify({
+        serialNumber: "LC-GPU-3080-USED-SN1001",
+        issueDescription: "E2E test claim tracking",
+      }),
+    });
+    assert.equal(clRes.status, 200, "E2E Flow 6 (Claim) failed");
+    const clJson = await clRes.json();
+    createdClaimIds.push(clJson.claim.id);
+
+    // Flow 7: Repair Booking
+    const repRes = await fetch(`${BASE}/api/repairs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: memberCookie },
+      body: JSON.stringify({
+        serviceType: "bios_flash",
+        deviceDescription: "E2E Mainboard",
+        symptomDescription: "E2E BIOS flash booking",
+        appointmentDate: "2026-12-20",
+        appointmentSlot: "13:00 - 15:00",
+      }),
+    });
+    assert.equal(repRes.status, 200, "E2E Flow 7 (Repair) failed");
+    const repJson = await repRes.json();
+    createdRepairIds.push(repJson.repair.id);
+    console.log("  All 7 core E2E flows passed.");
+  } finally {
+    if (createdOrderIds.length > 0) {
+      await pool.query(
+        `UPDATE inventory_serials
+         SET status = 'in_stock', order_id = NULL
+         WHERE order_id = ANY($1::uuid[])`,
+        [createdOrderIds]
+      );
+      for (const pid of restoredProducts) {
+        await pool.query(
+          "UPDATE inventory SET quantity_on_hand = quantity_on_hand + 1 WHERE product_id = $1",
+          [pid]
+        );
+      }
+      await pool.query("DELETE FROM orders WHERE id = ANY($1::uuid[])", [createdOrderIds]);
+    }
+    if (usedCertified7Coupon) {
+      await pool.query("UPDATE coupons SET used_count = GREATEST(0, used_count - 1) WHERE code = 'CERTIFIED7'");
+    }
+    if (createdBuildIds.length > 0) {
+      await pool.query("DELETE FROM pc_builds WHERE id = ANY($1::uuid[])", [createdBuildIds]);
+    }
+    const entityIds = [...createdTradeInIds, ...createdClaimIds, ...createdRepairIds];
+    if (entityIds.length > 0) {
+      await pool.query("DELETE FROM work_status_history WHERE entity_id = ANY($1::uuid[])", [entityIds]);
+    }
+    if (createdTradeInIds.length > 0) {
+      await pool.query("DELETE FROM trade_ins WHERE id = ANY($1::uuid[])", [createdTradeInIds]);
+    }
+    if (createdClaimIds.length > 0) {
+      await pool.query("DELETE FROM warranty_claims WHERE id = ANY($1::uuid[])", [createdClaimIds]);
+    }
+    if (createdRepairIds.length > 0) {
+      await pool.query("DELETE FROM repairs WHERE id = ANY($1::uuid[])", [createdRepairIds]);
+    }
+    await pool.end();
+  }
 
   console.log("\n=== 4. SSR LATENCY SMOKE CHECK ===");
   for (const r of ["/", "/shop", "/pc-builder", "/product/rtx-3080-10gb-loop-certified-grade-a"]) {
