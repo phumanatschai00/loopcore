@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -18,6 +18,7 @@ import {
   ExternalLink,
   LogOut,
   ShieldAlert,
+  AlertTriangle,
   ClipboardCheck,
   Menu,
   X,
@@ -28,6 +29,11 @@ import { useApp } from "@/components/providers/AppProvider";
 import { STAFF_ROLES } from "@/lib/auth-shared";
 import { canAccessAdminPath } from "@/lib/rbac";
 import { useFocusTrap } from "@/lib/use-focus-trap";
+import {
+  checkNextYearHolidaysStatus,
+  DEFAULT_SHIP_SCHEDULE_CONFIG,
+  type NextYearHolidaysStatus,
+} from "@/lib/pc-builder-advisor";
 
 const ADMIN_NAV = [
   { href: "/admin/dashboard", labelTh: "ภาพรวมธุรกิจ", labelEn: "Overview", icon: LayoutDashboard, perm: "dashboard.view" },
@@ -49,6 +55,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { lang, toggleLang, t, user, authLoading, refreshAuth } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [holidayStatus, setHolidayStatus] = useState<NextYearHolidaysStatus | null>(null);
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -58,6 +65,32 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     () => setSidebarOpen(false),
     menuButtonRef
   );
+
+  const isStaff = Boolean(user && STAFF_ROLES.includes(user.roleCode));
+
+  useEffect(() => {
+    if (!isStaff) return;
+    let active = true;
+    fetch("/api/store-config")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active) return;
+        const holidays = Array.isArray(d?.shippingConfig?.holidays)
+          ? d.shippingConfig.holidays
+          : DEFAULT_SHIP_SCHEDULE_CONFIG.holidayDates;
+        setHolidayStatus(checkNextYearHolidaysStatus(holidays));
+      })
+      .catch(() => {
+        if (active) {
+          setHolidayStatus(
+            checkNextYearHolidaysStatus(DEFAULT_SHIP_SCHEDULE_CONFIG.holidayDates)
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [isStaff, pathname]);
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -73,9 +106,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const isStaff = user && STAFF_ROLES.includes(user.roleCode);
-
-  if (!isStaff) {
+  if (!isStaff || !user) {
     return (
       <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center p-6">
         <div className="loop-glass-elevated rounded-3xl p-8 max-w-md w-full text-center space-y-5 border border-[var(--danger)]/30">
@@ -281,6 +312,30 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main key={pathname} className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+          {holidayStatus?.isNextYearEmpty && (
+            <div
+              role="alert"
+              className="mb-5 rounded-2xl bg-[var(--grade-c-bg)] border border-[var(--grade-c)]/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs no-print"
+            >
+              <div className="flex items-center gap-2.5 text-[var(--grade-c-text)] font-medium">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>
+                  {t(
+                    `ยังไม่ได้กำหนดวันหยุดร้านสำหรับปี ${holidayStatus.nextYear} (ระบบคำนวณวันจัดส่ง PC Builder จะนับเฉพาะวันอาทิตย์เป็นวันหยุด)`,
+                    `No store holidays configured for ${holidayStatus.nextYear}. PC Builder ship-date estimates will only skip closed weekdays.`
+                  )}
+                </span>
+              </div>
+              {canSee("settings.manage") && (
+                <Link
+                  href="/admin/settings"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] text-[var(--text)] font-semibold hover:bg-[var(--border)]"
+                >
+                  {t("ตั้งค่าวันหยุดร้าน", "Configure Holidays")}
+                </Link>
+              )}
+            </div>
+          )}
           {canAccessAdminPath(user.roleCode, user.permissions, pathname) ? (
             children
           ) : (

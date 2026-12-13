@@ -315,6 +315,17 @@ CREATE TABLE IF NOT EXISTS trade_ins (
   inspection_notes TEXT DEFAULT '',
   appraised_by UUID REFERENCES users(id),
   converted_product_id UUID REFERENCES products(id),
+  kyc_full_name VARCHAR(180),
+  kyc_national_id_masked VARCHAR(32),
+  kyc_national_id_encrypted TEXT,
+  kyc_national_id_hmac VARCHAR(64),
+  kyc_crypto_status VARCHAR(24) NOT NULL DEFAULT 'missing' CHECK (kyc_crypto_status IN ('aes_gcm_v1', 'legacy_hmac_only', 'missing')),
+  kyc_phone VARCHAR(40),
+  kyc_id_photo_url TEXT,
+  pdpa_consent_accepted BOOLEAN NOT NULL DEFAULT FALSE,
+  pdpa_consented_at TIMESTAMPTZ,
+  return_requested BOOLEAN NOT NULL DEFAULT FALSE,
+  counter_offer_reason TEXT DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

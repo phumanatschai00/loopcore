@@ -12,6 +12,13 @@ import {
   normalizeThaiNationalId,
   validateThaiNationalId,
 } from "@/lib/trade-in-pricing";
+import {
+  assertKycCryptoConfig,
+  computeKycNationalIdHmac,
+  encryptKycNationalId,
+  KycCryptoError,
+  sanitizeTradeInRow,
+} from "@/lib/kyc-crypto";
 import { dispatchStatusChangeNotification } from "@/lib/status-notify";
 
 const CATEGORY_BASE_FALLBACK: Record<string, number> = {
@@ -58,7 +65,7 @@ export async function GET() {
               t.estimated_min_value::float8, t.estimated_max_value::float8,
               t.offered_cash_price::float8, t.bonus_percent::float8, t.offered_credit_price::float8,
               t.payout_type, t.dropoff_method, t.appointment_date, t.inspection_notes,
-              t.kyc_full_name, t.kyc_national_id_masked, t.kyc_phone,
+              t.kyc_full_name, t.kyc_national_id_masked, t.kyc_crypto_status, t.kyc_phone,
               t.pdpa_consent_accepted, t.return_requested, t.counter_offer_reason,
               t.created_at, t.updated_at,
               COALESCE(
@@ -142,9 +149,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Fail closed if KYC encryption keys are missing or invalid
+    try {
+      assertKycCryptoConfig();
+    } catch (cfgErr) {
+      console.error("Trade-in KYC config error:", cfgErr instanceof Error ? cfgErr.message : cfgErr);
+      return NextResponse.json(
+        { error: "ระบบยืนยันตัวตน KYC ไม่พร้อมใช้งานชั่วคราว" },
+        { status: 503 }
+      );
+    }
+
     const cleanDigits = normalizeThaiNationalId(d.kycNationalId);
     const kycMasked = maskThaiNationalId(cleanDigits);
-    const kycHash = crypto.createHash("sha256").update(cleanDigits).digest("hex");
+    const tradeInId = crypto.randomUUID();
+    const kycEncrypted = encryptKycNationalId(cleanDigits, tradeInId);
+    const kycHmac = computeKycNationalIdHmac(cleanDigits);
 
     let catalogRow: { base_buyback_price: number; credit_bonus_percent: number } | null = null;
     if (d.catalogId) {
@@ -182,18 +202,20 @@ export async function POST(req: NextRequest) {
       bonusPercent,
     });
 
-    const requestNumber = generateCode("TI");
+    const isTestRun = req.headers.get("x-loopcore-test") === "1";
+    const requestNumber = generateCode(isTestRun ? "TI-TEST" : "TI");
 
     const tradeIn = await withTransaction(async (client) => {
       const tiRes = await client.query(
         `INSERT INTO trade_ins (
-           request_number, customer_id, status, work_status, estimated_min_value, estimated_max_value,
+           id, request_number, customer_id, status, work_status, estimated_min_value, estimated_max_value,
            bonus_percent, payout_type, dropoff_method, appointment_date, inspection_notes,
-           kyc_full_name, kyc_national_id_masked, kyc_national_id_hash, kyc_phone, kyc_id_photo_url,
-           pdpa_consent_accepted, pdpa_consented_at
-         ) VALUES ($1,$2,'submitted',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,TRUE,NOW())
+           kyc_full_name, kyc_national_id_masked, kyc_national_id_encrypted, kyc_national_id_hmac, kyc_crypto_status,
+           kyc_phone, kyc_id_photo_url, pdpa_consent_accepted, pdpa_consented_at
+         ) VALUES ($1,$2,$3,'submitted',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'aes_gcm_v1',$16,$17,TRUE,NOW())
          RETURNING *`,
         [
+          tradeInId,
           requestNumber,
           auth.user.customerId,
           mapTradeInStatusToWorkStatus("submitted"),
@@ -206,7 +228,8 @@ export async function POST(req: NextRequest) {
           d.notes,
           d.kycFullName,
           kycMasked,
-          kycHash,
+          kycEncrypted,
+          kycHmac,
           d.kycPhone,
           d.kycIdPhotoUrl || "",
         ]
@@ -268,8 +291,7 @@ export async function POST(req: NextRequest) {
       afterData: { requestNumber, model: `${d.brand} ${d.model}`, kycMasked },
     });
 
-    const safeTradeIn = { ...tradeIn };
-    delete (safeTradeIn as Record<string, unknown>).kyc_national_id_hash;
+    const safeTradeIn = sanitizeTradeInRow(tradeIn as Record<string, unknown>);
 
     return NextResponse.json({
       tradeIn: safeTradeIn,
@@ -277,6 +299,12 @@ export async function POST(req: NextRequest) {
       message: "ส่งคำขอประเมินราคาสำเร็จ! ระบบบันทึกช่วงราคาและข้อมูลยืนยันตัวตนเรียบร้อย",
     });
   } catch (err) {
+    if (err instanceof KycCryptoError && err.code === "KYC_CONFIG_INVALID") {
+      return NextResponse.json(
+        { error: "ระบบยืนยันตัวตน KYC ไม่พร้อมใช้งานชั่วคราว" },
+        { status: 503 }
+      );
+    }
     console.error("Trade-in POST error:", err);
     return NextResponse.json(
       { error: "ส่งคำขอประเมินราคาไม่สำเร็จ" },
@@ -383,8 +411,7 @@ export async function PATCH(req: NextRequest) {
       "/admin/trade-in"
     );
 
-    const safeUpdated = { ...updated };
-    delete (safeUpdated as Record<string, unknown>).kyc_national_id_hash;
+    const safeUpdated = sanitizeTradeInRow(updated as Record<string, unknown>);
 
     return NextResponse.json({ tradeIn: safeUpdated, message: historyNote });
   } catch (err) {

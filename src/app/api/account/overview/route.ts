@@ -63,8 +63,13 @@ export async function GET() {
       : Promise.resolve([]),
     cid
       ? query(
-          `SELECT t.*, t.estimated_min_value::float8, t.estimated_max_value::float8,
+          `SELECT t.id, t.request_number, t.customer_id, t.status, t.work_status,
+                  t.estimated_min_value::float8, t.estimated_max_value::float8,
                   t.offered_cash_price::float8, t.bonus_percent::float8, t.offered_credit_price::float8,
+                  t.payout_type, t.dropoff_method, t.appointment_date, t.inspection_notes,
+                  t.kyc_full_name, t.kyc_national_id_masked, t.kyc_crypto_status, t.kyc_phone,
+                  t.pdpa_consent_accepted, t.return_requested, t.counter_offer_reason,
+                  t.converted_product_id, t.created_at, t.updated_at,
                   COALESCE((SELECT json_agg(ti.*) FROM trade_in_items ti WHERE ti.trade_in_id = t.id), '[]'::json) AS items
            FROM trade_ins t
            WHERE t.customer_id = $1

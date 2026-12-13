@@ -5,6 +5,16 @@ import { requireStaffPermission } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
 import { mapTradeInStatusToWorkStatus } from "@/lib/work-status";
 import { dispatchStatusChangeNotification } from "@/lib/status-notify";
+import {
+  maskThaiNationalId,
+  normalizeThaiNationalId,
+  validateThaiNationalId,
+} from "@/lib/trade-in-pricing";
+import {
+  assertKycCryptoConfig,
+  encryptKycNationalId,
+  verifyKycNationalIdHmac,
+} from "@/lib/kyc-crypto";
 
 export async function GET() {
   const auth = await requireStaffPermission("trade_ins.manage");
@@ -16,7 +26,13 @@ export async function GET() {
              t.estimated_min_value::float8, t.estimated_max_value::float8,
              t.offered_cash_price::float8, t.bonus_percent::float8, t.offered_credit_price::float8,
              t.payout_type, t.dropoff_method, t.appointment_date, t.inspection_notes,
-             t.kyc_full_name, t.kyc_national_id_masked, t.kyc_phone,
+             t.kyc_full_name, t.kyc_national_id_masked, t.kyc_crypto_status,
+             t.kyc_phone, t.kyc_id_photo_url,
+             (
+               SELECT COUNT(*)::int FROM trade_ins t2
+               WHERE t2.kyc_national_id_hmac = t.kyc_national_id_hmac
+                 AND t.kyc_national_id_hmac IS NOT NULL
+             ) AS kyc_duplicate_count,
              t.pdpa_consent_accepted, t.return_requested, t.counter_offer_reason,
              t.converted_product_id, t.created_at, t.updated_at,
              u.full_name AS customer_name, u.email AS customer_email, u.phone AS customer_phone,
@@ -39,7 +55,10 @@ export async function GET() {
     ),
   ]);
 
-  return NextResponse.json({ tradeIns, categories, catalog });
+  return NextResponse.json(
+    { tradeIns, categories, catalog },
+    { headers: { "Cache-Control": "no-store, private" } }
+  );
 }
 
 const appraiseSchema = z.object({
@@ -52,7 +71,9 @@ const appraiseSchema = z.object({
     "reject",
     "complete_payout",
     "convert_to_used_stock",
+    "upgrade_legacy_kyc",
   ]),
+  kycNationalId: z.string().optional(),
   catalogId: z.number().int().positive().optional(),
   baseBuybackPrice: z.number().positive().optional(),
   creditBonusPercent: z.number().min(0).max(20).optional(),
@@ -103,6 +124,106 @@ export async function PATCH(req: NextRequest) {
 
     if (!d.tradeInId) {
       return NextResponse.json({ error: "กรุณาระบุ tradeInId" }, { status: 400 });
+    }
+
+    if (d.action === "upgrade_legacy_kyc") {
+      try {
+        assertKycCryptoConfig();
+      } catch {
+        return NextResponse.json(
+          { error: "ระบบยืนยันตัวตน KYC ไม่พร้อมใช้งานชั่วคราว" },
+          { status: 503 }
+        );
+      }
+
+      const cleanDigits = normalizeThaiNationalId(d.kycNationalId || "");
+      if (!validateThaiNationalId(cleanDigits)) {
+        return NextResponse.json(
+          { error: "เลขบัตรประชาชน 13 หลักไม่ถูกต้อง" },
+          { status: 400 }
+        );
+      }
+
+      const ipAddress =
+        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+        req.headers.get("x-real-ip") ||
+        null;
+      const userAgent = req.headers.get("user-agent") || null;
+
+      const existingRows = await query<{
+        id: string;
+        request_number: string;
+        kyc_national_id_hmac: string | null;
+        kyc_crypto_status: string;
+      }>(
+        "SELECT id, request_number, kyc_national_id_hmac, kyc_crypto_status FROM trade_ins WHERE id = $1",
+        [d.tradeInId]
+      );
+      if (existingRows.length === 0) {
+        return NextResponse.json({ error: "ไม่พบคำขอ Trade-in" }, { status: 404 });
+      }
+      const existingTi = existingRows[0];
+      if (existingTi.kyc_crypto_status !== "legacy_hmac_only" || !existingTi.kyc_national_id_hmac) {
+        return NextResponse.json(
+          { error: "คำขอนี้ไม่อยู่ในสถานะ legacy_hmac_only ที่ต้องอัปเกรด" },
+          { status: 400 }
+        );
+      }
+
+      const hmacMatches = verifyKycNationalIdHmac(
+        cleanDigits,
+        existingTi.kyc_national_id_hmac
+      );
+      if (!hmacMatches) {
+        await recordAuditLog({
+          actor: auth.user,
+          action: "TRADE_IN_KYC_UPGRADE_MISMATCH",
+          entityType: "trade_in",
+          entityId: existingTi.id,
+          ipAddress,
+          afterData: {
+            requestNumber: existingTi.request_number,
+            reason: "onsite_hmac_mismatch",
+            userAgent,
+          },
+        });
+        return NextResponse.json(
+          { error: "เลขบัตรประชาชนไม่ตรงกับข้อมูลยืนยันตัวตนเดิมของคำขอนี้" },
+          { status: 400 }
+        );
+      }
+
+      const encrypted = encryptKycNationalId(cleanDigits, existingTi.id);
+      const masked = maskThaiNationalId(cleanDigits);
+      await query(
+        `UPDATE trade_ins
+         SET kyc_national_id_encrypted = $1,
+             kyc_national_id_masked = $2,
+             kyc_crypto_status = 'aes_gcm_v1',
+             updated_at = NOW()
+         WHERE id = $3`,
+        [encrypted, masked, existingTi.id]
+      );
+
+      await recordAuditLog({
+        actor: auth.user,
+        action: "TRADE_IN_KYC_UPGRADED_ONSITE",
+        entityType: "trade_in",
+        entityId: existingTi.id,
+        ipAddress,
+        afterData: {
+          requestNumber: existingTi.request_number,
+          kycMasked: masked,
+          kycCryptoStatus: "aes_gcm_v1",
+          userAgent,
+        },
+      });
+
+      return NextResponse.json({
+        message: "ยืนยันและอัปเกรดข้อมูล KYC เป็น AES-256-GCM เรียบร้อยแล้ว",
+        kyc_crypto_status: "aes_gcm_v1",
+        kyc_national_id_masked: masked,
+      });
     }
 
     const outcome = await withTransaction(async (client) => {

@@ -3,12 +3,14 @@ import { z } from "zod";
 import { query, withTransaction } from "@/lib/db";
 import { requireStaffPermission } from "@/lib/auth";
 import { createNotification, recordAuditLog } from "@/lib/audit";
+import { canVerifyPaymentSlip } from "@/lib/rbac";
 
 export async function GET() {
   const auth = await requireStaffPermission("orders.manage");
   if (auth.error) return auth.error;
+  const canSeeSlips = canVerifyPaymentSlip(auth.user.roleCode, auth.user.permissions);
 
-  const orders = await query(`
+  const rawOrders = await query<Record<string, unknown>>(`
     SELECT o.*, o.subtotal::float8, o.shipping_fee::float8, o.discount_amount::float8,
            o.trade_in_credit_used::float8, o.total_amount::float8, o.total_cost::float8,
            u.id AS user_id,
@@ -25,6 +27,18 @@ export async function GET() {
     LEFT JOIN shipments s ON s.order_id = o.id
     ORDER BY o.created_at DESC
   `);
+
+  const orders = canSeeSlips
+    ? rawOrders
+    : rawOrders.map((o) => ({
+        ...o,
+        payments: Array.isArray(o.payments)
+          ? o.payments.map((p: Record<string, unknown>) => ({
+              ...p,
+              slip_image_url: null,
+            }))
+          : [],
+      }));
 
   return NextResponse.json({ orders });
 }
@@ -61,6 +75,15 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "ข้อมูลไม่ถูกต้อง" }, { status: 400 });
     }
     const d = parsed.data;
+    if (
+      d.paymentDecision &&
+      !canVerifyPaymentSlip(auth.user.roleCode, auth.user.permissions)
+    ) {
+      return NextResponse.json(
+        { error: "ไม่มีสิทธิ์ตรวจสอบหรืออนุมัติสลิปการชำระเงิน" },
+        { status: 403 }
+      );
+    }
 
     const updatedInfo = await withTransaction(async (client) => {
       const ordRes = await client.query(

@@ -50,8 +50,25 @@ export function evaluateCouponEligibility(params: {
   fallbackSubtotal?: number;
   customerOrderCount: number;
   isGuest: boolean;
+  paymentMethod?: string | null;
+  allowCouponWithInstallment0?: boolean;
 }): CouponEvaluationResult {
-  const { coupon, items, fallbackSubtotal = 0, customerOrderCount, isGuest } = params;
+  const {
+    coupon,
+    items,
+    fallbackSubtotal = 0,
+    customerOrderCount,
+    isGuest,
+    paymentMethod,
+    allowCouponWithInstallment0 = false,
+  } = params;
+
+  if (!allowCouponWithInstallment0 && paymentMethod === "installment_0") {
+    return {
+      valid: false,
+      error: "ไม่สามารถใช้คูปองส่วนลดร่วมกับการผ่อนชำระ 0% ได้",
+    };
+  }
 
   if (!coupon || !coupon.is_active) {
     return { valid: false, error: "ไม่พบคูปองส่วนลดนี้ หรือคูปองถูกปิดใช้งาน" };

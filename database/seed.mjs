@@ -54,7 +54,10 @@ async function seed() {
       ["products.manage", "Manage Products & Certified Specs", "products"],
       ["inventory.manage", "Manage Inventory & Serials", "inventory"],
       ["orders.manage", "Manage Orders & Verify Payments", "orders"],
+      ["payments.verify", "Verify Payment Slips", "orders"],
       ["trade_ins.manage", "Appraise & Approve Trade-ins", "trade_ins"],
+      ["kyc.view", "View Trade-in KYC Documents", "trade_ins"],
+      ["kyc.reveal", "Reveal Full Trade-in KYC National ID", "trade_ins"],
       ["repairs.manage", "Manage Repair Jobs & Statuses", "repairs"],
       ["customers.manage", "Manage Customers & Loyalty", "customers"],
       ["promotions.manage", "Manage Promotions & Coupons", "promotions"],
@@ -83,7 +86,10 @@ async function seed() {
         "products.manage",
         "inventory.manage",
         "orders.manage",
+        "payments.verify",
         "trade_ins.manage",
+        "kyc.view",
+        "kyc.reveal",
         "repairs.manage",
         "customers.manage",
         "promotions.manage",
@@ -91,7 +97,15 @@ async function seed() {
         "reports.view",
         "audit.view",
       ],
-      sales: ["dashboard.view", "orders.manage", "customers.manage", "trade_ins.manage", "promotions.manage"],
+      sales: [
+        "dashboard.view",
+        "orders.manage",
+        "payments.verify",
+        "customers.manage",
+        "trade_ins.manage",
+        "kyc.view",
+        "promotions.manage",
+      ],
       technician: ["dashboard.view", "repairs.manage", "trade_ins.manage", "products.manage"],
       warehouse: ["dashboard.view", "inventory.manage", "products.manage", "orders.manage"],
       customer: [],
@@ -1311,14 +1325,15 @@ async function seed() {
       }
     }
 
-    // 8. TRADE-INS
+    // 8. TRADE-INS (2 seed rows without KYC national ID -> kyc_crypto_status = 'missing')
     const ti1 = await client.query(
       `INSERT INTO trade_ins (
          request_number, customer_id, status, estimated_min_value, estimated_max_value,
-         offered_cash_price, bonus_percent, offered_credit_price, payout_type, dropoff_method, inspection_notes, appraised_by
+         offered_cash_price, bonus_percent, offered_credit_price, payout_type, dropoff_method, inspection_notes, appraised_by,
+         kyc_crypto_status
        ) VALUES (
          'TI-20261127-2001', $1, 'quoted', 9500, 11500, 10500, 8.00, 11340, 'store_credit', 'store_dropoff',
-         'ตรวจสอบรูปถ่ายเบื้องต้นสภาพสวย มีกล่องครบ เสนอราคาพร้อมโบนัส Trade-in Credit +8%', $2
+         'ตรวจสอบรูปถ่ายเบื้องต้นสภาพสวย มีกล่องครบ เสนอราคาพร้อมโบนัส Trade-in Credit +8%', $2, 'missing'
        ) RETURNING id`,
       [customerIds["member@loopcore.th"], userIds["tech@loopcore.th"]]
     );
@@ -1331,9 +1346,9 @@ async function seed() {
     const ti2 = await client.query(
       `INSERT INTO trade_ins (
          request_number, customer_id, status, estimated_min_value, estimated_max_value,
-         bonus_percent, payout_type, dropoff_method
+         bonus_percent, payout_type, dropoff_method, kyc_crypto_status
        ) VALUES (
-         'TI-20261129-2002', $1, 'submitted', 18000, 22000, 8.00, 'store_credit', 'courier_pickup'
+         'TI-20261129-2002', $1, 'submitted', 18000, 22000, 8.00, 'store_credit', 'courier_pickup', 'missing'
        ) RETURNING id`,
       [customerIds["kanya@example.com"]]
     );

@@ -197,7 +197,7 @@ export function TradeInClient({
     try {
       const fd = new FormData();
       fd.append("file", file);
-      fd.append("bucket", "trade-ins");
+      fd.append("bucket", target === "kyc" ? "kyc" : "trade-ins");
       const res = await fetch("/api/upload", { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok) toast.error(json.error || "Upload failed");

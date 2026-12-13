@@ -35,7 +35,7 @@ const SERVICE_OPTIONS = [
   { id: "bios_flash", priceHint: "฿350 - ฿650", descTh: "แก้ไข / แฟลช BIOS เมนบอร์ด อัปเดตรองรับ CPU รุ่นใหม่", descEn: "Motherboard BIOS recovery, flash & CPU microcode update" },
   { id: "cleaning", priceHint: "฿790 - ฿1,490", descTh: "ล้างฝุ่น Ultrasonic เปลี่ยนซิลิโคน PTM7950 ทั้งระบบ", descEn: "Deep clean & PTM7950 thermal repaste for CPU/GPU" },
   { id: "diagnostic", priceHint: "฿350", descTh: "ตรวจเช็ก Benchmark, Thermal, RAM, Power Supply", descEn: "Full 32-point hardware stress & health check" },
-  { id: "os_software", priceHint: "฿590", descTh: "ลง Windows ลิขสิทธิ์แท้ ไดรเวอร์ครบ พร้อมใช้งาน", descEn: "Clean OS, genuine drivers & optimization" },
+  { id: "os_software", priceHint: "฿590", descTh: "ค่าบริการติดตั้ง (ลูกค้ามี License เอง) พร้อมลงไดรเวอร์ครบ", descEn: "OS installation service (customer provides own license) & drivers" },
 ] as const;
 
 interface TrackedRecord {
@@ -45,6 +45,7 @@ interface TrackedRecord {
   subtitle: string;
   serialNumber?: string | null;
   orderNumber?: string | null;
+  slipImageUrl?: string | null;
   workStatus: string;
   timelineMode: "full" | "trade_in";
   quotedTotal?: number;
@@ -92,6 +93,7 @@ export function ServicesClient() {
   const { lang, t, user } = useApp();
 
   const initialQuery = searchParams.get("q") || "LC-20261209-4001";
+  const initialToken = searchParams.get("token") || "";
   const initialTab = searchParams.get("tab") === "booking" ? "booking" : "claim";
   const initialService = searchParams.get("service") || "custom_build";
 
@@ -138,7 +140,8 @@ export function ServicesClient() {
     if (!clean) return;
     setTrackingLoading(true);
     try {
-      const res = await fetch(`/api/tracking?q=${encodeURIComponent(clean)}`);
+      const tokenQ = initialToken ? `&token=${encodeURIComponent(initialToken)}` : "";
+      const res = await fetch(`/api/tracking?q=${encodeURIComponent(clean)}${tokenQ}`);
       const d = await res.json();
       if (res.ok) {
         setTrackedRecords(d.records || []);
@@ -153,7 +156,8 @@ export function ServicesClient() {
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/tracking?q=${encodeURIComponent(initialQuery)}`)
+    const tokenQ = initialToken ? `&token=${encodeURIComponent(initialToken)}` : "";
+    fetch(`/api/tracking?q=${encodeURIComponent(initialQuery)}${tokenQ}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!active || !d) return;
@@ -164,7 +168,7 @@ export function ServicesClient() {
     return () => {
       active = false;
     };
-  }, [initialQuery]);
+  }, [initialQuery, initialToken]);
 
   useEffect(() => {
     let active = true;
@@ -417,6 +421,22 @@ export function ServicesClient() {
                         </p>
                       )}
                     </div>
+
+                    {rec.slipImageUrl && (
+                      <div className="rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] p-3 flex items-center gap-3">
+                        <Image
+                          src={rec.slipImageUrl}
+                          alt={`หลักฐานการโอนเงิน ${rec.code}`}
+                          width={128}
+                          height={128}
+                          unoptimized
+                          className="max-h-32 w-auto rounded-[var(--radius-btn)] border border-[var(--border)] object-contain"
+                        />
+                        <div className="text-xs text-[var(--text-muted)]">
+                          หลักฐานสลิปการโอนเงินสำหรับคำสั่งซื้อ {rec.code}
+                        </div>
+                      </div>
+                    )}
 
                     <StatusTimeline
                       mode={rec.timelineMode}

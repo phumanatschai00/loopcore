@@ -20,6 +20,18 @@ export const DEFAULT_BUILDER_ADDONS: BuilderAddonsState = {
   tradeIn: false,
 };
 
+export const CORE_ASSEMBLY_SLOTS: readonly BuilderSlotKey[] = [
+  "cpu",
+  "mainboard",
+  "ram",
+  "storage",
+  "psu",
+  "case",
+] as const;
+
+export const WINDOWS_INSTALL_LABEL_TH = "ค่าบริการติดตั้ง (ลูกค้ามี License เอง)";
+export const WINDOWS_INSTALL_LABEL_EN = "OS Installation Service (Customer Own License)";
+
 export const BUILDER_ADDON_PRICING = {
   assemblyBaseFee: 1200,
   assemblyFreeMinParts: 6,
@@ -29,45 +41,253 @@ export const BUILDER_ADDON_PRICING = {
 export interface AddonBreakdown {
   assemblyFee: number;
   assemblyFree: boolean;
+  corePartCount: number;
   windowsFee: number;
   totalAddonFee: number;
+  estimatedShipDateIso: string;
+  estimatedShipLeadDays: number;
+  afterCutoff: boolean;
+  cutoffTimeBkk: string;
+  estimatedShipLabelTh: string;
   summaryLinesTh: string[];
+}
+
+export interface ShipScheduleConfig {
+  /** Daily cutoff time in HH:mm (Asia/Bangkok, default "15:00") */
+  cutoffTimeBkk?: string;
+  /** Closed weekdays in Asia/Bangkok (0=Sunday .. 6=Saturday, default [0]) */
+  closedWeekdays?: number[];
+  /** Explicit store holiday dates in YYYY-MM-DD (Asia/Bangkok) */
+  holidayDates?: string[];
+}
+
+export const DEFAULT_SHIP_SCHEDULE_CONFIG: Required<ShipScheduleConfig> = {
+  cutoffTimeBkk: "15:00",
+  closedWeekdays: [0],
+  holidayDates: ["2026-12-31"],
+};
+
+const BKK_FORMATTER = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Bangkok",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  weekday: "short",
+  hourCycle: "h23",
+});
+
+const WEEKDAY_MAP: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+function getBkkParts(date: Date): {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+  weekday: number;
+  ymd: string;
+} {
+  const parts = BKK_FORMATTER.formatToParts(date);
+  const map: Record<string, string> = {};
+  for (const p of parts) {
+    if (p.type !== "literal") {
+      map[p.type] = p.value;
+    }
+  }
+  const year = Number(map.year);
+  const month = Number(map.month);
+  const day = Number(map.day);
+  const hour = Number(map.hour) % 24;
+  const minute = Number(map.minute);
+  const second = Number(map.second);
+  const weekday = WEEKDAY_MAP[map.weekday] ?? 0;
+  const ymd = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return { year, month, day, hour, minute, second, weekday, ymd };
+}
+
+export interface NextYearHolidaysStatus {
+  currentYear: number;
+  nextYear: number;
+  nextYearCount: number;
+  isNextYearEmpty: boolean;
+}
+
+export function checkNextYearHolidaysStatus(
+  holidayDates: string[] = DEFAULT_SHIP_SCHEDULE_CONFIG.holidayDates,
+  referenceDate: Date = new Date()
+): NextYearHolidaysStatus {
+  const currentYear = getBkkParts(referenceDate).year;
+  const nextYear = currentYear + 1;
+  const prefix = `${nextYear}-`;
+  const nextYearCount = (holidayDates || []).filter(
+    (d) => typeof d === "string" && d.trim().startsWith(prefix)
+  ).length;
+  return {
+    currentYear,
+    nextYear,
+    nextYearCount,
+    isNextYearEmpty: nextYearCount === 0,
+  };
+}
+
+function parseCutoffMinutes(cutoffTimeBkk: string): {
+  label: string;
+  totalMinutes: number;
+} {
+  const m = /^(\d{1,2}):(\d{2})$/.exec((cutoffTimeBkk || "").trim());
+  if (!m) return { label: "15:00", totalMinutes: 15 * 60 };
+  const hh = Math.min(23, Math.max(0, Number(m[1])));
+  const mm = Math.min(59, Math.max(0, Number(m[2])));
+  return {
+    label: `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`,
+    totalMinutes: hh * 60 + mm,
+  };
+}
+
+export function countCoreAssemblyParts(
+  selected: Partial<Record<BuilderSlotKey, PcPartItem | null | undefined>>
+): number {
+  let count = 0;
+  for (const slot of CORE_ASSEMBLY_SLOTS) {
+    if (selected[slot]) count++;
+  }
+  return count;
+}
+
+export function calculateEstimatedShipDate(
+  addons: BuilderAddonsState,
+  referenceDate: Date = new Date(),
+  scheduleConfig?: ShipScheduleConfig
+): {
+  estimatedShipDateIso: string;
+  estimatedShipLeadDays: number;
+  afterCutoff: boolean;
+  cutoffTimeBkk: string;
+  estimatedShipLabelTh: string;
+} {
+  const cutoffParsed = parseCutoffMinutes(
+    scheduleConfig?.cutoffTimeBkk ?? DEFAULT_SHIP_SCHEDULE_CONFIG.cutoffTimeBkk
+  );
+  const closedWeekdays =
+    scheduleConfig?.closedWeekdays ?? DEFAULT_SHIP_SCHEDULE_CONFIG.closedWeekdays;
+  const holidaySet = new Set(
+    scheduleConfig?.holidayDates ?? DEFAULT_SHIP_SCHEDULE_CONFIG.holidayDates
+  );
+
+  const bkkNow = getBkkParts(referenceDate);
+  const nowMinutes = bkkNow.hour * 60 + bkkNow.minute + bkkNow.second / 60;
+  const afterCutoff = nowMinutes > cutoffParsed.totalMinutes;
+
+  // Use 12:00 Bangkok (05:00 UTC) as day anchor so Intl.DateTimeFormat(..., timeZone: "Asia/Bangkok") is unambiguous
+  const todayNoonUtc = new Date(
+    Date.UTC(bkkNow.year, bkkNow.month - 1, bkkNow.day, 5, 0, 0)
+  );
+  const cursor = new Date(todayNoonUtc.getTime());
+
+  const isStoreHoliday = (d: Date) => {
+    const bkkDay = getBkkParts(d);
+    return closedWeekdays.includes(bkkDay.weekday) || holidaySet.has(bkkDay.ymd);
+  };
+
+  if (afterCutoff) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  while (isStoreHoliday(cursor)) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+
+  const requiredBusinessDays = addons.assembly ? 2 : 1;
+  for (let i = 0; i < requiredBusinessDays; i++) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    while (isStoreHoliday(cursor)) {
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+  }
+
+  const estimatedShipDateIso = getBkkParts(cursor).ymd;
+  const estimatedShipLeadDays = Math.round(
+    (cursor.getTime() - todayNoonUtc.getTime()) / 86_400_000
+  );
+  const dateTh = new Intl.DateTimeFormat("th-TH", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Bangkok",
+  }).format(cursor);
+
+  const estimatedShipLabelTh = addons.assembly
+    ? `คาดว่าจะจัดส่งวันที่ ${dateTh} (รวมเวลาประกอบ จัดสาย และ Stress Test 24 ชม. แล้ว • ตัดรอบ ${cutoffParsed.label} น. ไม่นับวันหยุดร้าน)`
+    : `คาดว่าจะจัดส่งแยกชิ้นวันที่ ${dateTh} (ตัดรอบ ${cutoffParsed.label} น. ไม่นับวันหยุดร้าน)`;
+
+  return {
+    estimatedShipDateIso,
+    estimatedShipLeadDays,
+    afterCutoff,
+    cutoffTimeBkk: cutoffParsed.label,
+    estimatedShipLabelTh,
+  };
 }
 
 export function calculateBuilderAddons(
   addons: BuilderAddonsState,
-  partCount: number
+  selectedOrCoreCount: number | Partial<Record<BuilderSlotKey, PcPartItem | null | undefined>>,
+  referenceDate: Date = new Date(),
+  scheduleConfig?: ShipScheduleConfig
 ): AddonBreakdown {
-  const assemblyFree = partCount >= BUILDER_ADDON_PRICING.assemblyFreeMinParts;
+  const corePartCount =
+    typeof selectedOrCoreCount === "number"
+      ? selectedOrCoreCount
+      : countCoreAssemblyParts(selectedOrCoreCount);
+  const assemblyFree = corePartCount >= BUILDER_ADDON_PRICING.assemblyFreeMinParts;
   const assemblyFee = addons.assembly
     ? assemblyFree
       ? 0
       : BUILDER_ADDON_PRICING.assemblyBaseFee
     : 0;
   const windowsFee = addons.windows ? BUILDER_ADDON_PRICING.windowsFee : 0;
+  const shipEstimate = calculateEstimatedShipDate(addons, referenceDate, scheduleConfig);
 
   const summaryLinesTh: string[] = [];
   if (addons.assembly) {
     summaryLinesTh.push(
       assemblyFree
-        ? "บริการเสริม: ประกอบและจัดสาย + Stress Test 24 ชม. (ฟรี)"
+        ? "บริการเสริม: ประกอบและจัดสาย + Stress Test 24 ชม. (ฟรี เมื่อเลือกชิ้นหลักครบ 6 ชิ้น)"
         : `บริการเสริม: ประกอบและจัดสาย + Stress Test 24 ชม. (+฿${assemblyFee.toLocaleString()})`
     );
   }
   if (addons.windows) {
     summaryLinesTh.push(
-      `บริการเสริม: ลง Windows 11 + ไดรเวอร์พร้อมใช้ (+฿${windowsFee.toLocaleString()})`
+      `บริการเสริม: ${WINDOWS_INSTALL_LABEL_TH} (+฿${windowsFee.toLocaleString()})`
     );
   }
   if (addons.tradeIn) {
     summaryLinesTh.push("บริการเสริม: ต้องการเทิร์นเครื่องเก่าลดเพิ่ม");
   }
+  summaryLinesTh.push(shipEstimate.estimatedShipLabelTh);
 
   return {
     assemblyFee,
     assemblyFree,
+    corePartCount,
     windowsFee,
     totalAddonFee: assemblyFee + windowsFee,
+    estimatedShipDateIso: shipEstimate.estimatedShipDateIso,
+    estimatedShipLeadDays: shipEstimate.estimatedShipLeadDays,
+    afterCutoff: shipEstimate.afterCutoff,
+    cutoffTimeBkk: shipEstimate.cutoffTimeBkk,
+    estimatedShipLabelTh: shipEstimate.estimatedShipLabelTh,
     summaryLinesTh,
   };
 }
@@ -515,7 +735,7 @@ export function formatBuildSummaryForLine(input: {
   lineShareUrl: string;
   lineOaUrl: string;
 } {
-  const addonCalc = calculateBuilderAddons(input.addons, input.report.partCount);
+  const addonCalc = calculateBuilderAddons(input.addons, input.selected);
   const lines = [
     `[LOOPCORE PC Builder] ${input.buildName}`,
     ...SHARE_SLOT_ORDER.filter((slot) => input.selected[slot]).map((slot) => {

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/auth";
 import { query } from "@/lib/db";
+import { canVerifyPaymentSlip } from "@/lib/rbac";
 import { resolveWarrantyRoute } from "@/lib/warranty-routing";
 import { mapRepairStatusToWorkStatus, mapTradeInStatusToWorkStatus } from "@/lib/work-status";
 
@@ -9,6 +11,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ records: [] });
   }
 
+  const sessionUser = await getSessionUser();
   const records: Array<Record<string, unknown>> = [];
 
   try {
@@ -220,24 +223,43 @@ export async function GET(req: NextRequest) {
     const orderHits = await query<{
       order_number: string;
       order_status: string;
+      customer_id: string | null;
+      is_guest: boolean;
+      guest_access_token: string | null;
+      slip_image_url: string | null;
       total_amount: number;
       created_at: string;
       updated_at: string;
     }>(
-      `SELECT order_number, order_status, total_amount::float8, created_at, updated_at
-       FROM orders
-       WHERE UPPER(order_number) = UPPER($1)
+      `SELECT o.order_number, o.order_status, o.customer_id, o.is_guest, o.guest_access_token,
+              o.total_amount::float8, o.created_at, o.updated_at,
+              (SELECT p.slip_image_url
+               FROM payments p
+               WHERE p.order_id = o.id AND p.slip_image_url IS NOT NULL
+               ORDER BY p.created_at DESC
+               LIMIT 1) AS slip_image_url
+       FROM orders o
+       WHERE UPPER(o.order_number) = UPPER($1)
        LIMIT 3`,
       [q]
     );
 
     for (const o of orderHits) {
+      const canSeeSlip = Boolean(
+        sessionUser &&
+          (canVerifyPaymentSlip(sessionUser.roleCode, sessionUser.permissions) ||
+            (sessionUser.customerId && o.customer_id === sessionUser.customerId))
+      );
+
+      const slipImageUrl = canSeeSlip && o.slip_image_url ? o.slip_image_url : null;
+
       records.push({
         entityType: "order",
         code: o.order_number,
         title: `คำสั่งซื้อ ${o.order_number}`,
         subtitle: `สถานะออเดอร์: ${o.order_status} • ยอดรวม ฿${o.total_amount.toLocaleString()}`,
         orderNumber: o.order_number,
+        slipImageUrl,
         workStatus: o.order_status === "delivered" ? "closed" : o.order_status === "shipped" ? "shipping_return" : "received_request",
         timelineMode: "full",
         history: [

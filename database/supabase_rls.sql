@@ -52,7 +52,7 @@ CREATE POLICY "Customers view own trade_ins"
   ON trade_ins FOR SELECT
   USING (
     customer_id IN (SELECT id FROM customers WHERE user_id = auth.uid())
-    OR public.current_loopcore_role() IN ('super_admin', 'admin', 'sales', 'warehouse')
+    OR public.current_loopcore_role() IN ('super_admin', 'admin', 'sales')
   );
 
 CREATE POLICY "Customers view own repairs"
@@ -69,3 +69,33 @@ CREATE POLICY "Customers view own notifications"
 CREATE POLICY "Only admins can read audit logs"
   ON audit_logs FOR SELECT
   USING (public.current_loopcore_role() IN ('super_admin', 'admin'));
+
+-- Column-level KYC isolation for Supabase anon & authenticated roles
+REVOKE ALL ON TABLE trade_ins FROM anon, authenticated;
+GRANT SELECT (
+  id, request_number, customer_id, status, work_status,
+  estimated_min_value, estimated_max_value, offered_cash_price,
+  bonus_percent, offered_credit_price, payout_type, dropoff_method,
+  appointment_date, inspection_notes, appraised_by, converted_product_id,
+  kyc_crypto_status, pdpa_consent_accepted, pdpa_consented_at,
+  return_requested, counter_offer_reason, created_at, updated_at
+) ON TABLE trade_ins TO authenticated;
+
+-- Storage Bucket policies for KYC ID documents & Payment Slips
+DROP POLICY IF EXISTS "Admins only read KYC and slips storage" ON storage.objects;
+DROP POLICY IF EXISTS "Staff manage KYC storage" ON storage.objects;
+DROP POLICY IF EXISTS "Payment staff read slips storage" ON storage.objects;
+
+CREATE POLICY "Staff manage KYC storage"
+  ON storage.objects FOR SELECT
+  USING (
+    bucket_id = 'kyc'
+    AND public.current_loopcore_role() IN ('super_admin', 'admin', 'sales')
+  );
+
+CREATE POLICY "Payment staff read slips storage"
+  ON storage.objects FOR SELECT
+  USING (
+    bucket_id = 'slips'
+    AND public.current_loopcore_role() IN ('super_admin', 'admin', 'sales')
+  );

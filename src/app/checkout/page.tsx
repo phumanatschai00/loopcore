@@ -33,11 +33,23 @@ import { formatDateTime, formatTHB } from "@/lib/format";
 import { buildPromptPayPayload, canDisplayPromptPayQr } from "@/lib/promptpay";
 import { PAYMENT_ACCOUNT_DEFAULTS, type PaymentAccountConfig } from "@/lib/standards";
 import {
+  calculateInstallmentSchedule,
   calculateShippingQuote,
   COD_MAX_AMOUNT,
+  formatInstallmentDisplayTh,
+  formatSatangThb,
   INSTALLMENT_MIN_AMOUNT,
   type ShippingMethodId,
 } from "@/lib/checkout-rules";
+
+interface CheckoutProductMeta {
+  id: string;
+  category_slug?: string | null;
+  inspection_summary?: string | null;
+  photos?: string[];
+  shipping?: { weight_kg?: number; fragile?: boolean };
+  shipping_meta?: { weight_kg?: number; fragile?: boolean } | null;
+}
 
 interface Address {
   id: string;
@@ -65,6 +77,17 @@ interface OrderReceipt {
     payment_status: string;
     shipping_method?: string;
     shipping_address_snapshot: Record<string, string>;
+    clearance_consent_accepted?: boolean;
+    clearance_consented_at?: string | null;
+    clearance_accepted_defects?: Array<{
+      product_id: string;
+      sku: string;
+      name_th: string;
+      quantity: number;
+      defect_summary: string;
+      defect_image_url: string;
+      accepted_at?: string | null;
+    }>;
     created_at: string;
   };
   items: Array<{
@@ -77,6 +100,12 @@ interface OrderReceipt {
     line_total: number;
     warranty_days: number;
     serial_number?: string;
+  }>;
+  payments?: Array<{
+    payment_method: string;
+    slip_image_url: string | null;
+    transfer_reference: string | null;
+    status: string;
   }>;
 }
 
@@ -95,6 +124,13 @@ function CheckoutContent() {
   const [clearanceConsentAccepted, setClearanceConsentAccepted] = useState(
     sp.get("clearanceAccepted") === "1"
   );
+  const [clearanceConsentedAt, setClearanceConsentedAt] = useState<string | null>(() =>
+    sp.get("clearanceAccepted") === "1"
+      ? sp.get("clearanceAcceptedAt") || new Date().toISOString()
+      : null
+  );
+  const [cartMetaMap, setCartMetaMap] = useState<Record<string, CheckoutProductMeta>>({});
+  const [allowCouponWithInstallment0, setAllowCouponWithInstallment0] = useState(false);
 
   // Step 2: Guest / Member + Shipping Address + Shipping Method
   const [guestEmail, setGuestEmail] = useState("");
@@ -149,8 +185,14 @@ function CheckoutContent() {
     fetch("/api/store-config")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (active && d?.paymentAccounts) {
+        if (!active || !d) return;
+        if (d.paymentAccounts) {
           setPaymentAccounts({ ...PAYMENT_ACCOUNT_DEFAULTS, ...d.paymentAccounts });
+        }
+        if (d.checkoutPolicy) {
+          setAllowCouponWithInstallment0(
+            Boolean(d.checkoutPolicy.allow_coupon_with_installment_0)
+          );
         }
       })
       .catch(() => {});
@@ -158,6 +200,26 @@ function CheckoutContent() {
       active = false;
     };
   }, []);
+
+  const cartIdsParam = cart.map((c) => c.productId).filter(Boolean).join(",");
+  useEffect(() => {
+    if (!cartIdsParam) return;
+    let active = true;
+    fetch(`/api/products?ids=${encodeURIComponent(cartIdsParam)}&limit=50`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d?.products) return;
+        const map: Record<string, CheckoutProductMeta> = {};
+        for (const p of d.products as CheckoutProductMeta[]) {
+          map[p.id] = p;
+        }
+        setCartMetaMap(map);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [cartIdsParam]);
 
   useEffect(() => {
     if (!user) return;
@@ -196,6 +258,7 @@ function CheckoutContent() {
       body: JSON.stringify({
         code: couponCode,
         subtotal: cartSubtotal,
+        paymentMethod,
         items: cart.map((c) => ({ productId: c.productId, quantity: c.quantity })),
       }),
     })
@@ -215,40 +278,53 @@ function CheckoutContent() {
     return () => {
       active = false;
     };
-  }, [couponCode, cartSubtotal, cart, user]);
+  }, [couponCode, cartSubtotal, cart, user, paymentMethod]);
+
+  const netSubtotalAfterCoupon = Math.max(0, cartSubtotal - couponDiscount);
 
   const shippingQuote = useMemo(
     () =>
       calculateShippingQuote(
-        cart.map((c) => ({
-          weightKg: 1.5,
-          fragile: false,
-          categorySlug: null,
-          quantity: c.quantity,
-        })),
-        cartSubtotal,
+        cart.map((c) => {
+          const meta = cartMetaMap[c.productId];
+          return {
+            weightKg: Number(meta?.shipping?.weight_kg ?? meta?.shipping_meta?.weight_kg ?? 1.5),
+            fragile: Boolean(meta?.shipping?.fragile ?? meta?.shipping_meta?.fragile ?? false),
+            categorySlug: meta?.category_slug ?? null,
+            quantity: c.quantity,
+          };
+        }),
+        netSubtotalAfterCoupon,
         province
       ),
-    [cart, cartSubtotal, province]
+    [cart, cartMetaMap, netSubtotalAfterCoupon, province]
   );
 
   const chosenShippingOption =
     shippingQuote.options.find((o) => o.id === shippingMethod && o.available) ||
+    shippingQuote.options.find((o) => o.id === shippingQuote.recommendedMethod && o.available) ||
+    shippingQuote.options.find((o) => o.available) ||
     shippingQuote.options[0];
   const shippingFee = cartSubtotal === 0 ? 0 : chosenShippingOption.fee;
 
-  const payableBeforeCredit = Math.max(0, cartSubtotal + shippingFee - couponDiscount);
+  const payableBeforeCredit = Math.max(0, netSubtotalAfterCoupon + shippingFee);
   const creditApplied =
     useTradeInCredit && user
       ? Math.min(user.tradeInCredit, payableBeforeCredit)
       : 0;
   const grandTotal = Math.max(0, payableBeforeCredit - creditApplied);
 
-  const hasClearanceItem = cart.some(
+  const clearanceItems = cart.filter(
     (c) => c.conditionType === "clearance" || c.requiresConsent
   );
+  const hasClearanceItem = clearanceItems.length > 0;
   const codAllowed = grandTotal <= COD_MAX_AMOUNT;
-  const installmentAllowed = grandTotal >= INSTALLMENT_MIN_AMOUNT;
+  const couponBlocksInstallment = !allowCouponWithInstallment0 && couponDiscount > 0;
+  const installmentAllowed = grandTotal >= INSTALLMENT_MIN_AMOUNT && !couponBlocksInstallment;
+  const selectedInstallmentSchedule = useMemo(
+    () => calculateInstallmentSchedule(grandTotal, installmentMonths),
+    [grandTotal, installmentMonths]
+  );
 
   const promptPayPayload = useMemo(() => {
     if (grandTotal <= 0) return null;
@@ -278,6 +354,7 @@ function CheckoutContent() {
       body: JSON.stringify({
         code: couponCode,
         subtotal: cartSubtotal,
+        paymentMethod,
         items: cart.map((c) => ({ productId: c.productId, quantity: c.quantity })),
       }),
     });
@@ -353,6 +430,10 @@ function CheckoutContent() {
   const submitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError("");
+    if (hasClearanceItem && !clearanceConsentAccepted) {
+      setSubmitError("กรุณาติ๊กยอมรับรายการตำหนิและเงื่อนไขสินค้า Clearance ก่อนยืนยันคำสั่งซื้อ");
+      return;
+    }
     if (!pdpaConsentAccepted) {
       setSubmitError("กรุณายอมรับนโยบาย PDPA และเงื่อนไขการขายก่อนยืนยันคำสั่งซื้อ");
       return;
@@ -361,6 +442,14 @@ function CheckoutContent() {
     try {
       const effectivePaymentMethod =
         grandTotal === 0 ? "trade_in_credit" : paymentMethod;
+      const acceptedDefectsPayload = hasClearanceItem
+        ? clearanceItems.map((ci) => ({
+            productId: ci.productId,
+            defectSummary:
+              cartMetaMap[ci.productId]?.inspection_summary ||
+              "สินค้า Clearance มีตำหนิภายนอกหรืออุปกรณ์ไม่ครบ",
+          }))
+        : undefined;
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -384,6 +473,10 @@ function CheckoutContent() {
           transferReference: grandTotal > 0 ? transferReference : "",
           customerNotes,
           clearanceConsentAccepted,
+          clearanceConsentedAt: clearanceConsentAccepted
+            ? clearanceConsentedAt || new Date().toISOString()
+            : null,
+          clearanceAcceptedDefects: acceptedDefectsPayload,
           pdpaConsentAccepted,
         }),
       });
@@ -478,6 +571,23 @@ function CheckoutContent() {
             </div>
           </div>
 
+          {receipt.payments?.[0]?.slip_image_url && (
+            <div className="rounded-[var(--radius-card)] bg-[var(--bg)] p-4 border border-[var(--border)] flex flex-wrap items-center gap-4">
+              <Image
+                src={receipt.payments[0].slip_image_url}
+                alt="สลิปโอนเงินที่แนบ"
+                width={140}
+                height={140}
+                unoptimized
+                className="max-h-36 w-auto rounded-[var(--radius-btn)] border border-[var(--border)] object-contain"
+              />
+              <div className="text-xs text-[var(--text-muted)] space-y-1">
+                <div className="font-semibold text-[var(--text)]">หลักฐานสลิปการโอนเงิน</div>
+                <div>เลขอ้างอิง: {receipt.payments[0].transfer_reference || "-"}</div>
+              </div>
+            </div>
+          )}
+
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b border-[var(--border)] text-xs text-[var(--text-muted)]">
@@ -536,6 +646,31 @@ function CheckoutContent() {
               <span className="font-mono">{formatTHB(o.total_amount)}</span>
             </div>
           </div>
+
+          {o.clearance_consent_accepted && (o.clearance_accepted_defects?.length ?? 0) > 0 && (
+            <div className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--grade-c)]/40 p-4 space-y-2 text-xs">
+              <div className="font-semibold text-[var(--grade-c-text)]">
+                บันทึกการยอมรับตำหนิสินค้า Clearance (ยืนยันเมื่อ:{" "}
+                {o.clearance_consented_at ? formatDateTime(o.clearance_consented_at, lang) : "-"})
+              </div>
+              {o.clearance_accepted_defects?.map((d) => (
+                <div key={d.product_id} className="flex items-start gap-2.5 text-[var(--text-muted)]">
+                  <Image
+                    src={d.defect_image_url || "/images/hardware/defect-closeup.jpg"}
+                    alt={`ตำหนิ ${d.name_th}`}
+                    width={40}
+                    height={40}
+                    unoptimized={(d.defect_image_url || "").startsWith("data:") || (d.defect_image_url || "").startsWith("/api/")}
+                    className="w-10 h-10 rounded object-cover shrink-0 border border-[var(--border)]"
+                  />
+                  <div>
+                    <div className="font-semibold text-[var(--text)]">{d.name_th} (x{d.quantity})</div>
+                    <div>{d.defect_summary}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Guest -> Member 1-Click Signup with +100 LOOP Points */}
           {o.is_guest && guestToken && !convertedDone && (
@@ -714,12 +849,54 @@ function CheckoutContent() {
               )}
 
               {hasClearanceItem && (
-                <ConsentCheckbox
-                  id="checkout-step1-clearance"
-                  variant="clearance"
-                  checked={clearanceConsentAccepted}
-                  onChange={setClearanceConsentAccepted}
-                />
+                <div className="space-y-3">
+                  <div className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] p-3.5 space-y-2">
+                    <div className="text-xs font-semibold text-[var(--grade-c-text)]">
+                      รายการตำหนิสินค้า Clearance ({clearanceItems.length} รายการ)
+                    </div>
+                    {clearanceItems.map((ci) => {
+                      const meta = cartMetaMap[ci.productId];
+                      const defectImg =
+                        meta?.photos?.find((u) => u.includes("defect")) ||
+                        meta?.photos?.[0] ||
+                        ci.imageUrl;
+                      const defectText =
+                        meta?.inspection_summary ||
+                        "สินค้า Clearance มีตำหนิภายนอกหรืออุปกรณ์ไม่ครบ (คืนสินค้าได้ภายใน 7 วัน)";
+                      return (
+                        <div
+                          key={ci.productId}
+                          className="flex items-start gap-3 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] p-2.5 text-xs"
+                        >
+                          <Image
+                            src={defectImg}
+                            alt={`ตำหนิ ${ci.nameTh}`}
+                            width={52}
+                            height={52}
+                            unoptimized={defectImg.startsWith("data:") || defectImg.startsWith("/api/")}
+                            className="w-13 h-13 rounded-[var(--radius-btn)] object-cover shrink-0 border border-[var(--border)]"
+                          />
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="font-semibold text-[var(--text)]">{ci.nameTh}</div>
+                            <div className="text-[11px] font-mono text-[var(--text-muted)]">
+                              SKU: {ci.sku} • จำนวน {ci.quantity}
+                            </div>
+                            <div className="text-[11px] text-[var(--grade-c-text)]">{defectText}</div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <ConsentCheckbox
+                    id="checkout-step1-clearance"
+                    variant="clearance"
+                    checked={clearanceConsentAccepted}
+                    onChange={(next) => {
+                      setClearanceConsentAccepted(next);
+                      setClearanceConsentedAt(next ? new Date().toISOString() : null);
+                    }}
+                  />
+                </div>
               )}
 
               <Button type="button" size="lg" onClick={goToStep2} className="w-full cursor-pointer">
@@ -863,7 +1040,7 @@ function CheckoutContent() {
                   ตัวเลือกการจัดส่ง (น้ำหนักรวมโดยประมาณ {shippingQuote.totalWeightKg} กก.)
                 </div>
                 {shippingQuote.options.map((opt) => {
-                  const selectedOpt = shippingMethod === opt.id;
+                  const selectedOpt = chosenShippingOption.id === opt.id;
                   return (
                     <button
                       key={opt.id}
@@ -884,9 +1061,20 @@ function CheckoutContent() {
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)]">{opt.descriptionTh}</div>
                       </div>
-                      <span className="font-mono text-sm font-bold text-[var(--grade-a-text)] shrink-0">
-                        {opt.fee === 0 ? "ฟรี" : formatTHB(opt.fee)}
-                      </span>
+                      <div className="text-right shrink-0">
+                        <span
+                          className={`font-mono text-sm font-bold ${
+                            opt.available
+                              ? "text-[var(--grade-a-text)]"
+                              : "text-[var(--text-muted)] line-through"
+                          }`}
+                        >
+                          {opt.fee === 0 ? "ฟรี" : formatTHB(opt.fee)}
+                        </span>
+                        {!opt.available && (
+                          <div className="text-[10px] text-[var(--text-muted)]">ไม่รองรับ</div>
+                        )}
+                      </div>
                     </button>
                   );
                 })}
@@ -931,9 +1119,11 @@ function CheckoutContent() {
                       { id: "credit_card_gateway", label: "บัตรเครดิต / เดบิต", icon: CreditCard, enabled: true },
                       {
                         id: "installment_0",
-                        label: installmentAllowed
-                          ? "ผ่อน 0% (3 / 6 / 10 เดือน)"
-                          : `ผ่อน 0% (ขั้นต่ำ ${formatTHB(INSTALLMENT_MIN_AMOUNT)})`,
+                        label: couponBlocksInstallment
+                          ? "ผ่อน 0% (ไม่ร่วมกับคูปองส่วนลด)"
+                          : installmentAllowed
+                            ? "ผ่อน 0% (3 / 6 / 10 เดือน)"
+                            : `ผ่อน 0% (ขั้นต่ำ ${formatTHB(INSTALLMENT_MIN_AMOUNT)})`,
                         icon: CreditCard,
                         enabled: installmentAllowed,
                       },
@@ -970,24 +1160,61 @@ function CheckoutContent() {
                     })}
                   </div>
 
+                  {couponBlocksInstallment && (
+                    <AlertBox variant="info" title="นโยบายคูปองและการผ่อนชำระ 0%">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span>ไม่สามารถใช้คูปองส่วนลดร่วมกับการผ่อนชำระ 0% ได้</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCouponCode("");
+                            setCouponDiscount(0);
+                            setCouponConditionLabel("");
+                            setCouponError("");
+                          }}
+                          className="underline font-semibold text-[var(--primary)] cursor-pointer"
+                        >
+                          ยกเลิกคูปองเพื่อผ่อน 0%
+                        </button>
+                      </div>
+                    </AlertBox>
+                  )}
+
                   {paymentMethod === "installment_0" && installmentAllowed && (
-                    <div className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] p-4 flex flex-wrap items-center justify-between gap-3">
-                      <span className="text-xs text-[var(--text-muted)]">เลือกระยะเวลาผ่อน 0%:</span>
-                      <div className="flex gap-2">
-                        {([3, 6, 10] as const).map((m) => (
-                          <button
-                            key={m}
-                            type="button"
-                            onClick={() => setInstallmentMonths(m)}
-                            className={`px-3 py-1.5 rounded-[var(--radius-btn)] text-xs font-mono border cursor-pointer ${
-                              installmentMonths === m
-                                ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)] font-bold"
-                                : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)]"
-                            }`}
-                          >
-                            {m} ด. ({formatTHB(Math.ceil(grandTotal / m))}/ด.)
-                          </button>
-                        ))}
+                    <div className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <span className="text-xs text-[var(--text-muted)]">เลือกระยะเวลาผ่อน 0%:</span>
+                        <div className="flex flex-wrap gap-2">
+                          {([3, 6, 10] as const).map((m) => {
+                            const sched = calculateInstallmentSchedule(grandTotal, m);
+                            return (
+                              <button
+                                key={m}
+                                type="button"
+                                onClick={() => setInstallmentMonths(m)}
+                                className={`px-3 py-1.5 rounded-[var(--radius-btn)] text-xs font-mono border cursor-pointer ${
+                                  installmentMonths === m
+                                    ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)] font-bold"
+                                    : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)]"
+                                }`}
+                              >
+                                {m} ด. ({formatSatangThb(sched.regularSatang)}/ด.)
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <div className="text-[11px] font-mono text-[var(--text-muted)] border-t border-[var(--border)] pt-2 space-y-1">
+                        <div className="text-xs font-semibold text-[var(--text)]">
+                          ผ่อน 0% {selectedInstallmentSchedule.months} เดือน:{" "}
+                          {formatInstallmentDisplayTh(selectedInstallmentSchedule)}
+                        </div>
+                        <div>
+                          รวมสุทธิ {formatSatangThb(selectedInstallmentSchedule.totalSatang)}
+                        </div>
+                        <div className="text-[var(--text-muted)]">
+                          ยอดผ่อนจริงเป็นไปตามที่ธนาคารผู้ออกบัตรคำนวณ
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1043,6 +1270,21 @@ function CheckoutContent() {
                           <input type="file" accept="image/*" onChange={handleSlipUpload} className="hidden" />
                         </label>
                       </div>
+                      {slipImageUrl && (
+                        <div className="rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] p-3 flex items-center gap-3">
+                          <Image
+                            src={slipImageUrl}
+                            alt="ตัวอย่างสลิปโอนเงิน"
+                            width={112}
+                            height={112}
+                            unoptimized
+                            className="max-h-28 w-auto rounded-[var(--radius-btn)] border border-[var(--border)] object-contain"
+                          />
+                          <div className="text-xs text-[var(--text-muted)]">
+                            ตัวอย่างสลิปที่แนบไว้สำหรับตรวจสอบการชำระเงิน
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </>
@@ -1055,6 +1297,55 @@ function CheckoutContent() {
                 placeholder="หมายเหตุเพิ่มเติมถึงร้านค้า..."
                 className="w-full px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-xs text-[var(--text)]"
               />
+
+              {hasClearanceItem && (
+                <div className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--grade-c)]/40 p-4 space-y-3">
+                  <div className="text-xs font-semibold text-[var(--grade-c-text)]">
+                    ยืนยันรายการตำหนิสินค้า Clearance ก่อนชำระเงิน ({clearanceItems.length} รายการ)
+                  </div>
+                  {clearanceItems.map((ci) => {
+                    const meta = cartMetaMap[ci.productId];
+                    const defectImg =
+                      meta?.photos?.find((u) => u.includes("defect")) ||
+                      meta?.photos?.[0] ||
+                      ci.imageUrl;
+                    const defectText =
+                      meta?.inspection_summary ||
+                      "สินค้า Clearance มีตำหนิภายนอกหรืออุปกรณ์ไม่ครบ (คืนสินค้าได้ภายใน 7 วัน)";
+                    return (
+                      <div
+                        key={ci.productId}
+                        className="flex items-start gap-3 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] p-2.5 text-xs"
+                      >
+                        <Image
+                          src={defectImg}
+                          alt={`ตำหนิ ${ci.nameTh}`}
+                          width={52}
+                          height={52}
+                          unoptimized={defectImg.startsWith("data:") || defectImg.startsWith("/api/")}
+                          className="w-13 h-13 rounded-[var(--radius-btn)] object-cover shrink-0 border border-[var(--border)]"
+                        />
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="font-semibold text-[var(--text)]">{ci.nameTh}</div>
+                          <div className="text-[11px] font-mono text-[var(--text-muted)]">
+                            SKU: {ci.sku} • จำนวน {ci.quantity}
+                          </div>
+                          <div className="text-[11px] text-[var(--grade-c-text)]">{defectText}</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <ConsentCheckbox
+                    id="checkout-step3-clearance"
+                    variant="clearance"
+                    checked={clearanceConsentAccepted}
+                    onChange={(next) => {
+                      setClearanceConsentAccepted(next);
+                      setClearanceConsentedAt(next ? new Date().toISOString() : null);
+                    }}
+                  />
+                </div>
+              )}
 
               <ConsentCheckbox
                 id="checkout-pdpa-consent"
@@ -1072,7 +1363,12 @@ function CheckoutContent() {
               <Button
                 type="submit"
                 size="lg"
-                disabled={submitting || cart.length === 0 || !pdpaConsentAccepted}
+                disabled={
+                  submitting ||
+                  cart.length === 0 ||
+                  !pdpaConsentAccepted ||
+                  (hasClearanceItem && !clearanceConsentAccepted)
+                }
                 className="w-full h-12 cursor-pointer"
               >
                 {submitting ? "กำลังสร้างคำสั่งซื้อ..." : `ยืนยันสั่งซื้อ (${formatTHB(grandTotal)})`}
