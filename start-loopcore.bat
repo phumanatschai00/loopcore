@@ -7,7 +7,8 @@ echo [1/3] Checking local PostgreSQL 19 on port 5433...
 powershell -NoProfile -Command "if (Get-NetTCPConnection -LocalPort 5433 -State Listen -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }" >nul 2>&1
 if not errorlevel 1 goto :pg_ok
 echo Starting PostgreSQL 19 on port 5433...
-"D:\Program Files\PostgreSQL\19\bin\pg_ctl.exe" -D "C:\loopcore-pgdata" -l "C:\loopcore-pgdata.log" -o "-p 5433 -h 127.0.0.1" -w start
+powershell -NoProfile -Command "$pidFile = 'C:\loopcore-pgdata\postmaster.pid'; if (Test-Path $pidFile) { $pgPid = (Get-Content $pidFile -First 1).Trim(); if ($pgPid -match '^\d+$' -and -not (Get-Process -Id ([int]$pgPid) -ErrorAction SilentlyContinue)) { Remove-Item $pidFile -Force -ErrorAction SilentlyContinue } }" >nul 2>&1
+"D:\Program Files\PostgreSQL\19\bin\pg_ctl.exe" -D "C:\loopcore-pgdata" -l "C:\loopcore-dev\pg.log" -o "-p 5433 -h 127.0.0.1" -w start
 if errorlevel 1 (
   echo [ERROR] Failed to start PostgreSQL 19 on port 5433.
   pause
