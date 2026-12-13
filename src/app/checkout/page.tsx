@@ -574,11 +574,7 @@ function CheckoutContent() {
           {receipt.payments?.[0]?.slip_image_url && (
             <div className="rounded-[var(--radius-card)] bg-[var(--bg)] p-4 border border-[var(--border)] flex flex-wrap items-center gap-4">
               <Image
-                src={
-                  guestToken
-                    ? `${receipt.payments[0].slip_image_url}?token=${encodeURIComponent(guestToken)}`
-                    : receipt.payments[0].slip_image_url
-                }
+                src={receipt.payments[0].slip_image_url}
                 alt="สลิปโอนเงินที่แนบ"
                 width={140}
                 height={140}
@@ -1215,6 +1211,9 @@ function CheckoutContent() {
                         </div>
                         <div>
                           รวมสุทธิ {formatSatangThb(selectedInstallmentSchedule.totalSatang)}
+                        </div>
+                        <div className="text-[var(--text-muted)]">
+                          ยอดผ่อนจริงเป็นไปตามที่ธนาคารผู้ออกบัตรคำนวณ
                         </div>
                       </div>
                     </div>

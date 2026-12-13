@@ -1,10 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Settings, Shield, DatabaseBackup, History, UserPlus } from "lucide-react";
+import { Settings, Shield, DatabaseBackup, History, UserPlus, CalendarClock, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/components/providers/AppProvider";
 import { formatDateTime } from "@/lib/format";
+import {
+  checkNextYearHolidaysStatus,
+  DEFAULT_SHIP_SCHEDULE_CONFIG,
+} from "@/lib/pc-builder-advisor";
 
 interface RoleRow {
   id: number;
@@ -42,16 +46,62 @@ export default function AdminSettingsPage() {
   const [newPass, setNewPass] = useState("Loop@2026!");
   const [newRoleId, setNewRoleId] = useState(2);
   const [allowCouponWithInstallment0, setAllowCouponWithInstallment0] = useState(false);
+  const [shippingConfigRaw, setShippingConfigRaw] = useState<Record<string, unknown>>({
+    standard_fee: 120,
+    free_shipping_threshold: 3000,
+    express_fee: 250,
+    cutoff_time: DEFAULT_SHIP_SCHEDULE_CONFIG.cutoffTimeBkk,
+    closed_weekdays: DEFAULT_SHIP_SCHEDULE_CONFIG.closedWeekdays,
+    holidays: DEFAULT_SHIP_SCHEDULE_CONFIG.holidayDates,
+  });
+  const [cutoffTimeInput, setCutoffTimeInput] = useState<string>(
+    DEFAULT_SHIP_SCHEDULE_CONFIG.cutoffTimeBkk
+  );
+  const [holidaysText, setHolidaysText] = useState<string>(
+    DEFAULT_SHIP_SCHEDULE_CONFIG.holidayDates.join("\n")
+  );
+  const [savingShipping, setSavingShipping] = useState(false);
+
+  const applySettingsPayload = (d: {
+    roles?: RoleRow[];
+    users?: StaffUserRow[];
+    auditLogs?: Array<{
+      id: string;
+      actor_email: string;
+      actor_role: string;
+      action: string;
+      entity_type: string;
+      created_at: string;
+    }>;
+    settings?: Array<{ key: string; value?: Record<string, unknown> }>;
+  }) => {
+    setRoles(d.roles || []);
+    setUsers(d.users || []);
+    setAuditLogs(d.auditLogs || []);
+    const policy = (d.settings || []).find((s) => s.key === "checkout_policy");
+    if (policy) {
+      setAllowCouponWithInstallment0(Boolean(policy.value?.allow_coupon_with_installment_0));
+    }
+    const ship = (d.settings || []).find((s) => s.key === "shipping_config");
+    if (ship?.value) {
+      setShippingConfigRaw(ship.value);
+      const cutoff =
+        typeof ship.value.cutoff_time === "string"
+          ? ship.value.cutoff_time
+          : DEFAULT_SHIP_SCHEDULE_CONFIG.cutoffTimeBkk;
+      const holidays = Array.isArray(ship.value.holidays)
+        ? ship.value.holidays.map((x) => String(x))
+        : DEFAULT_SHIP_SCHEDULE_CONFIG.holidayDates;
+      setCutoffTimeInput(cutoff);
+      setHolidaysText(holidays.join("\n"));
+    }
+  };
 
   const loadData = async () => {
     const res = await fetch("/api/admin/settings");
     if (res.ok) {
       const d = await res.json();
-      setRoles(d.roles || []);
-      setUsers(d.users || []);
-      setAuditLogs(d.auditLogs || []);
-      const policy = (d.settings || []).find((s: { key: string; value?: { allow_coupon_with_installment_0?: boolean } }) => s.key === "checkout_policy");
-      if (policy) setAllowCouponWithInstallment0(Boolean(policy.value?.allow_coupon_with_installment_0));
+      applySettingsPayload(d);
     }
   };
 
@@ -61,17 +111,53 @@ export default function AdminSettingsPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!active || !d) return;
-        setRoles(d.roles || []);
-        setUsers(d.users || []);
-        setAuditLogs(d.auditLogs || []);
-        const policy = (d.settings || []).find((s: { key: string; value?: { allow_coupon_with_installment_0?: boolean } }) => s.key === "checkout_policy");
-        if (policy) setAllowCouponWithInstallment0(Boolean(policy.value?.allow_coupon_with_installment_0));
+        applySettingsPayload(d);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
   }, []);
+
+  const parsedHolidays = holidaysText
+    .split(/[\n,]+/)
+    .map((s) => s.trim())
+    .filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s));
+  const nextYearHolidayStatus = checkNextYearHolidaysStatus(parsedHolidays);
+
+  const saveShippingConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{2}:\d{2}$/.test(cutoffTimeInput.trim())) {
+      toast.error(t("กรุณาระบุเวลาตัดรอบรูปแบบ HH:mm เช่น 15:00", "Cutoff time must be HH:mm (e.g. 15:00)"));
+      return;
+    }
+    setSavingShipping(true);
+    try {
+      const nextValue = {
+        ...shippingConfigRaw,
+        cutoff_time: cutoffTimeInput.trim(),
+        holidays: parsedHolidays,
+      };
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "setting",
+          key: "shipping_config",
+          value: nextValue,
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        toast.error(d.error || "Forbidden");
+      } else {
+        setShippingConfigRaw(nextValue);
+        toast.success(d.message || t("บันทึกเวลาตัดรอบและวันหยุดร้านแล้ว", "Saved shipping schedule"));
+      }
+    } finally {
+      setSavingShipping(false);
+    }
+  };
 
   const toggleCouponInstallmentPolicy = async (nextVal: boolean) => {
     setAllowCouponWithInstallment0(nextVal);
@@ -180,6 +266,79 @@ export default function AdminSettingsPage() {
           </span>
         </label>
       </div>
+
+      {/* Shipping Schedule & Store Holidays */}
+      <form onSubmit={saveShippingConfig} className="loop-glass rounded-2xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="font-bold text-[var(--text)] text-sm flex items-center gap-2">
+              <CalendarClock className="w-4 h-4 text-[var(--grade-b-text)]" />
+              {t("เวลาตัดรอบและวันหยุดร้าน (Asia/Bangkok)", "Cutoff Time & Store Holidays (Asia/Bangkok)")}
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              {t(
+                "ใช้คำนวณวันจัดส่งโดยประมาณใน PC Builder (ตัดรอบเวลาไทย ไม่นับวันอาทิตย์และวันหยุดที่กำหนด)",
+                "Used for PC Builder estimated ship dates (Bangkok time, skipping Sundays and configured holidays)"
+              )}
+            </p>
+          </div>
+          {user?.roleCode === "super_admin" && (
+            <button
+              type="submit"
+              disabled={savingShipping}
+              className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-xs font-bold cursor-pointer disabled:opacity-50"
+            >
+              {savingShipping
+                ? t("กำลังบันทึก...", "Saving...")
+                : t("บันทึกตารางจัดส่ง", "Save Schedule")}
+            </button>
+          )}
+        </div>
+
+        {nextYearHolidayStatus.isNextYearEmpty && (
+          <div
+            role="alert"
+            className="rounded-xl bg-[var(--grade-c-bg)] border border-[var(--grade-c)]/40 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-[var(--grade-c-text)]"
+          >
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>
+              {t(
+                `ยังไม่มีรายการวันหยุดร้านสำหรับปี ${nextYearHolidayStatus.nextYear} กรุณาเพิ่มวันที่รูปแบบ YYYY-MM-DD`,
+                `No store holidays configured for ${nextYearHolidayStatus.nextYear}. Add YYYY-MM-DD dates below.`
+              )}
+            </span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div className="space-y-1.5">
+            <label className="block font-semibold text-[var(--text)]">
+              {t("เวลาตัดรอบ (HH:mm)", "Daily Cutoff (HH:mm)")}
+            </label>
+            <input
+              type="text"
+              value={cutoffTimeInput}
+              disabled={user?.roleCode !== "super_admin"}
+              onChange={(e) => setCutoffTimeInput(e.target.value)}
+              placeholder="15:00"
+              className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono text-[var(--text)] disabled:opacity-60"
+            />
+          </div>
+          <div className="md:col-span-2 space-y-1.5">
+            <label className="block font-semibold text-[var(--text)]">
+              {t("วันหยุดร้าน (YYYY-MM-DD แยกบรรทัดหรือจุลภาค)", "Holiday Dates (YYYY-MM-DD, one per line or comma-separated)")}
+            </label>
+            <textarea
+              rows={3}
+              value={holidaysText}
+              disabled={user?.roleCode !== "super_admin"}
+              onChange={(e) => setHolidaysText(e.target.value)}
+              placeholder="2026-12-31"
+              className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono text-[var(--text)] disabled:opacity-60"
+            />
+          </div>
+        </div>
+      </form>
 
       {/* Role Matrix */}
       <div className="loop-glass rounded-2xl p-5 space-y-3">

@@ -5,8 +5,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
 import { queryOne } from "@/lib/db";
-import { canVerifyPaymentSlip, canViewTradeInKycFile } from "@/lib/rbac";
-import { hasValidSlipGrant, SLIP_GRANT_COOKIE } from "@/lib/slip-access";
+import {
+  canVerifyPaymentSlip,
+  canViewTradeInKycFile,
+  hasRbacPermission,
+} from "@/lib/rbac";
+import { verifySignedKycPhotoRequest } from "@/lib/kyc-photo-url";
+import { hasValidUploadGrant, SLIP_GRANT_COOKIE } from "@/lib/slip-access";
 
 const UPLOAD_ROOT =
   process.env.UPLOAD_DIR || "/home/antigravity/loopcore/storage/uploads";
@@ -23,7 +28,15 @@ const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, no-cache, must-revalidate, private",
   Pragma: "no-cache",
   "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
 };
+
+const PUBLIC_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+};
+
+const GUEST_SLIP_TOKEN_MAX_AGE_MS = 15 * 60 * 1000;
 
 export async function GET(
   req: NextRequest,
@@ -31,7 +44,10 @@ export async function GET(
 ) {
   const { path: segments } = await context.params;
   const safeSegments = segments.map((s) => path.basename(s));
-  const resolved = path.resolve(/*turbopackIgnore: true*/ UPLOAD_ROOT, ...safeSegments);
+  const resolved = path.resolve(
+    /*turbopackIgnore: true*/ UPLOAD_ROOT,
+    ...safeSegments
+  );
 
   if (!resolved.startsWith(path.resolve(/*turbopackIgnore: true*/ UPLOAD_ROOT))) {
     return NextResponse.json(
@@ -62,6 +78,8 @@ export async function GET(
     }
   }
 
+  const isPublicBucket = bucket === "products" || bucket === "banners";
+
   if (isKycDocument) {
     const user = await getSessionUser();
     if (!user) {
@@ -70,7 +88,44 @@ export async function GET(
         { status: 401, headers: NO_STORE_HEADERS }
       );
     }
-    if (!canViewTradeInKycFile(user.roleCode, user.permissions)) {
+
+    const tid = req.nextUrl.searchParams.get("tid")?.trim() || "";
+    const uid = req.nextUrl.searchParams.get("uid")?.trim() || "";
+    const exp = req.nextUrl.searchParams.get("exp")?.trim() || "";
+    const sig = req.nextUrl.searchParams.get("sig")?.trim() || "";
+
+    if (!tid || !uid || !exp || !sig) {
+      await recordAuditLog({
+        actor: user,
+        action: "KYC_DOCUMENT_FILE_DIRECT_BLOCKED",
+        entityType: "kyc_file",
+        entityId: linkedTradeIn?.id || filename,
+        ipAddress,
+        afterData: {
+          bucket,
+          filename,
+          requestNumber: linkedTradeIn?.request_number ?? null,
+          userAgent,
+        },
+      });
+      return NextResponse.json(
+        { error: "ไม่อนุญาตให้เข้าถึงไฟล์เอกสาร KYC โดยตรง ต้องใช้ Signed URL เท่านั้น" },
+        { status: 403, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const hasPerm = canViewTradeInKycFile(user.roleCode, user.permissions);
+    const sigValid = verifySignedKycPhotoRequest({
+      bucketAndFilename: `${bucket}/${filename}`,
+      tid,
+      uid,
+      exp,
+      sig,
+      currentUserId: user.id,
+    });
+    const dbMatch = Boolean(linkedTradeIn && linkedTradeIn.id === tid);
+
+    if (!hasPerm || !sigValid || !dbMatch) {
       await recordAuditLog({
         actor: user,
         action: "KYC_DOCUMENT_FILE_FORBIDDEN",
@@ -80,6 +135,7 @@ export async function GET(
         afterData: {
           bucket,
           filename,
+          tid,
           requestNumber: linkedTradeIn?.request_number ?? null,
           userAgent,
         },
@@ -101,12 +157,12 @@ export async function GET(
       actor: user,
       action: "KYC_DOCUMENT_FILE_VIEWED",
       entityType: "kyc_file",
-      entityId: linkedTradeIn?.id || filename,
+      entityId: linkedTradeIn!.id,
       ipAddress,
       afterData: {
         bucket,
         filename,
-        requestNumber: linkedTradeIn?.request_number ?? null,
+        requestNumber: linkedTradeIn!.request_number,
         userAgent,
       },
     });
@@ -118,8 +174,9 @@ export async function GET(
 
     if (!isPaymentStaff) {
       const slipGrantCookie = req.cookies.get(SLIP_GRANT_COOKIE)?.value;
-      const grantStatus = hasValidSlipGrant(
+      const grantStatus = hasValidUploadGrant(
         slipGrantCookie,
+        "slips",
         filename,
         user?.customerId,
         Boolean(user)
@@ -131,8 +188,9 @@ export async function GET(
         customer_id: string | null;
         is_guest: boolean;
         guest_access_token: string | null;
+        created_at: string;
       }>(
-        `SELECT o.id, o.order_number, o.customer_id, o.is_guest, o.guest_access_token
+        `SELECT o.id, o.order_number, o.customer_id, o.is_guest, o.guest_access_token, o.created_at
          FROM payments p
          JOIN orders o ON o.id = p.order_id
          WHERE p.slip_image_url = $1
@@ -147,15 +205,19 @@ export async function GET(
         );
         let isGuestOwner = false;
         if (linkedOrder.is_guest) {
-          if (linkedOrder.guest_access_token && tokenParam) {
+          if (grantStatus === "allow") {
+            isGuestOwner = true;
+          } else if (linkedOrder.guest_access_token && tokenParam) {
             const expectedBuf = Buffer.from(linkedOrder.guest_access_token, "utf8");
             const actualBuf = Buffer.from(tokenParam, "utf8");
-            isGuestOwner =
+            const tokenMatches =
               expectedBuf.length === actualBuf.length &&
               crypto.timingSafeEqual(expectedBuf, actualBuf);
-          }
-          if (!isGuestOwner && grantStatus === "allow") {
-            isGuestOwner = true;
+            const orderAgeMs =
+              Date.now() - new Date(linkedOrder.created_at).getTime();
+            if (tokenMatches && orderAgeMs <= GUEST_SLIP_TOKEN_MAX_AGE_MS) {
+              isGuestOwner = true;
+            }
           }
         }
 
@@ -180,12 +242,120 @@ export async function GET(
         }
       }
     }
+  } else if (bucket === "trade-ins") {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json(
+        { error: "กรุณาเข้าสู่ระบบ" },
+        { status: 401, headers: NO_STORE_HEADERS }
+      );
+    }
+    const canManage = hasRbacPermission(
+      user.roleCode,
+      user.permissions,
+      "trade_ins.manage"
+    );
+    if (!canManage) {
+      const linkedItem = await queryOne<{ customer_id: string | null }>(
+        `SELECT t.customer_id
+         FROM trade_in_items ti
+         JOIN trade_ins t ON t.id = ti.trade_in_id
+         WHERE ti.photos @> $1::jsonb
+         LIMIT 1`,
+        [JSON.stringify([requestedUrl])]
+      );
+      if (linkedItem) {
+        if (!user.customerId || linkedItem.customer_id !== user.customerId) {
+          return NextResponse.json(
+            { error: "ไม่มีสิทธิ์เข้าถึงรูปภาพ Trade-in นี้" },
+            { status: 403, headers: NO_STORE_HEADERS }
+          );
+        }
+      } else {
+        const grantStatus = hasValidUploadGrant(
+          req.cookies.get(SLIP_GRANT_COOKIE)?.value,
+          "trade-ins",
+          filename,
+          user.customerId,
+          true
+        );
+        if (grantStatus !== "allow") {
+          return NextResponse.json(
+            { error: "ไม่มีสิทธิ์เข้าถึงรูปภาพ Trade-in นี้" },
+            { status: 403, headers: NO_STORE_HEADERS }
+          );
+        }
+      }
+    }
+  } else if (bucket === "repairs") {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json(
+        { error: "กรุณาเข้าสู่ระบบ" },
+        { status: 401, headers: NO_STORE_HEADERS }
+      );
+    }
+    const canManage = hasRbacPermission(
+      user.roleCode,
+      user.permissions,
+      "repairs.manage"
+    );
+    if (!canManage) {
+      const linkedRepair = await queryOne<{ customer_id: string | null }>(
+        `SELECT r.customer_id
+         FROM repairs r
+         WHERE r.photos @> $1::jsonb
+         LIMIT 1`,
+        [JSON.stringify([requestedUrl])]
+      );
+      if (linkedRepair) {
+        if (!user.customerId || linkedRepair.customer_id !== user.customerId) {
+          return NextResponse.json(
+            { error: "ไม่มีสิทธิ์เข้าถึงรูปภาพงานซ่อมนี้" },
+            { status: 403, headers: NO_STORE_HEADERS }
+          );
+        }
+      } else {
+        const grantStatus = hasValidUploadGrant(
+          req.cookies.get(SLIP_GRANT_COOKIE)?.value,
+          "repairs",
+          filename,
+          user.customerId,
+          true
+        );
+        if (grantStatus !== "allow") {
+          return NextResponse.json(
+            { error: "ไม่มีสิทธิ์เข้าถึงรูปภาพงานซ่อมนี้" },
+            { status: 403, headers: NO_STORE_HEADERS }
+          );
+        }
+      }
+    }
+  } else if (bucket === "general") {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json(
+        { error: "กรุณาเข้าสู่ระบบ" },
+        { status: 401, headers: NO_STORE_HEADERS }
+      );
+    }
+    if (user.roleCode === "customer") {
+      return NextResponse.json(
+        { error: "ไม่มีสิทธิ์เข้าถึงไฟล์ในหมวด general" },
+        { status: 403, headers: NO_STORE_HEADERS }
+      );
+    }
+  } else if (!isPublicBucket) {
+    return NextResponse.json(
+      { error: "Not found" },
+      { status: 404, headers: NO_STORE_HEADERS }
+    );
   }
 
   if (!fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) {
     return NextResponse.json(
       { error: "Not found" },
-      { status: 404, headers: NO_STORE_HEADERS }
+      { status: 404, headers: isPublicBucket ? PUBLIC_HEADERS : NO_STORE_HEADERS }
     );
   }
 
@@ -196,7 +366,7 @@ export async function GET(
   return new NextResponse(fileBuffer, {
     headers: {
       "Content-Type": contentType,
-      ...NO_STORE_HEADERS,
+      ...(isPublicBucket ? PUBLIC_HEADERS : NO_STORE_HEADERS),
     },
   });
 }

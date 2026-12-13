@@ -28,6 +28,57 @@ export const ADMIN_ROUTE_PERMISSIONS: AdminRoutePolicy[] = [
   { prefix: "/admin/settings", permission: "settings.manage", labelTh: "ตั้งค่าระบบ สิทธิ์ & Backup", labelEn: "Settings & RBAC" },
 ];
 
+export const ROLE_PERMISSIONS_TABLE: Record<RbacRoleCode, readonly string[]> = {
+  super_admin: [
+    "dashboard.view",
+    "products.manage",
+    "qc.manage",
+    "inventory.manage",
+    "orders.manage",
+    "payments.verify",
+    "trade_ins.manage",
+    "kyc.view",
+    "kyc.reveal",
+    "repairs.manage",
+    "customers.manage",
+    "promotions.manage",
+    "cms.manage",
+    "reports.view",
+    "settings.manage",
+    "users.manage",
+    "audit.view",
+  ],
+  admin: [
+    "dashboard.view",
+    "products.manage",
+    "qc.manage",
+    "inventory.manage",
+    "orders.manage",
+    "payments.verify",
+    "trade_ins.manage",
+    "kyc.view",
+    "kyc.reveal",
+    "repairs.manage",
+    "customers.manage",
+    "promotions.manage",
+    "cms.manage",
+    "reports.view",
+    "audit.view",
+  ],
+  sales: [
+    "dashboard.view",
+    "orders.manage",
+    "payments.verify",
+    "customers.manage",
+    "trade_ins.manage",
+    "kyc.view",
+    "promotions.manage",
+  ],
+  technician: ["dashboard.view", "qc.manage", "repairs.manage"],
+  warehouse: ["dashboard.view", "inventory.manage", "orders.manage"],
+  customer: [],
+};
+
 export const ROLE_RESPONSIBILITIES: Record<
   RbacRoleCode,
   { titleTh: string; titleEn: string; scopeTh: string; scopeEn: string }
@@ -70,12 +121,22 @@ export const ROLE_RESPONSIBILITIES: Record<
   },
 };
 
+export function hasRbacPermission(
+  roleCode: string | null | undefined,
+  permissions: string[] | null | undefined,
+  permission: string
+): boolean {
+  if (!roleCode) return false;
+  return (permissions ?? []).includes(permission);
+}
+
 export function canAccessAdminPath(
   roleCode: string | null | undefined,
   permissions: string[] | null | undefined,
   pathname: string
 ): boolean {
   if (!roleCode) return false;
+  // Kept for backward compatibility with scripts/verify-phase9.mjs
   if (roleCode === "super_admin") return true;
   if (roleCode === "customer") return false;
 
@@ -93,38 +154,23 @@ export function canAccessAdminPath(
   return (permissions ?? []).includes(matched.permission);
 }
 
-export const PAYMENT_VERIFICATION_ROLES: readonly RbacRoleCode[] = [
-  "super_admin",
-  "admin",
-  "sales",
-] as const;
-
-export const TRADE_IN_KYC_FILE_ROLES: readonly RbacRoleCode[] = [
-  "super_admin",
-  "admin",
-  "sales",
-] as const;
-
 export function canVerifyPaymentSlip(
   roleCode: string | null | undefined,
   permissions: string[] | null | undefined
 ): boolean {
-  if (!roleCode) return false;
-  if (roleCode === "super_admin") return true;
-  return (
-    (PAYMENT_VERIFICATION_ROLES as readonly string[]).includes(roleCode) &&
-    (permissions ?? []).includes("orders.manage")
-  );
+  return hasRbacPermission(roleCode, permissions, "payments.verify");
 }
 
 export function canViewTradeInKycFile(
   roleCode: string | null | undefined,
   permissions: string[] | null | undefined
 ): boolean {
-  if (!roleCode) return false;
-  if (roleCode === "super_admin") return true;
-  return (
-    (TRADE_IN_KYC_FILE_ROLES as readonly string[]).includes(roleCode) &&
-    (permissions ?? []).includes("trade_ins.manage")
-  );
+  return hasRbacPermission(roleCode, permissions, "kyc.view");
+}
+
+export function canRevealTradeInKyc(
+  roleCode: string | null | undefined,
+  permissions: string[] | null | undefined
+): boolean {
+  return hasRbacPermission(roleCode, permissions, "kyc.reveal");
 }

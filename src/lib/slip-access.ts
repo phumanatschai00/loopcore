@@ -1,10 +1,13 @@
 import crypto from "node:crypto";
 
 export const SLIP_GRANT_COOKIE = "loopcore_slip_grants";
-const SLIP_GRANT_TTL_MS = 2 * 60 * 60 * 1000;
-const MAX_GRANTS = 6;
+const UPLOAD_GRANT_TTL_MS = 2 * 60 * 60 * 1000;
+const MAX_GRANTS = 18;
 
-interface SlipGrantEntry {
+export type UploadGrantBucket = "slips" | "trade-ins" | "repairs";
+
+interface UploadGrantEntry {
+  b?: UploadGrantBucket;
   f: string;
   cid: string | null;
   exp: number;
@@ -23,7 +26,7 @@ function signPayload(b64: string): string {
 
 export function parseSlipGrantsCookie(
   cookieValue: string | undefined
-): SlipGrantEntry[] {
+): UploadGrantEntry[] {
   if (!cookieValue || !cookieValue.includes(".")) return [];
   const [b64, sig] = cookieValue.split(".", 2);
   if (!b64 || !sig) return [];
@@ -38,7 +41,7 @@ export function parseSlipGrantsCookie(
   try {
     const parsed = JSON.parse(
       Buffer.from(b64, "base64url").toString("utf8")
-    ) as { grants?: SlipGrantEntry[] };
+    ) as { grants?: UploadGrantEntry[] };
     const now = Date.now();
     return Array.isArray(parsed.grants)
       ? parsed.grants.filter(
@@ -53,19 +56,21 @@ export function parseSlipGrantsCookie(
   }
 }
 
-export function appendSlipGrantCookieValue(
+export function appendUploadGrantCookieValue(
   existingValue: string | undefined,
+  bucket: UploadGrantBucket,
   filename: string,
   customerId: string | null
 ): string {
   const existing = parseSlipGrantsCookie(existingValue).filter(
-    (g) => g.f !== filename
+    (g) => !((g.b ?? "slips") === bucket && g.f === filename)
   );
-  const next: SlipGrantEntry[] = [
+  const next: UploadGrantEntry[] = [
     {
+      b: bucket,
       f: filename,
       cid: customerId,
-      exp: Date.now() + SLIP_GRANT_TTL_MS,
+      exp: Date.now() + UPLOAD_GRANT_TTL_MS,
     },
     ...existing,
   ].slice(0, MAX_GRANTS);
@@ -76,14 +81,25 @@ export function appendSlipGrantCookieValue(
   return `${b64}.${signPayload(b64)}`;
 }
 
-export function hasValidSlipGrant(
+export function appendSlipGrantCookieValue(
+  existingValue: string | undefined,
+  filename: string,
+  customerId: string | null
+): string {
+  return appendUploadGrantCookieValue(existingValue, "slips", filename, customerId);
+}
+
+export function hasValidUploadGrant(
   cookieValue: string | undefined,
+  bucket: UploadGrantBucket,
   filename: string,
   sessionCustomerId: string | null | undefined,
   isLoggedIn: boolean
 ): "allow" | "unauth" | "forbidden" {
   const grants = parseSlipGrantsCookie(cookieValue);
-  const match = grants.find((g) => g.f === filename);
+  const match = grants.find(
+    (g) => (g.b ?? "slips") === bucket && g.f === filename
+  );
   if (!match) {
     return isLoggedIn ? "forbidden" : "unauth";
   }
@@ -94,4 +110,19 @@ export function hasValidSlipGrant(
   }
 
   return !isLoggedIn ? "allow" : "forbidden";
+}
+
+export function hasValidSlipGrant(
+  cookieValue: string | undefined,
+  filename: string,
+  sessionCustomerId: string | null | undefined,
+  isLoggedIn: boolean
+): "allow" | "unauth" | "forbidden" {
+  return hasValidUploadGrant(
+    cookieValue,
+    "slips",
+    filename,
+    sessionCustomerId,
+    isLoggedIn
+  );
 }

@@ -79,6 +79,8 @@ export default function AdminTradeInPage() {
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const [revealReason, setRevealReason] = useState<"onsite_verification" | "dispute" | "police_request">("onsite_verification");
   const [revealing, setRevealing] = useState(false);
+  const [kycPhotoUrl, setKycPhotoUrl] = useState<string | null>(null);
+  const [loadingKycPhoto, setLoadingKycPhoto] = useState(false);
   const [upgradeNationalId, setUpgradeNationalId] = useState("");
   const [upgradingKyc, setUpgradingKyc] = useState(false);
 
@@ -127,9 +129,18 @@ export default function AdminTradeInPage() {
     return () => window.clearTimeout(timer);
   }, [revealedId]);
 
+  useEffect(() => {
+    if (!kycPhotoUrl) return;
+    const timer = window.setTimeout(() => {
+      setKycPhotoUrl(null);
+    }, 60000);
+    return () => window.clearTimeout(timer);
+  }, [kycPhotoUrl]);
+
   const openModal = (ti: AdminTradeIn) => {
     setSelected(ti);
     setRevealedId(null);
+    setKycPhotoUrl(null);
     setUpgradeNationalId("");
     const baseCash = ti.offered_cash_price ?? ti.estimated_min_value ?? 8000;
     setCashPrice(baseCash);
@@ -141,8 +152,29 @@ export default function AdminTradeInPage() {
     setWarrantyDays(60);
   };
 
-  const canRevealKyc =
-    user?.roleCode === "super_admin" || user?.roleCode === "admin";
+  const canRevealKyc = Boolean(user?.permissions?.includes("kyc.reveal"));
+  const canViewKycPhoto = Boolean(user?.permissions?.includes("kyc.view"));
+
+  const handleViewKycPhoto = async () => {
+    if (!selected) return;
+    setLoadingKycPhoto(true);
+    try {
+      const res = await fetch(`/api/admin/trade-ins/${selected.id}/kyc-photo-url`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: revealReason }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        toast.error(d.error || "ไม่สามารถขอดูรูปภาพบัตรประชาชนได้");
+      } else {
+        setKycPhotoUrl(d.signedUrl);
+        toast.success("แสดงรูปภาพบัตรประชาชน (ลิงก์หมดอายุและซ่อนใน 60 วินาที)");
+      }
+    } finally {
+      setLoadingKycPhoto(false);
+    }
+  };
 
   const handleRevealKyc = async () => {
     if (!selected) return;
@@ -413,7 +445,7 @@ export default function AdminTradeInPage() {
                     )}
                   </div>
                 </div>
-                {canRevealKyc && selected.kyc_crypto_status === "aes_gcm_v1" && (
+                {(canRevealKyc || (canViewKycPhoto && selected.kyc_id_photo_url)) && (
                   <div className="rounded-lg bg-[var(--surface-elevated)] border border-[var(--border)] p-3 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center gap-2">
                       <select
@@ -429,27 +461,63 @@ export default function AdminTradeInPage() {
                         <option value="dispute">dispute (ตรวจสอบข้อพิพาท)</option>
                         <option value="police_request">police_request (หมายเรียก/ตำรวจ)</option>
                       </select>
-                      <button
-                        type="button"
-                        disabled={revealing}
-                        onClick={handleRevealKyc}
-                        className="px-3 py-1.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-bold cursor-pointer disabled:opacity-50"
-                      >
-                        {revealing ? "กำลังถอดรหัส..." : "เปิดดูเลขบัตรเต็ม (ซ่อนใน 30 วิ)"}
-                      </button>
+                      {canRevealKyc && selected.kyc_crypto_status === "aes_gcm_v1" && (
+                        <button
+                          type="button"
+                          disabled={revealing}
+                          onClick={handleRevealKyc}
+                          className="px-3 py-1.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          {revealing ? "กำลังถอดรหัส..." : "เปิดดูเลขบัตรเต็ม (ซ่อนใน 30 วิ)"}
+                        </button>
+                      )}
+                      {canViewKycPhoto && selected.kyc_id_photo_url && (
+                        <button
+                          type="button"
+                          disabled={loadingKycPhoto}
+                          onClick={handleViewKycPhoto}
+                          className="px-3 py-1.5 rounded bg-[var(--grade-b-bg)] hover:bg-[var(--grade-b)]/25 text-[var(--grade-b-text)] border border-[var(--grade-b)]/40 font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          {loadingKycPhoto ? "กำลังสร้างลิงก์..." : "ดูรูปบัตร KYC (ซ่อนใน 60 วิ)"}
+                        </button>
+                      )}
                       {revealedId && (
                         <button
                           type="button"
                           onClick={() => setRevealedId(null)}
                           className="px-2.5 py-1.5 rounded border border-[var(--border-strong)] text-[var(--text-muted)] cursor-pointer"
                         >
-                          ซ่อนทันที
+                          ซ่อนเลขบัตร
+                        </button>
+                      )}
+                      {kycPhotoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setKycPhotoUrl(null)}
+                          className="px-2.5 py-1.5 rounded border border-[var(--border-strong)] text-[var(--text-muted)] cursor-pointer"
+                        >
+                          ซ่อนรูปบัตร
                         </button>
                       )}
                     </div>
                     {revealedId && (
                       <div className="font-mono text-sm font-bold text-[var(--grade-a-text)]">
                         เลขบัตรประชาชนเต็ม: {revealedId}
+                      </div>
+                    )}
+                    {kycPhotoUrl && (
+                      <div className="pt-1 space-y-1">
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          เอกสารบัตรประชาชน KYC (Signed URL 60 วินาที):
+                        </div>
+                        <Image
+                          src={kycPhotoUrl}
+                          alt="Trade-in KYC ID Document"
+                          width={360}
+                          height={220}
+                          unoptimized
+                          className="max-w-full h-auto max-h-56 rounded-lg object-contain border border-[var(--border-strong)] bg-[var(--bg)]"
+                        />
                       </div>
                     )}
                   </div>

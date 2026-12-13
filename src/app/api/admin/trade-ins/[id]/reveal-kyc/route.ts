@@ -3,18 +3,21 @@ import { z } from "zod";
 import { queryOne } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { recordAuditLog } from "@/lib/audit";
+import { canRevealTradeInKyc } from "@/lib/rbac";
+import {
+  getKycHourlyUsageCount,
+  KYC_HOURLY_QUOTA_LIMIT,
+} from "@/lib/kyc-photo-url";
 import {
   assertKycCryptoConfig,
   decryptKycNationalId,
   KycCryptoError,
 } from "@/lib/kyc-crypto";
 
-const REVEAL_ALLOWED_ROLES = new Set(["super_admin", "admin"]);
-const REVEAL_RATE_LIMIT_PER_HOUR = 20;
-
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, no-cache, must-revalidate, private",
   Pragma: "no-cache",
+  "Referrer-Policy": "no-referrer",
 };
 
 const revealSchema = z.object({
@@ -40,7 +43,7 @@ export async function POST(
   const userAgent = req.headers.get("user-agent") || null;
   const { id } = await context.params;
 
-  if (!REVEAL_ALLOWED_ROLES.has(user.roleCode)) {
+  if (!canRevealTradeInKyc(user.roleCode, user.permissions)) {
     await recordAuditLog({
       actor: user,
       action: "TRADE_IN_KYC_REVEAL_FORBIDDEN",
@@ -85,15 +88,8 @@ export async function POST(
     );
   }
 
-  const rateRow = await queryOne<{ cnt: number }>(
-    `SELECT COUNT(*)::int AS cnt
-     FROM audit_logs
-     WHERE actor_user_id = $1
-       AND action = 'TRADE_IN_KYC_NATIONAL_ID_REVEALED'
-       AND created_at > NOW() - INTERVAL '1 hour'`,
-    [user.id]
-  );
-  if ((rateRow?.cnt ?? 0) >= REVEAL_RATE_LIMIT_PER_HOUR) {
+  const hourlyUsed = await getKycHourlyUsageCount(user.id);
+  if (hourlyUsed >= KYC_HOURLY_QUOTA_LIMIT) {
     await recordAuditLog({
       actor: user,
       action: "TRADE_IN_KYC_REVEAL_RATE_LIMITED",

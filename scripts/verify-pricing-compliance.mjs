@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { Pool } from "pg";
 import {
   calculateInstallmentSchedule,
@@ -9,6 +11,8 @@ import {
 import {
   calculateBuilderAddons,
   calculateEstimatedShipDate,
+  checkNextYearHolidaysStatus,
+  DEFAULT_SHIP_SCHEDULE_CONFIG,
   WINDOWS_INSTALL_LABEL_TH,
 } from "../src/lib/pc-builder-advisor.ts";
 
@@ -194,6 +198,80 @@ async function run() {
     { cutoffTimeBkk: "15:00", closedWeekdays: [0], holidayDates: ["2026-12-16"] }
   );
   assert.equal(skipHoliday.estimatedShipDateIso, "2026-12-17");
+
+  // Exact cutoff boundary: 14:59 -> false, 15:00 -> false, 15:01 -> true (+1 day)
+  const bkk1459 = calculateEstimatedShipDate(
+    { assembly: true, windows: false, tradeIn: false },
+    new Date("2026-12-14T07:59:00.000Z"),
+    { cutoffTimeBkk: "15:00", closedWeekdays: [0], holidayDates: [] }
+  );
+  assert.equal(bkk1459.afterCutoff, false);
+  assert.equal(bkk1459.estimatedShipDateIso, "2026-12-16");
+
+  const bkk1500 = calculateEstimatedShipDate(
+    { assembly: true, windows: false, tradeIn: false },
+    new Date("2026-12-14T08:00:00.000Z"),
+    { cutoffTimeBkk: "15:00", closedWeekdays: [0], holidayDates: [] }
+  );
+  assert.equal(bkk1500.afterCutoff, false);
+  assert.equal(bkk1500.estimatedShipDateIso, "2026-12-16");
+
+  const bkk1501 = calculateEstimatedShipDate(
+    { assembly: true, windows: false, tradeIn: false },
+    new Date("2026-12-14T08:01:00.000Z"),
+    { cutoffTimeBkk: "15:00", closedWeekdays: [0], holidayDates: [] }
+  );
+  assert.equal(bkk1501.afterCutoff, true);
+  assert.equal(bkk1501.estimatedShipDateIso, "2026-12-17");
+
+  // Friday after cutoff (Fri 18 Dec 15:30 BKK -> start shifts to Sat 19, skips Sun 20, +2 business days -> Tue 22 Dec)
+  const friAfterCutoff = calculateEstimatedShipDate(
+    { assembly: true, windows: false, tradeIn: false },
+    new Date("2026-12-18T08:30:00.000Z"),
+    { cutoffTimeBkk: "15:00", closedWeekdays: [0], holidayDates: [] }
+  );
+  assert.equal(friAfterCutoff.afterCutoff, true);
+  assert.equal(friAfterCutoff.estimatedShipDateIso, "2026-12-22");
+
+  // Day before long holiday (Wed 30 Dec 14:00 BKK, Thu 31 Dec - Sat 2 Jan holidays + Sun 3 Jan closed -> Mon 4 & Tue 5 Jan)
+  const beforeLongHoliday = calculateEstimatedShipDate(
+    { assembly: true, windows: false, tradeIn: false },
+    new Date("2026-12-30T07:00:00.000Z"),
+    {
+      cutoffTimeBkk: "15:00",
+      closedWeekdays: [0],
+      holidayDates: ["2026-12-31", "2027-01-01", "2027-01-02"],
+    }
+  );
+  assert.equal(beforeLongHoliday.afterCutoff, false);
+  assert.equal(beforeLongHoliday.estimatedShipDateIso, "2027-01-05");
+
+  // checkNextYearHolidaysStatus: 2027 starts empty in DEFAULT_SHIP_SCHEDULE_CONFIG
+  const emptyNextYear = checkNextYearHolidaysStatus(
+    DEFAULT_SHIP_SCHEDULE_CONFIG.holidayDates,
+    new Date("2026-12-13T10:00:00.000Z")
+  );
+  assert.equal(emptyNextYear.currentYear, 2026);
+  assert.equal(emptyNextYear.nextYear, 2027);
+  assert.equal(emptyNextYear.nextYearCount, 0);
+  assert.equal(emptyNextYear.isNextYearEmpty, true);
+
+  const populatedNextYear = checkNextYearHolidaysStatus(
+    ["2026-12-31", "2027-01-01"],
+    new Date("2026-12-13T10:00:00.000Z")
+  );
+  assert.equal(populatedNextYear.nextYearCount, 1);
+  assert.equal(populatedNextYear.isNextYearEmpty, false);
+
+  // Installment disclaimer note in checkout/page.tsx
+  const checkoutSource = fs.readFileSync(
+    path.resolve("src/app/checkout/page.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    checkoutSource.includes("ยอดผ่อนจริงเป็นไปตามที่ธนาคารผู้ออกบัตรคำนวณ"),
+    "Missing bank installment disclaimer note in src/app/checkout/page.tsx"
+  );
 
   // All 6 core parts -> FREE assembly
   const coreSix = calculateBuilderAddons(

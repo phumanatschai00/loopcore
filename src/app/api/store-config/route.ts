@@ -36,7 +36,7 @@ export async function GET() {
         express_fee: 250,
         cutoff_time: "15:00",
         closed_weekdays: [0],
-        holidays: ["2026-12-31", "2027-01-01"],
+        holidays: ["2026-12-31"],
         ...(map.shipping_config || {}),
       },
       checkoutPolicy: {
@@ -52,6 +52,9 @@ export async function GET() {
         standard_fee: 120,
         free_shipping_threshold: 3000,
         express_fee: 250,
+        cutoff_time: "15:00",
+        closed_weekdays: [0],
+        holidays: ["2026-12-31"],
       },
       checkoutPolicy: {
         allow_coupon_with_installment_0: process.env.ALLOW_COUPON_WITH_INSTALLMENT_0 === "true",

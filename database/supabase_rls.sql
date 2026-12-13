@@ -52,7 +52,7 @@ CREATE POLICY "Customers view own trade_ins"
   ON trade_ins FOR SELECT
   USING (
     customer_id IN (SELECT id FROM customers WHERE user_id = auth.uid())
-    OR public.current_loopcore_role() IN ('super_admin', 'admin', 'sales', 'warehouse')
+    OR public.current_loopcore_role() IN ('super_admin', 'admin', 'sales')
   );
 
 CREATE POLICY "Customers view own repairs"
@@ -71,8 +71,7 @@ CREATE POLICY "Only admins can read audit logs"
   USING (public.current_loopcore_role() IN ('super_admin', 'admin'));
 
 -- Column-level KYC isolation for Supabase anon & authenticated roles
-REVOKE ALL ON TABLE trade_ins FROM anon;
-REVOKE SELECT ON TABLE trade_ins FROM authenticated;
+REVOKE ALL ON TABLE trade_ins FROM anon, authenticated;
 GRANT SELECT (
   id, request_number, customer_id, status, work_status,
   estimated_min_value, estimated_max_value, offered_cash_price,

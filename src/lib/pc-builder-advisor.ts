@@ -64,8 +64,83 @@ export interface ShipScheduleConfig {
 export const DEFAULT_SHIP_SCHEDULE_CONFIG: Required<ShipScheduleConfig> = {
   cutoffTimeBkk: "15:00",
   closedWeekdays: [0],
-  holidayDates: ["2026-12-31", "2027-01-01"],
+  holidayDates: ["2026-12-31"],
 };
+
+const BKK_FORMATTER = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Bangkok",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  weekday: "short",
+  hourCycle: "h23",
+});
+
+const WEEKDAY_MAP: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+function getBkkParts(date: Date): {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+  weekday: number;
+  ymd: string;
+} {
+  const parts = BKK_FORMATTER.formatToParts(date);
+  const map: Record<string, string> = {};
+  for (const p of parts) {
+    if (p.type !== "literal") {
+      map[p.type] = p.value;
+    }
+  }
+  const year = Number(map.year);
+  const month = Number(map.month);
+  const day = Number(map.day);
+  const hour = Number(map.hour) % 24;
+  const minute = Number(map.minute);
+  const second = Number(map.second);
+  const weekday = WEEKDAY_MAP[map.weekday] ?? 0;
+  const ymd = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return { year, month, day, hour, minute, second, weekday, ymd };
+}
+
+export interface NextYearHolidaysStatus {
+  currentYear: number;
+  nextYear: number;
+  nextYearCount: number;
+  isNextYearEmpty: boolean;
+}
+
+export function checkNextYearHolidaysStatus(
+  holidayDates: string[] = DEFAULT_SHIP_SCHEDULE_CONFIG.holidayDates,
+  referenceDate: Date = new Date()
+): NextYearHolidaysStatus {
+  const currentYear = getBkkParts(referenceDate).year;
+  const nextYear = currentYear + 1;
+  const prefix = `${nextYear}-`;
+  const nextYearCount = (holidayDates || []).filter(
+    (d) => typeof d === "string" && d.trim().startsWith(prefix)
+  ).length;
+  return {
+    currentYear,
+    nextYear,
+    nextYearCount,
+    isNextYearEmpty: nextYearCount === 0,
+  };
+}
 
 function parseCutoffMinutes(cutoffTimeBkk: string): {
   label: string;
@@ -79,13 +154,6 @@ function parseCutoffMinutes(cutoffTimeBkk: string): {
     label: `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`,
     totalMinutes: hh * 60 + mm,
   };
-}
-
-function toBkkYmd(d: Date): string {
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(d.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }
 
 export function countCoreAssemblyParts(
@@ -118,23 +186,19 @@ export function calculateEstimatedShipDate(
     scheduleConfig?.holidayDates ?? DEFAULT_SHIP_SCHEDULE_CONFIG.holidayDates
   );
 
-  // Shift referenceDate by +7h so UTC getters represent Asia/Bangkok wall-clock time
-  const bkkWall = new Date(referenceDate.getTime() + 7 * 3600_000);
-  const nowMinutes =
-    bkkWall.getUTCHours() * 60 +
-    bkkWall.getUTCMinutes() +
-    bkkWall.getUTCSeconds() / 60;
+  const bkkNow = getBkkParts(referenceDate);
+  const nowMinutes = bkkNow.hour * 60 + bkkNow.minute + bkkNow.second / 60;
   const afterCutoff = nowMinutes > cutoffParsed.totalMinutes;
 
-  // Use 12:00 Bangkok (05:00 UTC) so Intl.DateTimeFormat(..., timeZone: "Asia/Bangkok") is always exact
+  // Use 12:00 Bangkok (05:00 UTC) as day anchor so Intl.DateTimeFormat(..., timeZone: "Asia/Bangkok") is unambiguous
   const todayNoonUtc = new Date(
-    Date.UTC(bkkWall.getUTCFullYear(), bkkWall.getUTCMonth(), bkkWall.getUTCDate(), 5, 0, 0)
+    Date.UTC(bkkNow.year, bkkNow.month - 1, bkkNow.day, 5, 0, 0)
   );
   const cursor = new Date(todayNoonUtc.getTime());
 
   const isStoreHoliday = (d: Date) => {
-    const bkkDay = new Date(d.getTime() + 7 * 3600_000);
-    return closedWeekdays.includes(bkkDay.getUTCDay()) || holidaySet.has(toBkkYmd(bkkDay));
+    const bkkDay = getBkkParts(d);
+    return closedWeekdays.includes(bkkDay.weekday) || holidaySet.has(bkkDay.ymd);
   };
 
   if (afterCutoff) {
@@ -152,8 +216,7 @@ export function calculateEstimatedShipDate(
     }
   }
 
-  const cursorBkk = new Date(cursor.getTime() + 7 * 3600_000);
-  const estimatedShipDateIso = toBkkYmd(cursorBkk);
+  const estimatedShipDateIso = getBkkParts(cursor).ymd;
   const estimatedShipLeadDays = Math.round(
     (cursor.getTime() - todayNoonUtc.getTime()) / 86_400_000
   );

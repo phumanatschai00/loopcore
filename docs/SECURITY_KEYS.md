@@ -75,3 +75,10 @@ pg_dump -Fc --no-owner --no-privileges "$DATABASE_URL" -f "loopcore-prod-$(date 
   - อนุญาตเฉพาะบทบาท **`super_admin`** เท่านั้น (บทบาทอื่นได้ HTTP `403`)
   - ส่งออก `kyc_national_id_encrypted` เพื่อการกู้คืนได้เฉพาะ `super_admin` และ **ไม่ส่งออก `kyc_national_id_hmac` เด็ดขาด**
   - บันทึกเหตุการณ์ลง `audit_logs` (`DATABASE_BACKUP_EXPORTED`) พร้อม IP และ User-Agent ทุกครั้ง
+
+---
+
+## 6. สถาปัตยกรรมการเชื่อมต่อฐานข้อมูล (Direct PostgreSQL + RLS Defense-in-Depth)
+
+- **Production Runtime ใช้ Direct PostgreSQL Connection ผ่าน Server-Side `pg` Pool (`src/lib/db.ts`)** โดยแอปพลิเคชัน Next.js API Routes เป็นผู้บังคับใช้สิทธิ์ RBAC (`src/lib/rbac.ts`), Signed URL (`src/lib/kyc-photo-url.ts`), และการเข้ารหัส/ถอดรหัส KYC (`src/lib/kyc-crypto.ts`) ก่อนเข้าถึงข้อมูลทุกครั้ง
+- ไฟล์ [`database/supabase_rls.sql`](../database/supabase_rls.sql) ทำหน้าที่เป็นชั้นป้องกันเชิงลึก (**Defense-in-Depth**) สำหรับกรณีที่ฐานข้อมูลเปิดใช้งานผ่าน Supabase PostgREST หรือบทบาท `anon` / `authenticated` โดยจำกัดสิทธิ์ `trade_ins` เฉพาะเจ้าของรายการหรือบทบาทที่ได้รับอนุญาต (`super_admin`, `admin`, `sales`) และจำกัดสิทธิ์ระดับคอลัมน์ (`GRANT SELECT` เฉพาะคอลัมน์ที่ไม่ใช่ข้อมูล KYC และไม่อนุญาต `INSERT`/`UPDATE` บนคอลัมน์ KYC)

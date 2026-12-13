@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { query } from "@/lib/db";
@@ -13,7 +12,6 @@ export async function GET(req: NextRequest) {
   }
 
   const sessionUser = await getSessionUser();
-  const tokenParam = req.nextUrl.searchParams.get("token")?.trim() || "";
   const records: Array<Record<string, unknown>> = [];
 
   try {
@@ -247,27 +245,13 @@ export async function GET(req: NextRequest) {
     );
 
     for (const o of orderHits) {
-      let hasGuestToken = false;
-      if (o.is_guest && o.guest_access_token && tokenParam) {
-        const expected = Buffer.from(o.guest_access_token, "utf8");
-        const actual = Buffer.from(tokenParam, "utf8");
-        hasGuestToken =
-          expected.length === actual.length &&
-          crypto.timingSafeEqual(expected, actual);
-      }
-
       const canSeeSlip = Boolean(
-        (sessionUser && canVerifyPaymentSlip(sessionUser.roleCode, sessionUser.permissions)) ||
-          (sessionUser?.customerId && o.customer_id === sessionUser.customerId) ||
-          hasGuestToken
+        sessionUser &&
+          (canVerifyPaymentSlip(sessionUser.roleCode, sessionUser.permissions) ||
+            (sessionUser.customerId && o.customer_id === sessionUser.customerId))
       );
 
-      const slipImageUrl =
-        canSeeSlip && o.slip_image_url
-          ? o.is_guest && hasGuestToken
-            ? `${o.slip_image_url}?token=${encodeURIComponent(tokenParam)}`
-            : o.slip_image_url
-          : null;
+      const slipImageUrl = canSeeSlip && o.slip_image_url ? o.slip_image_url : null;
 
       records.push({
         entityType: "order",
