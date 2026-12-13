@@ -162,7 +162,8 @@ async function run() {
   const tiId1 = sub1Json.tradeIn.id;
   const tiReq1 = sub1Json.tradeIn.request_number;
   assert.equal(sub1Json.tradeIn.kyc_national_id_masked, "1-XXXX-XXXXX-X5-0");
-  assert.equal("kyc_national_id_hash" in sub1Json.tradeIn, false, "Must not leak national ID hash");
+  assert.equal("kyc_national_id_encrypted" in sub1Json.tradeIn, false, "Must not leak encrypted national ID");
+  assert.equal("kyc_national_id_hmac" in sub1Json.tradeIn, false, "Must not leak national ID HMAC");
 
   // Admin mark received -> inspect -> appraise counter-offer
   for (const payload of [

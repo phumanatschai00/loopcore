@@ -69,3 +69,24 @@ CREATE POLICY "Customers view own notifications"
 CREATE POLICY "Only admins can read audit logs"
   ON audit_logs FOR SELECT
   USING (public.current_loopcore_role() IN ('super_admin', 'admin'));
+
+-- Column-level KYC isolation for Supabase anon & authenticated roles
+REVOKE ALL ON TABLE trade_ins FROM anon;
+REVOKE SELECT ON TABLE trade_ins FROM authenticated;
+GRANT SELECT (
+  id, request_number, customer_id, status, work_status,
+  estimated_min_value, estimated_max_value, offered_cash_price,
+  bonus_percent, offered_credit_price, payout_type, dropoff_method,
+  appointment_date, inspection_notes, appraised_by, converted_product_id,
+  kyc_crypto_status, pdpa_consent_accepted, pdpa_consented_at,
+  return_requested, counter_offer_reason, created_at, updated_at
+) ON TABLE trade_ins TO authenticated;
+
+-- Admin-only Storage Bucket policies for KYC ID documents & Payment Slips
+DROP POLICY IF EXISTS "Admins only read KYC and slips storage" ON storage.objects;
+CREATE POLICY "Admins only read KYC and slips storage"
+  ON storage.objects FOR SELECT
+  USING (
+    bucket_id IN ('kyc', 'slips')
+    AND public.current_loopcore_role() IN ('super_admin', 'admin')
+  );

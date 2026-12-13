@@ -9,6 +9,7 @@ const UPLOAD_ROOT =
 
 const ALLOWED_BUCKETS = new Set([
   "slips",
+  "kyc",
   "trade-ins",
   "repairs",
   "products",
@@ -57,14 +58,17 @@ export async function POST(req: NextRequest) {
 
     const destDir = path.join(/*turbopackIgnore: true*/ UPLOAD_ROOT, bucket);
     fs.mkdirSync(destDir, { recursive: true });
-    const filename = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
+    const filename = `${crypto.randomBytes(16).toString("hex")}${ext}`;
     const fullPath = path.join(/*turbopackIgnore: true*/ destDir, filename);
 
     const bytes = await file.arrayBuffer();
     fs.writeFileSync(fullPath, Buffer.from(bytes));
 
     const url = `/api/uploads/${bucket}/${filename}`;
-    return NextResponse.json({ url, filename, bucket });
+    return NextResponse.json(
+      { url, filename, bucket },
+      { headers: { "Cache-Control": "no-store, private" } }
+    );
   } catch (err) {
     console.error("Upload error:", err);
     return NextResponse.json(

@@ -38,7 +38,10 @@ interface AdminTradeIn {
   inspection_notes: string;
   kyc_full_name?: string;
   kyc_national_id_masked?: string;
+  kyc_crypto_status?: "aes_gcm_v1" | "legacy_hmac_only" | "missing";
+  kyc_duplicate_count?: number;
   kyc_phone?: string;
+  kyc_id_photo_url?: string;
   pdpa_consent_accepted?: boolean;
   return_requested?: boolean;
   counter_offer_reason?: string;
@@ -68,11 +71,16 @@ interface BasePriceRow {
 }
 
 export default function AdminTradeInPage() {
-  const { lang, t } = useApp();
+  const { lang, t, user } = useApp();
   const [tradeIns, setTradeIns] = useState<AdminTradeIn[]>([]);
   const [categories, setCategories] = useState<Array<{ id: number; slug: string; name_th: string }>>([]);
   const [catalog, setCatalog] = useState<BasePriceRow[]>([]);
   const [selected, setSelected] = useState<AdminTradeIn | null>(null);
+  const [revealedId, setRevealedId] = useState<string | null>(null);
+  const [revealReason, setRevealReason] = useState<"onsite_verification" | "dispute" | "police_request">("onsite_verification");
+  const [revealing, setRevealing] = useState(false);
+  const [upgradeNationalId, setUpgradeNationalId] = useState("");
+  const [upgradingKyc, setUpgradingKyc] = useState(false);
 
   const [cashPrice, setCashPrice] = useState(10000);
   const [bonusPct, setBonusPct] = useState(10);
@@ -111,8 +119,18 @@ export default function AdminTradeInPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!revealedId) return;
+    const timer = window.setTimeout(() => {
+      setRevealedId(null);
+    }, 30000);
+    return () => window.clearTimeout(timer);
+  }, [revealedId]);
+
   const openModal = (ti: AdminTradeIn) => {
     setSelected(ti);
+    setRevealedId(null);
+    setUpgradeNationalId("");
     const baseCash = ti.offered_cash_price ?? ti.estimated_min_value ?? 8000;
     setCashPrice(baseCash);
     setBonusPct(ti.bonus_percent ?? 10);
@@ -121,6 +139,65 @@ export default function AdminTradeInPage() {
     setCounterOfferReason(ti.counter_offer_reason || "");
     setResalePrice(Math.round(baseCash * 1.3));
     setWarrantyDays(60);
+  };
+
+  const canRevealKyc =
+    user?.roleCode === "super_admin" || user?.roleCode === "admin";
+
+  const handleRevealKyc = async () => {
+    if (!selected) return;
+    setRevealing(true);
+    try {
+      const res = await fetch(`/api/admin/trade-ins/${selected.id}/reveal-kyc`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: revealReason }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        toast.error(d.error || "ไม่สามารถเปิดดูเลขบัตรประชาชนได้");
+      } else {
+        setRevealedId(d.nationalId);
+        toast.success("แสดงเลขบัตรประชาชนเต็ม (จะซ่อนอัตโนมัติใน 30 วินาที)");
+      }
+    } finally {
+      setRevealing(false);
+    }
+  };
+
+  const handleUpgradeLegacyKyc = async () => {
+    if (!selected) return;
+    setUpgradingKyc(true);
+    try {
+      const res = await fetch("/api/admin/trade-ins", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tradeInId: selected.id,
+          action: "upgrade_legacy_kyc",
+          kycNationalId: upgradeNationalId,
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        toast.error(d.error || "อัปเกรด KYC ไม่สำเร็จ");
+      } else {
+        toast.success(d.message || "อัปเกรด KYC เป็น AES-256-GCM แล้ว");
+        setUpgradeNationalId("");
+        setSelected((prev) =>
+          prev
+            ? {
+                ...prev,
+                kyc_crypto_status: "aes_gcm_v1",
+                kyc_national_id_masked: d.kyc_national_id_masked,
+              }
+            : prev
+        );
+        loadData();
+      }
+    } finally {
+      setUpgradingKyc(false);
+    }
   };
 
   const runAction = async (
@@ -319,6 +396,16 @@ export default function AdminTradeInPage() {
                         KYC: {selected.kyc_national_id_masked}
                       </span>
                     )}
+                    {selected.kyc_crypto_status && (
+                      <span className="px-2 py-0.5 rounded bg-[var(--surface-elevated)] text-[var(--text-muted)] border border-[var(--border)] font-mono">
+                        {selected.kyc_crypto_status}
+                      </span>
+                    )}
+                    {(selected.kyc_duplicate_count ?? 0) > 1 && (
+                      <span className="px-2 py-0.5 rounded bg-[var(--grade-c-bg)] text-[var(--grade-c-text)] font-mono">
+                        พบข้อมูลบัตรซ้ำ {selected.kyc_duplicate_count} คำขอ
+                      </span>
+                    )}
                     {selected.return_requested && (
                       <span className="px-2 py-0.5 rounded bg-[var(--danger-bg)] text-[var(--danger-text)] font-bold">
                         ลูกค้าขอรับของคืน
@@ -326,6 +413,72 @@ export default function AdminTradeInPage() {
                     )}
                   </div>
                 </div>
+                {canRevealKyc && selected.kyc_crypto_status === "aes_gcm_v1" && (
+                  <div className="rounded-lg bg-[var(--surface-elevated)] border border-[var(--border)] p-3 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={revealReason}
+                        onChange={(e) =>
+                          setRevealReason(
+                            e.target.value as "onsite_verification" | "dispute" | "police_request"
+                          )
+                        }
+                        className="px-2.5 py-1.5 rounded bg-[var(--bg)] border border-[var(--border-strong)] text-[var(--text)]"
+                      >
+                        <option value="onsite_verification">onsite_verification (ตรวจยืนยันหน้างาน)</option>
+                        <option value="dispute">dispute (ตรวจสอบข้อพิพาท)</option>
+                        <option value="police_request">police_request (หมายเรียก/ตำรวจ)</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={revealing}
+                        onClick={handleRevealKyc}
+                        className="px-3 py-1.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        {revealing ? "กำลังถอดรหัส..." : "เปิดดูเลขบัตรเต็ม (ซ่อนใน 30 วิ)"}
+                      </button>
+                      {revealedId && (
+                        <button
+                          type="button"
+                          onClick={() => setRevealedId(null)}
+                          className="px-2.5 py-1.5 rounded border border-[var(--border-strong)] text-[var(--text-muted)] cursor-pointer"
+                        >
+                          ซ่อนทันที
+                        </button>
+                      )}
+                    </div>
+                    {revealedId && (
+                      <div className="font-mono text-sm font-bold text-[var(--grade-a-text)]">
+                        เลขบัตรประชาชนเต็ม: {revealedId}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {selected.kyc_crypto_status === "legacy_hmac_only" && (
+                  <div className="rounded-lg bg-[var(--surface-elevated)] border border-[var(--grade-c)]/40 p-3 space-y-2 text-xs">
+                    <div className="text-[var(--grade-c-text)] font-semibold">
+                      ข้อมูลเดิม (legacy_hmac_only): กรอกเลขบัตร 13 หลักหน้างานเพื่อเทียบ HMAC และเข้ารหัส AES-256-GCM
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="text"
+                        maxLength={17}
+                        value={upgradeNationalId}
+                        onChange={(e) => setUpgradeNationalId(e.target.value)}
+                        placeholder="กรอกเลขบัตรประชาชน 13 หลัก"
+                        className="flex-1 min-w-[200px] px-2.5 py-1.5 rounded bg-[var(--bg)] border border-[var(--border-strong)] font-mono text-[var(--text)]"
+                      />
+                      <button
+                        type="button"
+                        disabled={upgradingKyc || !upgradeNationalId.trim()}
+                        onClick={handleUpgradeLegacyKyc}
+                        className="px-3 py-1.5 rounded bg-[var(--grade-a-bg)] text-[var(--grade-a-text)] border border-[var(--grade-a)]/40 font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        {upgradingKyc ? "กำลังตรวจสอบ..." : "ยืนยัน & เข้ารหัส KYC"}
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <p className="text-xs text-[var(--text-muted)]">{selected.items?.[0]?.specs_text}</p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   {selected.items?.[0]?.photos?.map((url, idx) => (
