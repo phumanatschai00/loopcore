@@ -31,6 +31,7 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as {
       code?: string;
       subtotal?: number;
+      paymentMethod?: string | null;
       items?: Array<{ productId: string; quantity: number }>;
     };
     const cleanCode = (body.code || "").trim().toUpperCase();
@@ -43,9 +44,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const coupon = await queryOne<CouponRecord>(
-      "SELECT * FROM coupons WHERE code = $1",
-      [cleanCode]
+    const [coupon, policyRow] = await Promise.all([
+      queryOne<CouponRecord>("SELECT * FROM coupons WHERE code = $1", [cleanCode]),
+      queryOne<{ value: { allow_coupon_with_installment_0?: boolean } }>(
+        "SELECT value FROM settings WHERE key = 'checkout_policy'"
+      ),
+    ]);
+    const allowCouponWithInstallment0 = Boolean(
+      policyRow?.value?.allow_coupon_with_installment_0 ??
+        (process.env.ALLOW_COUPON_WITH_INSTALLMENT_0 === "true")
     );
 
     const user = await getSessionUser();
@@ -97,6 +104,8 @@ export async function POST(req: NextRequest) {
       fallbackSubtotal,
       customerOrderCount,
       isGuest: !user?.customerId,
+      paymentMethod: body.paymentMethod ?? null,
+      allowCouponWithInstallment0,
     });
 
     if (!evaluation.valid) {

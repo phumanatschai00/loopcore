@@ -6,6 +6,7 @@ import { getSessionUser } from "@/lib/auth";
 import { generateCode } from "@/lib/format";
 import { notifyStaffRoles, recordAuditLog } from "@/lib/audit";
 import {
+  calculateInstallmentSchedule,
   calculateShippingQuote,
   COD_MAX_AMOUNT,
   INSTALLMENT_MIN_AMOUNT,
@@ -53,6 +54,15 @@ const checkoutSchema = z.object({
   transferReference: z.string().optional().default(""),
   customerNotes: z.string().optional().default(""),
   clearanceConsentAccepted: z.boolean().optional().default(false),
+  clearanceConsentedAt: z.string().optional().nullable(),
+  clearanceAcceptedDefects: z
+    .array(
+      z.object({
+        productId: z.string().uuid(),
+        defectSummary: z.string().optional(),
+      })
+    )
+    .optional(),
   pdpaConsentAccepted: z.boolean().optional().default(false),
 });
 
@@ -104,6 +114,9 @@ export async function POST(req: NextRequest) {
         serialNumber: string | null;
         weightKg: number;
         fragile: boolean;
+        requiresConsent: boolean;
+        defectSummary: string;
+        defectImageUrl: string;
       }> = [];
 
       for (const reqItem of input.items) {
@@ -118,6 +131,8 @@ export async function POST(req: NextRequest) {
           warranty_days: number;
           is_active: boolean;
           requires_consent: boolean;
+          inspection_summary: string | null;
+          defect_image_url: string | null;
           shipping_meta: { weight_kg?: number; fragile?: boolean } | null;
           inventory_id: string;
           quantity_on_hand: number;
@@ -125,7 +140,16 @@ export async function POST(req: NextRequest) {
           `SELECT p.id, p.name_th, p.sku, p.condition_type, c.slug AS category_slug,
                   p.sale_price::float8 AS sale_price,
                   p.cost_price::float8 AS cost_price,
-                  p.warranty_days, p.is_active, p.requires_consent, p.shipping_meta,
+                  p.warranty_days, p.is_active, p.requires_consent,
+                  p.inspection_summary, p.shipping_meta,
+                  COALESCE(
+                    (SELECT pi.url FROM product_images pi
+                     WHERE pi.product_id = p.id
+                     ORDER BY CASE WHEN pi.url LIKE '%defect%' THEN 0 ELSE 1 END,
+                              pi.is_primary DESC, pi.sort_order ASC
+                     LIMIT 1),
+                    '/images/hardware/defect-closeup.jpg'
+                  ) AS defect_image_url,
                   inv.id AS inventory_id, inv.quantity_on_hand
            FROM products p
            JOIN categories c ON c.id = p.category_id
@@ -184,30 +208,23 @@ export async function POST(req: NextRequest) {
           serialNumber: assignedSn,
           weightKg: Number(prod.shipping_meta?.weight_kg ?? 1),
           fragile: Boolean(prod.shipping_meta?.fragile ?? false),
+          requiresConsent: Boolean(prod.requires_consent || prod.condition_type === "clearance"),
+          defectSummary:
+            (prod.inspection_summary || "").trim() ||
+            "สินค้า Clearance มีตำหนิภายนอกหรืออุปกรณ์ไม่ครบ (คืนสินค้าได้ภายใน 7 วัน)",
+          defectImageUrl: prod.defect_image_url || "/images/hardware/defect-closeup.jpg",
         });
       }
 
-      // 3. Calculate shipping fee server-side from weight/dimensions & province
-      const resolvedMethod =
-        input.shippingMethod ??
-        (input.shippingType === "express" ? "bkk_express" : "standard");
-      const shippingQuote = calculateShippingQuote(
-        verifiedItems.map((it) => ({
-          weightKg: it.weightKg,
-          fragile: it.fragile,
-          categorySlug: it.categorySlug,
-          quantity: it.quantity,
-        })),
-        subtotal,
-        input.shippingAddress.province
+      // 3. Load checkout policy & validate 1 coupon server-side BEFORE shipping threshold
+      const policyRes = await client.query<{ value: { allow_coupon_with_installment_0?: boolean } }>(
+        "SELECT value FROM settings WHERE key = 'checkout_policy'"
       );
-      const chosenOption =
-        shippingQuote.options.find((o) => o.id === resolvedMethod && o.available) ||
-        shippingQuote.options.find((o) => o.id === shippingQuote.recommendedMethod) ||
-        shippingQuote.options[0];
-      const shippingFee = chosenOption.fee;
+      const allowCouponWithInstallment0 = Boolean(
+        policyRes.rows[0]?.value?.allow_coupon_with_installment_0 ??
+          (process.env.ALLOW_COUPON_WITH_INSTALLMENT_0 === "true")
+      );
 
-      // 4. Validate & consume 1 coupon server-side (Table 8.3 rules)
       let discountAmount = 0;
       let appliedCoupon: string | null = null;
       if (input.couponCode?.trim()) {
@@ -237,6 +254,8 @@ export async function POST(req: NextRequest) {
           })),
           customerOrderCount,
           isGuest,
+          paymentMethod: input.paymentMethod,
+          allowCouponWithInstallment0,
         });
         if (!evalRes.valid) {
           throw new Error(`COUPON_RULE:${evalRes.error}`);
@@ -248,6 +267,27 @@ export async function POST(req: NextRequest) {
         );
         appliedCoupon = code;
       }
+
+      // 4. Calculate shipping fee server-side from weight/dimensions, province & NET subtotal after coupon
+      const netSubtotalAfterCoupon = Math.max(0, subtotal - discountAmount);
+      const resolvedMethod =
+        input.shippingMethod ??
+        (input.shippingType === "express" ? "bkk_express" : "standard");
+      const shippingQuote = calculateShippingQuote(
+        verifiedItems.map((it) => ({
+          weightKg: it.weightKg,
+          fragile: it.fragile,
+          categorySlug: it.categorySlug,
+          quantity: it.quantity,
+        })),
+        netSubtotalAfterCoupon,
+        input.shippingAddress.province
+      );
+      const chosenOption =
+        shippingQuote.options.find((o) => o.id === resolvedMethod && o.available) ||
+        shippingQuote.options.find((o) => o.id === shippingQuote.recommendedMethod) ||
+        shippingQuote.options[0];
+      const shippingFee = chosenOption.fee;
 
       // 5. Apply Trade-in Credit (members only)
       let creditUsed = 0;
@@ -302,14 +342,35 @@ export async function POST(req: NextRequest) {
       const orderNumber = generateCode("LC");
       const guestAccessToken = isGuest ? crypto.randomBytes(24).toString("hex") : null;
 
+      const clearanceItems = verifiedItems.filter((it) => it.requiresConsent);
+      const hasClearanceOrder = clearanceItems.length > 0;
+      const parsedClearanceTime =
+        input.clearanceConsentedAt && !Number.isNaN(Date.parse(input.clearanceConsentedAt))
+          ? new Date(input.clearanceConsentedAt)
+          : new Date();
+      const clearanceConsentedAt = hasClearanceOrder ? parsedClearanceTime : null;
+      const acceptedAtIso = clearanceConsentedAt ? clearanceConsentedAt.toISOString() : null;
+      const clearanceAcceptedDefects = hasClearanceOrder
+        ? clearanceItems.map((it) => ({
+            product_id: it.productId,
+            sku: it.sku,
+            name_th: it.name,
+            quantity: it.quantity,
+            defect_summary: it.defectSummary,
+            defect_image_url: it.defectImageUrl,
+            accepted_at: acceptedAtIso,
+          }))
+        : [];
+
       const orderRes = await client.query(
         `INSERT INTO orders (
            order_number, customer_id, is_guest, guest_email, guest_phone, guest_access_token,
            shipping_address_snapshot, shipping_method, pdpa_consent_accepted,
+           clearance_consent_accepted, clearance_consented_at, clearance_accepted_defects,
            subtotal, shipping_fee, discount_amount, coupon_code,
            trade_in_credit_used, total_amount, total_cost,
            order_status, payment_status, customer_notes
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
          RETURNING *`,
         [
           orderNumber,
@@ -321,6 +382,9 @@ export async function POST(req: NextRequest) {
           JSON.stringify(input.shippingAddress),
           chosenOption.id,
           input.pdpaConsentAccepted,
+          hasClearanceOrder ? input.clearanceConsentAccepted : false,
+          clearanceConsentedAt,
+          JSON.stringify(clearanceAcceptedDefects),
           subtotal,
           shippingFee,
           discountAmount,
@@ -415,6 +479,10 @@ export async function POST(req: NextRequest) {
             gatewayReady: true,
             channel: effectivePaymentMethod,
             installmentMonths: input.installmentMonths ?? null,
+            installmentSchedule:
+              effectivePaymentMethod === "installment_0"
+                ? calculateInstallmentSchedule(totalAmount, input.installmentMonths ?? 6)
+                : null,
             creditApplied: creditUsed,
           }),
         ]

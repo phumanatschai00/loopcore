@@ -35,7 +35,7 @@ const SERVICE_OPTIONS = [
   { id: "bios_flash", priceHint: "฿350 - ฿650", descTh: "แก้ไข / แฟลช BIOS เมนบอร์ด อัปเดตรองรับ CPU รุ่นใหม่", descEn: "Motherboard BIOS recovery, flash & CPU microcode update" },
   { id: "cleaning", priceHint: "฿790 - ฿1,490", descTh: "ล้างฝุ่น Ultrasonic เปลี่ยนซิลิโคน PTM7950 ทั้งระบบ", descEn: "Deep clean & PTM7950 thermal repaste for CPU/GPU" },
   { id: "diagnostic", priceHint: "฿350", descTh: "ตรวจเช็ก Benchmark, Thermal, RAM, Power Supply", descEn: "Full 32-point hardware stress & health check" },
-  { id: "os_software", priceHint: "฿590", descTh: "ลง Windows ลิขสิทธิ์แท้ ไดรเวอร์ครบ พร้อมใช้งาน", descEn: "Clean OS, genuine drivers & optimization" },
+  { id: "os_software", priceHint: "฿590", descTh: "ค่าบริการติดตั้ง (ลูกค้ามี License เอง) พร้อมลงไดรเวอร์ครบ", descEn: "OS installation service (customer provides own license) & drivers" },
 ] as const;
 
 interface TrackedRecord {

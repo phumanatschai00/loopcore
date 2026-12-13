@@ -8,12 +8,18 @@ import {
 export async function GET() {
   try {
     const rows = await query<{ key: string; value: Record<string, unknown> }>(
-      "SELECT key, value FROM settings WHERE key IN ('site_identity', 'payment_accounts', 'shipping_config')"
+      "SELECT key, value FROM settings WHERE key IN ('site_identity', 'payment_accounts', 'shipping_config', 'checkout_policy')"
     );
     const map: Record<string, Record<string, unknown>> = {};
     for (const r of rows) {
       map[r.key] = r.value;
     }
+
+    const rawPolicy = map.checkout_policy || {};
+    const allowCouponWithInstallment0 = Boolean(
+      rawPolicy.allow_coupon_with_installment_0 ??
+        (process.env.ALLOW_COUPON_WITH_INSTALLMENT_0 === "true")
+    );
 
     return NextResponse.json({
       siteIdentity: {
@@ -29,6 +35,9 @@ export async function GET() {
         free_shipping_threshold: 3000,
         express_fee: 250,
       },
+      checkoutPolicy: {
+        allow_coupon_with_installment_0: allowCouponWithInstallment0,
+      },
     });
   } catch (err) {
     console.error("Store config GET error:", err);
@@ -39,6 +48,9 @@ export async function GET() {
         standard_fee: 120,
         free_shipping_threshold: 3000,
         express_fee: 250,
+      },
+      checkoutPolicy: {
+        allow_coupon_with_installment_0: process.env.ALLOW_COUPON_WITH_INSTALLMENT_0 === "true",
       },
     });
   }

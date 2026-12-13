@@ -430,8 +430,8 @@ export function PcBuilderClient({
 
   const report = useMemo(() => evaluatePcCompatibility(selected), [selected]);
   const addonCalc = useMemo(
-    () => calculateBuilderAddons(addons, report.partCount),
-    [addons, report.partCount]
+    () => calculateBuilderAddons(addons, selected),
+    [addons, selected]
   );
   const grandTotal = report.totalPrice + addonCalc.totalAddonFee;
 
@@ -1094,12 +1094,21 @@ export function PcBuilderClient({
                       onChange={(e) => setAddons((a) => ({ ...a, assembly: e.target.checked }))}
                       className="mt-0.5 accent-[var(--primary)]"
                     />
-                    <span>ประกอบและจัดสาย + Stress Test 24 ชม.</span>
+                    <span className="space-y-0.5">
+                      <span className="block">ประกอบและจัดสาย + Stress Test 24 ชม.</span>
+                      <span className="block text-[11px] text-[var(--text-muted)]">
+                        ฟรีเมื่อเลือกชิ้นหลักครบ 6 ชิ้น (CPU, MB, RAM, Storage, PSU, Case) • เลือกแล้ว {addonCalc.corePartCount}/6
+                      </span>
+                    </span>
                   </span>
                   <span className="font-mono text-[var(--grade-a-text)] shrink-0">
                     {addonCalc.assemblyFree ? "ฟรี" : "+฿1,200"}
                   </span>
                 </label>
+
+                <div className="rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] px-3 py-2 text-[11px] text-[var(--grade-a-text)]">
+                  {addonCalc.estimatedShipLabelTh}
+                </div>
 
                 <label className="flex items-start justify-between gap-2 text-xs cursor-pointer">
                   <span className="flex items-start gap-2 text-[var(--text)]">
@@ -1109,7 +1118,7 @@ export function PcBuilderClient({
                       onChange={(e) => setAddons((a) => ({ ...a, windows: e.target.checked }))}
                       className="mt-0.5 accent-[var(--primary)]"
                     />
-                    <span>ลง Windows 11 + ไดรเวอร์พร้อมใช้</span>
+                    <span>ค่าบริการติดตั้ง (ลูกค้ามี License เอง)</span>
                   </span>
                   <span className="font-mono text-[var(--text-muted)] shrink-0">+฿590</span>
                 </label>

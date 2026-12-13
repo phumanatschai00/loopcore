@@ -186,6 +186,6 @@ export const SERVICE_TYPE_LABELS: Record<string, { th: string; en: string }> = {
   repair: { th: "ซ่อมคอมพิวเตอร์ / แก้ไขอาการเสีย", en: "Computer Repair" },
   cleaning: { th: "ทำความสะอาด & เปลี่ยนซิลิโคน", en: "Deep Cleaning & Thermal Paste" },
   diagnostic: { th: "ตรวจเช็กอาการ & Stress Test", en: "Full Hardware Diagnostic" },
-  os_software: { th: "ลง Windows และ Software", en: "OS & Software Setup" },
+  os_software: { th: "ค่าบริการติดตั้ง (ลูกค้ามี License เอง)", en: "OS Installation Service (Own License)" },
   bios_flash: { th: "แก้ไข / แฟลช BIOS เมนบอร์ด", en: "Motherboard BIOS Recovery & Flash" },
 };

@@ -13,7 +13,17 @@ import { AlertBox } from "@/components/shared/AlertBox";
 import { ProductCard, type ProductCardData } from "@/components/product/ProductCard";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/components/providers/AppProvider";
+import { calculateShippingQuote, FREE_SHIPPING_THRESHOLD } from "@/lib/checkout-rules";
 import { formatDate, formatTHB } from "@/lib/format";
+
+interface CartProductMeta {
+  id: string;
+  category_slug?: string | null;
+  inspection_summary?: string | null;
+  photos?: string[];
+  shipping?: { weight_kg?: number; fragile?: boolean };
+  shipping_meta?: { weight_kg?: number; fragile?: boolean } | null;
+}
 
 interface CouponInfo {
   code: string;
@@ -35,7 +45,30 @@ export default function CartPage() {
   } | null>(null);
   const [couponError, setCouponError] = useState("");
   const [clearanceAccepted, setClearanceAccepted] = useState(false);
+  const [clearanceAcceptedAt, setClearanceAcceptedAt] = useState<string | null>(null);
+  const [cartMetaMap, setCartMetaMap] = useState<Record<string, CartProductMeta>>({});
   const [recommended, setRecommended] = useState<ProductCardData[]>([]);
+
+  const cartIdsParam = cart.map((c) => c.productId).filter(Boolean).join(",");
+
+  useEffect(() => {
+    if (!cartIdsParam) return;
+    let active = true;
+    fetch(`/api/products?ids=${encodeURIComponent(cartIdsParam)}&limit=50`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d?.products) return;
+        const map: Record<string, CartProductMeta> = {};
+        for (const p of d.products as CartProductMeta[]) {
+          map[p.id] = p;
+        }
+        setCartMetaMap(map);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [cartIdsParam]);
 
   useEffect(() => {
     let active = true;
@@ -58,16 +91,37 @@ export default function CartPage() {
     };
   }, []);
 
-  const hasClearanceItem = cart.some(
+  const clearanceItems = cart.filter(
     (c) => c.conditionType === "clearance" || c.requiresConsent
   );
-  const freeShippingThreshold = 3000;
-  const shippingFee = cartSubtotal === 0 || cartSubtotal >= freeShippingThreshold ? 0 : 120;
-  const freeShipPct = Math.min(100, Math.round((cartSubtotal / freeShippingThreshold) * 100));
-  const finalTotal = Math.max(
+  const hasClearanceItem = clearanceItems.length > 0;
+  const netSubtotalAfterCoupon = Math.max(
     0,
-    cartSubtotal + shippingFee - (appliedDiscount?.discountAmount ?? 0)
+    cartSubtotal - (appliedDiscount?.discountAmount ?? 0)
   );
+  const shippingQuote = calculateShippingQuote(
+    cart.map((c) => {
+      const meta = cartMetaMap[c.productId];
+      return {
+        weightKg: Number(meta?.shipping?.weight_kg ?? meta?.shipping_meta?.weight_kg ?? 1.5),
+        fragile: Boolean(meta?.shipping?.fragile ?? meta?.shipping_meta?.fragile ?? false),
+        categorySlug: meta?.category_slug ?? null,
+        quantity: c.quantity,
+      };
+    }),
+    netSubtotalAfterCoupon,
+    "กรุงเทพมหานคร"
+  );
+  const recommendedShippingOpt =
+    shippingQuote.options.find((o) => o.id === shippingQuote.recommendedMethod) ||
+    shippingQuote.options[0];
+  const freeShippingThreshold = FREE_SHIPPING_THRESHOLD;
+  const shippingFee = netSubtotalAfterCoupon === 0 ? 0 : recommendedShippingOpt.fee;
+  const freeShipPct = Math.min(
+    100,
+    Math.round((netSubtotalAfterCoupon / freeShippingThreshold) * 100)
+  );
+  const finalTotal = netSubtotalAfterCoupon + shippingFee;
 
   const validateCouponCode = async (targetCode: string) => {
     setCouponError("");
@@ -100,7 +154,10 @@ export default function CartPage() {
   const checkoutHref = (() => {
     const qs = new URLSearchParams();
     if (appliedDiscount) qs.set("coupon", appliedDiscount.code);
-    if (hasClearanceItem && clearanceAccepted) qs.set("clearanceAccepted", "1");
+    if (hasClearanceItem && clearanceAccepted) {
+      qs.set("clearanceAccepted", "1");
+      if (clearanceAcceptedAt) qs.set("clearanceAcceptedAt", clearanceAcceptedAt);
+    }
     const s = qs.toString();
     return s ? `/checkout?${s}` : "/checkout";
   })();
@@ -151,9 +208,11 @@ export default function CartPage() {
                 <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1.5 text-[var(--text)] font-medium">
                     <Truck className="w-4 h-4 text-[var(--grade-a-text)]" />
-                    {cartSubtotal >= freeShippingThreshold
-                      ? "ได้รับสิทธิ์จัดส่งมาตรฐานฟรีทั่วประเทศ"
-                      : `ช้อปเพิ่มอีก ${formatTHB(freeShippingThreshold - cartSubtotal)} เพื่อรับสิทธิ์ส่งมาตรฐานฟรี`}
+                    {shippingQuote.requiresFragile
+                      ? "คำสั่งซื้อมีหมวด GPU / จอ / คอมประกอบ — ใช้ขนส่งพิเศษกันกระแทก (ส่งฟรีเมื่อยอดหลังหักคูปองครบ ฿15,000)"
+                      : netSubtotalAfterCoupon >= freeShippingThreshold
+                        ? "ได้รับสิทธิ์จัดส่งมาตรฐานฟรีทั่วประเทศ (คิดจากยอดหลังหักคูปอง)"
+                        : `ช้อปเพิ่มอีก ${formatTHB(freeShippingThreshold - netSubtotalAfterCoupon)} หลังหักคูปอง เพื่อรับสิทธิ์ส่งมาตรฐานฟรี`}
                   </span>
                   <span className="font-mono text-[var(--grade-a-text)]">{freeShipPct}%</span>
                 </div>
@@ -235,12 +294,54 @@ export default function CartPage() {
               ))}
 
               {hasClearanceItem && (
-                <ConsentCheckbox
-                  id="cart-clearance-consent"
-                  variant="clearance"
-                  checked={clearanceAccepted}
-                  onChange={setClearanceAccepted}
-                />
+                <div className="space-y-3">
+                  <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 space-y-2.5">
+                    <div className="text-xs font-semibold text-[var(--grade-c-text)]">
+                      รายการตำหนิสินค้า Clearance ที่ต้องรับทราบ ({clearanceItems.length} รายการ)
+                    </div>
+                    {clearanceItems.map((ci) => {
+                      const meta = cartMetaMap[ci.productId];
+                      const defectImg =
+                        meta?.photos?.find((u) => u.includes("defect")) ||
+                        meta?.photos?.[0] ||
+                        ci.imageUrl;
+                      const defectText =
+                        meta?.inspection_summary ||
+                        "สินค้า Clearance มีตำหนิภายนอกหรืออุปกรณ์ไม่ครบ (คืนสินค้าได้ภายใน 7 วัน)";
+                      return (
+                        <div
+                          key={ci.productId}
+                          className="flex items-start gap-3 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] p-2.5 text-xs"
+                        >
+                          <Image
+                            src={defectImg}
+                            alt={`ตำหนิ ${ci.nameTh}`}
+                            width={56}
+                            height={56}
+                            unoptimized={defectImg.startsWith("data:") || defectImg.startsWith("/api/")}
+                            className="w-14 h-14 rounded-[var(--radius-btn)] object-cover shrink-0 bg-[var(--surface)] border border-[var(--border)]"
+                          />
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="font-semibold text-[var(--text)]">{ci.nameTh}</div>
+                            <div className="text-[11px] font-mono text-[var(--text-muted)]">
+                              SKU: {ci.sku} • จำนวน {ci.quantity}
+                            </div>
+                            <div className="text-[11px] text-[var(--grade-c-text)]">{defectText}</div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <ConsentCheckbox
+                    id="cart-clearance-consent"
+                    variant="clearance"
+                    checked={clearanceAccepted}
+                    onChange={(next) => {
+                      setClearanceAccepted(next);
+                      setClearanceAcceptedAt(next ? new Date().toISOString() : null);
+                    }}
+                  />
+                </div>
               )}
             </div>
 
@@ -312,7 +413,7 @@ export default function CartPage() {
                   <span className="font-mono text-[var(--text)]">{formatTHB(cartSubtotal)}</span>
                 </div>
                 <div className="flex justify-between text-[var(--text-muted)]">
-                  <span>ค่าจัดส่งมาตรฐาน</span>
+                  <span>{recommendedShippingOpt.labelTh}</span>
                   <span className="font-mono text-[var(--grade-a-text)]">
                     {shippingFee === 0 ? "ฟรี" : formatTHB(shippingFee)}
                   </span>

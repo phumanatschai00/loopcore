@@ -1,0 +1,303 @@
+import assert from "node:assert/strict";
+import { Pool } from "pg";
+import {
+  calculateInstallmentSchedule,
+  calculateShippingQuote,
+  formatSatangThb,
+} from "../src/lib/checkout-rules.ts";
+import {
+  calculateBuilderAddons,
+  WINDOWS_INSTALL_LABEL_TH,
+} from "../src/lib/pc-builder-advisor.ts";
+
+const BASE = "http://localhost:3000";
+const DATABASE_URL =
+  process.env.DATABASE_URL ||
+  "postgresql://loopcore:loopcore_dev_pass@127.0.0.1:5433/loopcore";
+
+function mockPart(role) {
+  return {
+    id: `mock-${role}`,
+    name: role,
+    name_th: role,
+    sku: `SKU-${role}`,
+    slug: role,
+    brand: "Mock",
+    sale_price: 1000,
+    condition_type: "new",
+    pc_builder_role: role,
+    stock_qty: 5,
+    image_url: "/images/hardware/cpu.jpg",
+    compatibility_meta: {},
+  };
+}
+
+async function loginAs(email, password) {
+  const res = await fetch(`${BASE}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  assert.equal(res.status, 200, `Login failed for ${email}`);
+  const cookie = res.headers.get("set-cookie");
+  assert.ok(cookie, `Missing cookie for ${email}`);
+  return cookie.split(";")[0];
+}
+
+async function run() {
+  console.log("=== 1. ITEM 1: SATANG-EXACT INSTALLMENT UNIT TESTS ===");
+  const s1 = calculateInstallmentSchedule(10000, 3);
+  assert.equal(s1.totalSatang, 1000000);
+  assert.equal(s1.regularSatang, 333333);
+  assert.equal(s1.finalSatang, 333334);
+  assert.equal(s1.scheduleSatang.length, 3);
+  assert.equal(
+    s1.scheduleSatang.reduce((a, b) => a + b, 0),
+    s1.totalSatang
+  );
+  assert.equal(formatSatangThb(s1.regularSatang), "฿3,333.33");
+  assert.equal(formatSatangThb(s1.finalSatang), "฿3,333.34");
+
+  const s2 = calculateInstallmentSchedule(10001, 6);
+  assert.equal(s2.totalSatang, 1000100);
+  assert.equal(s2.regularSatang, 166683);
+  assert.equal(s2.finalSatang, 166685);
+  assert.equal(s2.scheduleSatang.length, 6);
+  assert.equal(
+    s2.scheduleSatang.reduce((a, b) => a + b, 0),
+    s2.totalSatang
+  );
+
+  const s3 = calculateInstallmentSchedule(3000, 10);
+  assert.equal(s3.totalSatang, 300000);
+  assert.equal(s3.regularSatang, 30000);
+  assert.equal(s3.finalSatang, 30000);
+  assert.equal(s3.scheduleSatang.length, 10);
+  assert.equal(
+    s3.scheduleSatang.reduce((a, b) => a + b, 0),
+    s3.totalSatang
+  );
+  console.log("  Passed: 10000/3, 10001/6, 3000/10 satang-exact installment schedules.");
+
+  console.log("\n=== 2. ITEM 2: FRAGILE WEIGHT, MANDATORY CATEGORIES, BKK MAX WEIGHT, POST-COUPON FREE ===");
+  // Fragile weight-based fee: 6kg -> 180 + (6 - 3) * 25 = 255
+  const qFragileWeight = calculateShippingQuote(
+    [{ weightKg: 6, fragile: true, categorySlug: "gpu", quantity: 1 }],
+    10000,
+    "กรุงเทพมหานคร"
+  );
+  const stdOpt = qFragileWeight.options.find((o) => o.id === "standard");
+  const fragOpt = qFragileWeight.options.find((o) => o.id === "fragile_special");
+  assert.equal(stdOpt.available, false, "GPU must disable standard shipping");
+  assert.equal(fragOpt.fee, 255, "Fragile 6kg must cost 180 + 3*25 = 255");
+
+  // Mandatory fragile for gpu, monitor & gaming-pc
+  for (const slug of ["gpu", "monitor", "gaming-pc"]) {
+    const q = calculateShippingQuote(
+      [{ weightKg: 2, fragile: false, categorySlug: slug, quantity: 1 }],
+      5000,
+      "กรุงเทพมหานคร"
+    );
+    assert.equal(q.requiresFragile, true, `${slug} must require fragile`);
+    assert.equal(
+      q.options.find((o) => o.id === "standard")?.available,
+      false,
+      `${slug} must disable standard`
+    );
+  }
+
+  // BKK Express max weight (<= 15kg allowed, > 15kg disabled)
+  const qBkkOk = calculateShippingQuote(
+    [{ weightKg: 15, fragile: true, categorySlug: "gaming-pc", quantity: 1 }],
+    20000,
+    "กรุงเทพมหานคร"
+  );
+  assert.equal(qBkkOk.options.find((o) => o.id === "bkk_express")?.available, true);
+
+  const qBkkOver = calculateShippingQuote(
+    [{ weightKg: 15.5, fragile: true, categorySlug: "gaming-pc", quantity: 1 }],
+    20000,
+    "กรุงเทพมหานคร"
+  );
+  assert.equal(qBkkOver.options.find((o) => o.id === "bkk_express")?.available, false);
+
+  // Post-coupon free shipping threshold: 3200 - 500 coupon = 2700 < 3000 -> NOT free (120)
+  const qPostCouponPaid = calculateShippingQuote(
+    [{ weightKg: 1, fragile: false, categorySlug: "ram", quantity: 1 }],
+    2700,
+    "เชียงใหม่"
+  );
+  assert.equal(qPostCouponPaid.options.find((o) => o.id === "standard")?.fee, 120);
+
+  const qPostCouponFree = calculateShippingQuote(
+    [{ weightKg: 1, fragile: false, categorySlug: "ram", quantity: 1 }],
+    3000,
+    "เชียงใหม่"
+  );
+  assert.equal(qPostCouponFree.options.find((o) => o.id === "standard")?.fee, 0);
+  console.log("  Passed: Fragile weight fee, mandatory categories, BKK 15kg limit, post-coupon threshold.");
+
+  console.log("\n=== 3. ITEMS 3 & 4: PC BUILDER CORE PARTS, SHIP DATE & WINDOWS COPY ===");
+  // 6 parts including GPU/Cooling/Monitor (only 3 core) -> NOT free assembly
+  const mixedSix = calculateBuilderAddons(
+    { assembly: true, windows: true, tradeIn: false },
+    {
+      cpu: mockPart("cpu"),
+      mainboard: mockPart("mainboard"),
+      ram: mockPart("ram"),
+      gpu: mockPart("gpu"),
+      cooling: mockPart("cooling"),
+      monitor: mockPart("monitor"),
+    },
+    new Date("2026-12-13T03:00:00.000Z")
+  );
+  assert.equal(mixedSix.corePartCount, 3);
+  assert.equal(mixedSix.assemblyFree, false);
+  assert.equal(mixedSix.assemblyFee, 1200);
+  assert.equal(mixedSix.estimatedShipLeadDays, 2);
+  assert.ok(mixedSix.estimatedShipLabelTh.includes("Stress Test 24 ชม."));
+  assert.ok(
+    mixedSix.summaryLinesTh.some((l) => l.includes(WINDOWS_INSTALL_LABEL_TH)),
+    "Missing updated Windows customer-license copy"
+  );
+
+  // All 6 core parts -> FREE assembly
+  const coreSix = calculateBuilderAddons(
+    { assembly: true, windows: false, tradeIn: false },
+    {
+      cpu: mockPart("cpu"),
+      mainboard: mockPart("mainboard"),
+      ram: mockPart("ram"),
+      storage: mockPart("storage"),
+      psu: mockPart("psu"),
+      case: mockPart("case"),
+    },
+    new Date("2026-12-13T03:00:00.000Z")
+  );
+  assert.equal(coreSix.corePartCount, 6);
+  assert.equal(coreSix.assemblyFree, true);
+  assert.equal(coreSix.assemblyFee, 0);
+  console.log("  Passed: Core-6 assembly rule, 24h Stress Test ship date, and Windows license copy.");
+
+  console.log("\n=== 4. ITEMS 6 & 7: LIVE CLEARANCE RECORDING & COUPON+INSTALLMENT_0 POLICY ===");
+  const pool = new Pool({ connectionString: DATABASE_URL });
+  const createdOrders = [];
+  try {
+    const memberCookie = await loginAs("member@loopcore.th", "Loop@2026!");
+    const superCookie = await loginAs("superadmin@loopcore.th", "Loop@2026!");
+
+    const prodApi = await fetch(`${BASE}/api/products?limit=60`).then((r) => r.json());
+    const clrGpu = prodApi.products.find((p) => p.sku === "LC-GPU-3060-CLR");
+    const certGpu = prodApi.products.find((p) => p.sku === "LC-GPU-3080-USED");
+    assert.ok(clrGpu && certGpu, "Missing test SKUs");
+
+    const baseAddr = {
+      recipient_name: "Test Pricing Compliance",
+      phone: "0895551234",
+      address_line: "88/24",
+      district: "จตุจักร",
+      province: "กรุงเทพมหานคร",
+      postal_code: "10900",
+    };
+
+    // Item 6: Clearance order records defects + timestamp
+    const consentedAt = new Date().toISOString();
+    const clrOrderRes = await fetch(`${BASE}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: memberCookie },
+      body: JSON.stringify({
+        items: [{ productId: clrGpu.id, quantity: 1 }],
+        shippingMethod: "fragile_special",
+        paymentMethod: "promptpay_qr",
+        clearanceConsentAccepted: true,
+        clearanceConsentedAt: consentedAt,
+        pdpaConsentAccepted: true,
+        shippingAddress: baseAddr,
+      }),
+    });
+    assert.equal(clrOrderRes.status, 200, "Clearance order should succeed");
+    const clrOrderJson = await clrOrderRes.json();
+    createdOrders.push(clrOrderJson.order.order_number);
+    assert.equal(clrOrderJson.order.clearance_consent_accepted, true);
+    assert.ok(clrOrderJson.order.clearance_consented_at, "Missing clearance_consented_at");
+    assert.ok(
+      Array.isArray(clrOrderJson.order.clearance_accepted_defects) &&
+        clrOrderJson.order.clearance_accepted_defects.length === 1 &&
+        clrOrderJson.order.clearance_accepted_defects[0].sku === "LC-GPU-3060-CLR",
+      "Missing clearance_accepted_defects details"
+    );
+
+    // Item 7: Coupon + installment_0 blocked by default (false)
+    const blockedRes = await fetch(`${BASE}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: memberCookie },
+      body: JSON.stringify({
+        items: [{ productId: certGpu.id, quantity: 1 }],
+        couponCode: "CERTIFIED7",
+        shippingMethod: "fragile_special",
+        paymentMethod: "installment_0",
+        installmentMonths: 6,
+        pdpaConsentAccepted: true,
+        shippingAddress: baseAddr,
+      }),
+    });
+    assert.equal(blockedRes.status, 400, "Coupon + installment_0 must be blocked when policy is false");
+
+    // Toggle policy to true -> allowed -> restore false
+    const toggleOn = await fetch(`${BASE}/api/admin/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: superCookie },
+      body: JSON.stringify({
+        kind: "setting",
+        key: "checkout_policy",
+        value: { allow_coupon_with_installment_0: true },
+      }),
+    });
+    assert.equal(toggleOn.status, 200);
+
+    const allowedRes = await fetch(`${BASE}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: memberCookie },
+      body: JSON.stringify({
+        items: [{ productId: certGpu.id, quantity: 1 }],
+        couponCode: "CERTIFIED7",
+        shippingMethod: "fragile_special",
+        paymentMethod: "installment_0",
+        installmentMonths: 6,
+        pdpaConsentAccepted: true,
+        shippingAddress: baseAddr,
+      }),
+    });
+    assert.equal(allowedRes.status, 200, "Coupon + installment_0 must succeed when policy is true");
+    const allowedJson = await allowedRes.json();
+    createdOrders.push(allowedJson.order.order_number);
+
+    // Restore policy back to false
+    await fetch(`${BASE}/api/admin/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: superCookie },
+      body: JSON.stringify({
+        kind: "setting",
+        key: "checkout_policy",
+        value: { allow_coupon_with_installment_0: false },
+      }),
+    });
+
+    // Restore stock & clean up test orders
+    await pool.query("UPDATE inventory SET quantity_on_hand = quantity_on_hand + 1 WHERE product_id = $1", [clrGpu.id]);
+    await pool.query("UPDATE inventory_serials SET status = 'in_stock' WHERE product_id = $1 AND status = 'reserved'", [clrGpu.id]);
+    await pool.query("UPDATE inventory SET quantity_on_hand = quantity_on_hand + 1 WHERE product_id = $1", [certGpu.id]);
+    await pool.query("UPDATE inventory_serials SET status = 'in_stock' WHERE product_id = $1 AND status = 'reserved'", [certGpu.id]);
+    await pool.query("DELETE FROM orders WHERE order_number = ANY($1::text[])", [createdOrders]);
+    console.log("  Passed: Clearance defect persistence & configurable coupon+installment_0 policy.");
+  } finally {
+    await pool.end();
+  }
+
+  console.log("\nALL PRICING & COMPLIANCE VERIFICATION CHECKS PASSED!");
+}
+
+run().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

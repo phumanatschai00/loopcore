@@ -41,6 +41,7 @@ export default function AdminSettingsPage() {
   const [newName, setNewName] = useState("");
   const [newPass, setNewPass] = useState("Loop@2026!");
   const [newRoleId, setNewRoleId] = useState(2);
+  const [allowCouponWithInstallment0, setAllowCouponWithInstallment0] = useState(false);
 
   const loadData = async () => {
     const res = await fetch("/api/admin/settings");
@@ -49,6 +50,8 @@ export default function AdminSettingsPage() {
       setRoles(d.roles || []);
       setUsers(d.users || []);
       setAuditLogs(d.auditLogs || []);
+      const policy = (d.settings || []).find((s: { key: string; value?: { allow_coupon_with_installment_0?: boolean } }) => s.key === "checkout_policy");
+      if (policy) setAllowCouponWithInstallment0(Boolean(policy.value?.allow_coupon_with_installment_0));
     }
   };
 
@@ -61,12 +64,34 @@ export default function AdminSettingsPage() {
         setRoles(d.roles || []);
         setUsers(d.users || []);
         setAuditLogs(d.auditLogs || []);
+        const policy = (d.settings || []).find((s: { key: string; value?: { allow_coupon_with_installment_0?: boolean } }) => s.key === "checkout_policy");
+        if (policy) setAllowCouponWithInstallment0(Boolean(policy.value?.allow_coupon_with_installment_0));
       })
       .catch(() => {});
     return () => {
       active = false;
     };
   }, []);
+
+  const toggleCouponInstallmentPolicy = async (nextVal: boolean) => {
+    setAllowCouponWithInstallment0(nextVal);
+    const res = await fetch("/api/admin/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "setting",
+        key: "checkout_policy",
+        value: { allow_coupon_with_installment_0: nextVal },
+      }),
+    });
+    const d = await res.json();
+    if (!res.ok) {
+      setAllowCouponWithInstallment0(!nextVal);
+      toast.error(d.error || "Forbidden");
+    } else {
+      toast.success(d.message || "บันทึกนโยบาย Checkout แล้ว");
+    }
+  };
 
   const createStaff = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,6 +150,35 @@ export default function AdminSettingsPage() {
           <DatabaseBackup className="w-4 h-4" />
           {t("สำรองข้อมูล JSON Backup", "Download Database Backup")}
         </a>
+      </div>
+
+      {/* Checkout Policy Toggle */}
+      <div className="loop-glass rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="font-bold text-[var(--text)] text-sm">
+            {t("นโยบายคูปองและการผ่อนชำระ 0%", "Coupon & 0% Installment Policy")}
+          </h2>
+          <p className="text-xs text-[var(--text-muted)]">
+            {t(
+              "กำหนดว่าอนุญาตให้ใช้คูปองส่วนลดร่วมกับการผ่อนชำระ 0% (3/6/10 เดือน) ได้หรือไม่",
+              "Control whether discount coupons can be combined with 0% installment plans"
+            )}
+          </p>
+        </div>
+        <label className="inline-flex items-center gap-2.5 text-xs font-semibold text-[var(--text)] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={allowCouponWithInstallment0}
+            disabled={user?.roleCode !== "super_admin"}
+            onChange={(e) => toggleCouponInstallmentPolicy(e.target.checked)}
+            className="h-4 w-4 accent-[var(--primary)] cursor-pointer"
+          />
+          <span>
+            {allowCouponWithInstallment0
+              ? t("อนุญาตใช้คูปองร่วมกับผ่อน 0%", "Allow coupon with 0% installment")
+              : t("ห้ามใช้คูปองร่วมกับผ่อน 0% (ค่าเริ่มต้น)", "Disallow coupon with 0% installment (Default)")}
+          </span>
+        </label>
       </div>
 
       {/* Role Matrix */}
