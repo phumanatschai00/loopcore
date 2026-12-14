@@ -9,6 +9,11 @@ import React, {
 } from "react";
 import { toast } from "sonner";
 import type { SessionUser } from "@/lib/auth";
+import { installStaticDemoFetch } from "@/lib/static-demo-shim";
+
+if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_STATIC_DEMO === "true") {
+  installStaticDemoFetch();
+}
 
 export interface CartItem {
   productId: string;
