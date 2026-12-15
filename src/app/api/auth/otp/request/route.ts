@@ -49,6 +49,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const smsUrl = process.env.SMS_PROVIDER_URL?.trim();
+    const smsApiKey = process.env.SMS_PROVIDER_API_KEY?.trim();
+    const hasSmsProvider = Boolean(smsUrl && smsApiKey);
+    const isLocalHost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(
+      process.env.APP_URL || "http://localhost:3000"
+    );
+
+    if (
+      !hasSmsProvider &&
+      process.env.NODE_ENV === "production" &&
+      !isLocalHost &&
+      process.env.ALLOW_DEV_OTP_SANDBOX !== "true"
+    ) {
+      return NextResponse.json(
+        { error: "ระบบส่ง SMS OTP ยังไม่พร้อมใช้งาน" },
+        { status: 503 }
+      );
+    }
+
     const code = String(crypto.randomInt(100000, 999999));
     const codeHash = hashOtpCode(phone, code);
 
@@ -58,15 +77,39 @@ export async function POST(req: NextRequest) {
       [phone, codeHash, purpose]
     );
 
-    const hasSmsProvider = Boolean(process.env.SMS_PROVIDER_API_KEY);
+    if (hasSmsProvider && smsUrl && smsApiKey) {
+      const smsRes = await fetch(smsUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${smsApiKey}`,
+        },
+        body: JSON.stringify({
+          to: phone,
+          message: `รหัส OTP LOOPCORE ของคุณคือ ${code} (หมดอายุใน 5 นาที)`,
+        }),
+      });
+      if (!smsRes.ok) {
+        return NextResponse.json(
+          { error: "ไม่สามารถส่งรหัส OTP ทาง SMS ได้" },
+          { status: 502 }
+        );
+      }
+
+      return NextResponse.json({
+        ok: true,
+        mode: "sms",
+        expiresInSeconds: 300,
+        message: `ส่งรหัส OTP ไปยัง ${phone} แล้ว`,
+      });
+    }
+
     return NextResponse.json({
       ok: true,
-      mode: hasSmsProvider ? "sms" : "sandbox",
-      devOtp: hasSmsProvider ? undefined : code,
+      mode: "sandbox",
+      devOtp: code,
       expiresInSeconds: 300,
-      message: hasSmsProvider
-        ? `ส่งรหัส OTP ไปยัง ${phone} แล้ว`
-        : `ส่งรหัส OTP (โหมดทดสอบ) ไปยัง ${phone} แล้ว`,
+      message: `ส่งรหัส OTP (โหมดทดสอบ) ไปยัง ${phone} แล้ว`,
     });
   } catch (err) {
     console.error("OTP request error:", err);

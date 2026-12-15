@@ -20,6 +20,7 @@ import {
   TERMINOLOGY,
   type StoreContactConfig,
 } from "@/lib/standards";
+import { PDPA_OPEN_SETTINGS_EVENT } from "@/lib/pdpa";
 
 export function StoreFooter() {
   const { t } = useApp();
@@ -124,6 +125,15 @@ export function StoreFooter() {
               <Link href="/privacy" className="hover:text-[var(--text)] transition">
                 {t("นโยบายคุ้มครองข้อมูล (PDPA)", "Privacy Policy (PDPA)")}
               </Link>
+            </li>
+            <li>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new Event(PDPA_OPEN_SETTINGS_EVENT))}
+                className="hover:text-[var(--text)] transition cursor-pointer text-left"
+              >
+                {t("ตั้งค่าคุกกี้ PDPA", "PDPA Cookie Settings")}
+              </button>
             </li>
             <li>
               <Link href="/terms" className="hover:text-[var(--text)] transition">

@@ -1,10 +1,33 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Settings, Shield, DatabaseBackup, History, UserPlus, CalendarClock, AlertTriangle } from "lucide-react";
+import {
+  Settings,
+  Shield,
+  DatabaseBackup,
+  History,
+  UserPlus,
+  CalendarClock,
+  AlertTriangle,
+  CheckCircle2,
+  Building2,
+  Landmark,
+  Lock,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useApp } from "@/components/providers/AppProvider";
 import { formatDateTime } from "@/lib/format";
+import {
+  DEFAULT_PDPA_RETENTION_POLICY,
+  mergePdpaRetentionPolicy,
+  type PdpaRetentionPolicy,
+} from "@/lib/pdpa";
+import {
+  PAYMENT_ACCOUNT_DEFAULTS,
+  STORE_CONTACT_DEFAULTS,
+  type PaymentAccountConfig,
+  type StoreContactConfig,
+} from "@/lib/standards";
 import {
   checkNextYearHolidaysStatus,
   DEFAULT_SHIP_SCHEDULE_CONFIG,
@@ -62,6 +85,20 @@ export default function AdminSettingsPage() {
   );
   const [savingShipping, setSavingShipping] = useState(false);
 
+  const [siteIdentity, setSiteIdentity] = useState<StoreContactConfig>(
+    STORE_CONTACT_DEFAULTS
+  );
+  const [savingIdentity, setSavingIdentity] = useState(false);
+
+  const [paymentAccounts, setPaymentAccounts] = useState<PaymentAccountConfig>(
+    PAYMENT_ACCOUNT_DEFAULTS
+  );
+  const [savingPayment, setSavingPayment] = useState(false);
+
+  const [pdpaPolicy, setPdpaPolicy] = useState<PdpaRetentionPolicy>(
+    DEFAULT_PDPA_RETENTION_POLICY
+  );
+
   const applySettingsPayload = (d: {
     roles?: RoleRow[];
     users?: StaffUserRow[];
@@ -95,6 +132,25 @@ export default function AdminSettingsPage() {
       setCutoffTimeInput(cutoff);
       setHolidaysText(holidays.join("\n"));
     }
+
+    const identity = (d.settings || []).find((s) => s.key === "site_identity");
+    if (identity?.value) {
+      setSiteIdentity({
+        ...STORE_CONTACT_DEFAULTS,
+        ...(identity.value as Partial<StoreContactConfig>),
+      });
+    }
+
+    const pay = (d.settings || []).find((s) => s.key === "payment_accounts");
+    if (pay?.value) {
+      setPaymentAccounts({
+        ...PAYMENT_ACCOUNT_DEFAULTS,
+        ...(pay.value as Partial<PaymentAccountConfig>),
+      });
+    }
+
+    const pdpa = (d.settings || []).find((s) => s.key === "pdpa_retention_policy");
+    setPdpaPolicy(mergePdpaRetentionPolicy(pdpa?.value));
   };
 
   const loadData = async () => {
@@ -216,6 +272,77 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const saveSiteIdentity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingIdentity(true);
+    try {
+      const nextValue: StoreContactConfig = {
+        ...siteIdentity,
+        is_placeholder: false,
+      };
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "setting",
+          key: "site_identity",
+          value: nextValue,
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) toast.error(d.error || "Forbidden");
+      else {
+        setSiteIdentity(nextValue);
+        toast.success(d.message || t("บันทึกข้อมูลร้านค้าแล้ว", "Saved store identity"));
+      }
+    } finally {
+      setSavingIdentity(false);
+    }
+  };
+
+  const savePaymentAccounts = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPayment(true);
+    try {
+      const configured = Boolean(
+        paymentAccounts.bank_name.trim() &&
+          paymentAccounts.account_name.trim() &&
+          (paymentAccounts.account_number.trim() ||
+            paymentAccounts.promptpay_id.trim())
+      );
+      const nextValue: PaymentAccountConfig = {
+        ...paymentAccounts,
+        is_configured: configured,
+      };
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "setting",
+          key: "payment_accounts",
+          value: nextValue,
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) toast.error(d.error || "Forbidden");
+      else {
+        setPaymentAccounts(nextValue);
+        toast.success(d.message || t("บันทึกบัญชีรับเงินและ PromptPay แล้ว", "Saved payment accounts"));
+      }
+    } finally {
+      setSavingPayment(false);
+    }
+  };
+
+  const storeIdentityConfigured =
+    siteIdentity.is_placeholder === false &&
+    Boolean(siteIdentity.phone.trim()) &&
+    Boolean(siteIdentity.address.trim());
+  const paymentAccountsConfigured =
+    paymentAccounts.is_configured === true &&
+    Boolean(paymentAccounts.account_number.trim() || paymentAccounts.promptpay_id.trim());
+  const legalRetentionVerified = pdpaPolicy.legal_retention_verified === true;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -236,6 +363,277 @@ export default function AdminSettingsPage() {
           <DatabaseBackup className="w-4 h-4" />
           {t("สำรองข้อมูล JSON Backup", "Download Database Backup")}
         </a>
+      </div>
+
+      {/* Launch Readiness Checklist Banner */}
+      <div className="loop-glass rounded-2xl p-5 space-y-3 border border-[var(--border)]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-bold text-[var(--text)] text-sm flex items-center gap-2">
+            <Shield className="w-4 h-4 text-[var(--primary)]" />
+            {t("เช็กลิสต์ความพร้อมก่อนเปิดร้าน (Launch Readiness Checklist)", "Pre-Launch Readiness Checklist")}
+          </h2>
+          <span className="text-[11px] font-mono text-[var(--text-muted)]">
+            {[storeIdentityConfigured, paymentAccountsConfigured, legalRetentionVerified].filter(Boolean).length}/3 Ready
+          </span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-3 flex items-start gap-2.5">
+            {storeIdentityConfigured ? (
+              <CheckCircle2 className="w-4 h-4 text-[var(--grade-a-text)] shrink-0 mt-0.5" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-[var(--grade-c-text)] shrink-0 mt-0.5" />
+            )}
+            <div>
+              <div className="font-semibold text-[var(--text)]">
+                {t("ข้อมูลร้านค้าจริง (site_identity)", "Store Identity Configured")}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)]">
+                {storeIdentityConfigured
+                  ? t("ตั้งค่าเบอร์โทรและที่อยู่ร้านแล้ว", "Phone and address configured")
+                  : t("ยังใช้ค่าชั่วคราว กรุณากรอกข้อมูลจริงด้านล่าง", "Using placeholder defaults")}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-3 flex items-start gap-2.5">
+            {paymentAccountsConfigured ? (
+              <CheckCircle2 className="w-4 h-4 text-[var(--grade-a-text)] shrink-0 mt-0.5" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-[var(--grade-c-text)] shrink-0 mt-0.5" />
+            )}
+            <div>
+              <div className="font-semibold text-[var(--text)]">
+                {t("บัญชีธนาคาร & PromptPay", "Payment Accounts & PromptPay")}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)]">
+                {paymentAccountsConfigured
+                  ? t("พร้อมรับชำระเงิน", "Configured for checkout")
+                  : t("ยังไม่ได้ระบุเลขบัญชีหรือ PromptPay", "Missing bank account or PromptPay ID")}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-3 flex items-start gap-2.5">
+            {legalRetentionVerified ? (
+              <CheckCircle2 className="w-4 h-4 text-[var(--grade-a-text)] shrink-0 mt-0.5" />
+            ) : (
+              <Lock className="w-4 h-4 text-[var(--grade-c-text)] shrink-0 mt-0.5" />
+            )}
+            <div>
+              <div className="font-semibold text-[var(--text)]">
+                {t("ยืนยันระยะเวลาเก็บข้อมูล PDPA", "Legal Retention Verification")}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)]">
+                {legalRetentionVerified
+                  ? t("ยืนยันทางกฎหมายแล้ว", "Verified by legal/accounting")
+                  : t("รอนักบัญชีและเขต/อำเภอยืนยัน (ปิดลบอัตโนมัติ)", "Pending sign-off (Auto-delete locked OFF)")}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Store Identity & Payment Accounts Editors */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <form onSubmit={saveSiteIdentity} className="loop-glass rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold text-[var(--text)] text-sm flex items-center gap-2">
+              <Building2 className="w-4 h-4 text-[var(--grade-b-text)]" />
+              {t("ข้อมูลติดต่อหน้าร้าน (site_identity)", "Store Identity (site_identity)")}
+            </h2>
+            {user?.roleCode === "super_admin" && (
+              <button
+                type="submit"
+                disabled={savingIdentity}
+                className="px-3.5 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {savingIdentity ? t("กำลังบันทึก...", "Saving...") : t("บันทึกข้อมูลร้าน", "Save Identity")}
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text)]">{t("ชื่อแบรนด์", "Brand")}</span>
+              <input
+                type="text"
+                value={siteIdentity.brand}
+                disabled={user?.roleCode !== "super_admin"}
+                onChange={(e) => setSiteIdentity((s) => ({ ...s, brand: e.target.value }))}
+                className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)] disabled:opacity-60"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text)]">{t("เบอร์โทรศัพท์", "Phone")}</span>
+              <input
+                type="text"
+                value={siteIdentity.phone}
+                disabled={user?.roleCode !== "super_admin"}
+                onChange={(e) => setSiteIdentity((s) => ({ ...s, phone: e.target.value }))}
+                className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)] disabled:opacity-60"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text)]">LINE Official</span>
+              <input
+                type="text"
+                value={siteIdentity.line}
+                disabled={user?.roleCode !== "super_admin"}
+                onChange={(e) => setSiteIdentity((s) => ({ ...s, line: e.target.value }))}
+                className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono text-[var(--text)] disabled:opacity-60"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text)]">{t("อีเมล", "Email")}</span>
+              <input
+                type="email"
+                value={siteIdentity.email}
+                disabled={user?.roleCode !== "super_admin"}
+                onChange={(e) => setSiteIdentity((s) => ({ ...s, email: e.target.value }))}
+                className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono text-[var(--text)] disabled:opacity-60"
+              />
+            </label>
+            <label className="sm:col-span-2 space-y-1">
+              <span className="font-semibold text-[var(--text)]">{t("ที่อยู่หน้าร้าน", "Store Address")}</span>
+              <input
+                type="text"
+                value={siteIdentity.address}
+                disabled={user?.roleCode !== "super_admin"}
+                onChange={(e) => setSiteIdentity((s) => ({ ...s, address: e.target.value }))}
+                className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)] disabled:opacity-60"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text)]">{t("เวลาทำการ", "Business Hours")}</span>
+              <input
+                type="text"
+                value={siteIdentity.hours}
+                disabled={user?.roleCode !== "super_admin"}
+                onChange={(e) => setSiteIdentity((s) => ({ ...s, hours: e.target.value }))}
+                className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)] disabled:opacity-60"
+              />
+            </label>
+            <label className="flex items-center gap-2 pt-5 cursor-pointer text-[var(--text)]">
+              <input
+                type="checkbox"
+                checked={siteIdentity.dbd_registered}
+                disabled={user?.roleCode !== "super_admin"}
+                onChange={(e) => setSiteIdentity((s) => ({ ...s, dbd_registered: e.target.checked }))}
+                className="h-4 w-4 accent-[var(--primary)] cursor-pointer"
+              />
+              <span>{t("จดทะเบียนพาณิชย์อิเล็กทรอนิกส์แล้ว", "E-Commerce Registration Verified")}</span>
+            </label>
+          </div>
+        </form>
+
+        <form onSubmit={savePaymentAccounts} className="loop-glass rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold text-[var(--text)] text-sm flex items-center gap-2">
+              <Landmark className="w-4 h-4 text-[var(--grade-a-text)]" />
+              {t("บัญชีรับโอนและ PromptPay (payment_accounts)", "Payment Accounts & PromptPay")}
+            </h2>
+            {user?.roleCode === "super_admin" && (
+              <button
+                type="submit"
+                disabled={savingPayment}
+                className="px-3.5 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {savingPayment ? t("กำลังบันทึก...", "Saving...") : t("บันทึกบัญชีรับเงิน", "Save Payment")}
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text)]">{t("ธนาคาร", "Bank Name")}</span>
+              <input
+                type="text"
+                value={paymentAccounts.bank_name}
+                disabled={user?.roleCode !== "super_admin"}
+                onChange={(e) => setPaymentAccounts((p) => ({ ...p, bank_name: e.target.value }))}
+                className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)] disabled:opacity-60"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text)]">{t("ชื่อบัญชี", "Account Name")}</span>
+              <input
+                type="text"
+                value={paymentAccounts.account_name}
+                disabled={user?.roleCode !== "super_admin"}
+                onChange={(e) => setPaymentAccounts((p) => ({ ...p, account_name: e.target.value }))}
+                className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none text-[var(--text)] disabled:opacity-60"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text)]">{t("เลขที่บัญชีธนาคาร", "Account Number")}</span>
+              <input
+                type="text"
+                value={paymentAccounts.account_number}
+                disabled={user?.roleCode !== "super_admin"}
+                onChange={(e) => setPaymentAccounts((p) => ({ ...p, account_number: e.target.value }))}
+                placeholder="xxx-x-xxxxx-x"
+                className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono text-[var(--text)] disabled:opacity-60"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text)]">PromptPay ID</span>
+              <input
+                type="text"
+                value={paymentAccounts.promptpay_id}
+                disabled={user?.roleCode !== "super_admin"}
+                onChange={(e) => setPaymentAccounts((p) => ({ ...p, promptpay_id: e.target.value }))}
+                placeholder="08xxxxxxxx / Tax ID"
+                className="w-full px-3 py-2 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-strong)] focus:border-[var(--ring)] focus:outline-none font-mono text-[var(--text)] disabled:opacity-60"
+              />
+            </label>
+            <label className="sm:col-span-2 flex items-center gap-2 pt-1 cursor-pointer text-[var(--text)]">
+              <input
+                type="checkbox"
+                checked={paymentAccounts.gateway_ready}
+                disabled={user?.roleCode !== "super_admin"}
+                onChange={(e) => setPaymentAccounts((p) => ({ ...p, gateway_ready: e.target.checked }))}
+                className="h-4 w-4 accent-[var(--primary)] cursor-pointer"
+              />
+              <span>{t("Payment Gateway พร้อมใช้งาน", "Payment Gateway Ready")}</span>
+            </label>
+          </div>
+        </form>
+      </div>
+
+      {/* PDPA Retention Policy Display Panel (Legal Hold Locked) */}
+      <div className="loop-glass rounded-2xl p-5 space-y-3 border border-[var(--border)]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-bold text-[var(--text)] text-sm flex items-center gap-2">
+            <Lock className="w-4 h-4 text-[var(--grade-c-text)]" />
+            {t("นโยบายจัดเก็บและลบข้อมูล PDPA (pdpa_retention_policy)", "PDPA Retention Policy (Legal Hold)")}
+          </h2>
+          <span className="px-2.5 py-1 rounded-full bg-[var(--grade-c-bg)] text-[var(--grade-c-text)] border border-[var(--grade-c)]/40 text-[11px] font-mono font-bold">
+            auto_delete_enabled: {String(pdpaPolicy.auto_delete_enabled)} (LOCKED)
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-3.5 space-y-1">
+            <div className="text-[var(--text-muted)]">{t("ภาพถ่ายบัตรประชาชน KYC", "KYC ID Photo Retention")}</div>
+            <div className="text-base font-mono font-bold text-[var(--text)]">
+              {pdpaPolicy.kyc_id_photo_retention_days} {t("วัน", "days")}
+            </div>
+          </div>
+          <div className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-3.5 space-y-1">
+            <div className="text-[var(--text-muted)]">{t("สลิปโอนเงินและหลักฐานชำระเงิน", "Payment Slip Retention")}</div>
+            <div className="text-base font-mono font-bold text-[var(--text)]">
+              {pdpaPolicy.payment_slip_retention_days} {t("วัน (5 ปี)", "days (5 years)")}
+            </div>
+          </div>
+          <div className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-3.5 space-y-1">
+            <div className="text-[var(--text-muted)]">{t("เลขบัตรประชาชนเข้ารหัส (Trade-in Ledger)", "Encrypted KYC Ledger")}</div>
+            <div className="text-base font-mono font-bold text-[var(--text)]">
+              {pdpaPolicy.kyc_encrypted_id_retention_years} {t("ปี", "years")}
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-[var(--grade-c-bg)] border border-[var(--grade-c)]/40 px-3.5 py-2.5 text-xs text-[var(--grade-c-text)]">
+          {pdpaPolicy.policy_note_th} (legal_retention_verified: {String(pdpaPolicy.legal_retention_verified)})
+        </div>
       </div>
 
       {/* Checkout Policy Toggle */}

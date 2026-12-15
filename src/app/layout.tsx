@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { IBM_Plex_Sans_Thai, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import { AppProvider } from "@/components/providers/AppProvider";
+import { PdpaConsentBanner } from "@/components/shared/PdpaConsentBanner";
+import { AnalyticsLoader } from "@/components/shared/AnalyticsLoader";
 import "./globals.css";
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
@@ -88,6 +90,8 @@ export default function RootLayout({
         />
         <AppProvider>
           {children}
+          <PdpaConsentBanner />
+          <AnalyticsLoader />
           <Toaster
             theme="dark"
             position="bottom-right"

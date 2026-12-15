@@ -455,12 +455,13 @@ export async function PATCH(req: NextRequest) {
         const newProdId = newProdRes.rows[0].id;
 
         const photo = Array.isArray(tiItem?.photos) && tiItem.photos[0]
-          ? tiItem.photos[0]
-          : "/images/hardware/certified-rig.svg";
+          ? String(tiItem.photos[0])
+          : "/images/hardware/certified-rig.jpg";
+        const isActualPhoto = !photo.startsWith("/images/hardware/");
 
         await client.query(
-          "INSERT INTO product_images (product_id, url, alt_text, is_primary, is_actual_photo, sort_order) VALUES ($1,$2,$3,TRUE,TRUE,1)",
-          [newProdId, photo, `${tiItem?.brand || ""} ${tiItem?.model || ""}`]
+          "INSERT INTO product_images (product_id, url, alt_text, is_primary, is_actual_photo, sort_order) VALUES ($1,$2,$3,TRUE,$4,1)",
+          [newProdId, photo, `${tiItem?.brand || ""} ${tiItem?.model || ""}`, isActualPhoto]
         );
 
         await client.query(

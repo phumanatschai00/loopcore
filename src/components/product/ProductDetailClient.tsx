@@ -27,6 +27,17 @@ import { Button } from "@/components/ui/button";
 import { useApp } from "@/components/providers/AppProvider";
 import { formatDate, formatTHB } from "@/lib/format";
 
+interface ProductImageItem {
+  id: string;
+  url: string;
+  alt_text: string;
+  is_actual_photo: boolean;
+  serial_number?: string | null;
+  is_defect_photo?: boolean;
+  defect_location?: string | null;
+  defect_note?: string | null;
+}
+
 interface ProductDetailPayload {
   product: ProductCardData & {
     model: string;
@@ -37,7 +48,7 @@ interface ProductDetailPayload {
     warehouse_location?: string;
     category_slug: string;
   };
-  images: Array<{ id: string; url: string; alt_text: string; is_actual_photo: boolean }>;
+  images: ProductImageItem[];
   specs: Array<{ id: string; spec_label: string; spec_value: string }>;
   reviews: Array<{
     id: string;
@@ -157,10 +168,10 @@ export function ProductDetailClient() {
   }
 
   const p = data.product;
-  const gallery =
+  const gallery: ProductImageItem[] =
     data.images.length > 0
       ? data.images
-      : [{ id: "0", url: "/images/hardware/cpu.svg", alt_text: p.name_th, is_actual_photo: false }];
+      : [{ id: "0", url: "/images/hardware/cpu.jpg", alt_text: p.name_th, is_actual_photo: false }];
 
   const isClearance = p.condition_type === "clearance" || p.condition_grade === "Clearance";
   const isUsed = isClearance || p.condition_type === "used_certified" || p.is_loop_certified;
@@ -188,7 +199,11 @@ export function ProductDetailClient() {
   };
 
   const activePhoto = gallery[activeImage] || gallery[0];
-  const activeUrl = activePhoto?.url || "/images/hardware/cpu.svg";
+  const activeUrl = activePhoto?.url || "/images/hardware/cpu.jpg";
+  const isStudioImage = activeUrl.startsWith("/images/hardware/");
+  const isActualLabPhoto = Boolean(activePhoto?.is_actual_photo) && !isStudioImage;
+  const hasSerialPill = Boolean(activePhoto?.serial_number?.trim());
+  const hasDefectBadge = Boolean(activePhoto?.is_defect_photo && activePhoto?.defect_location?.trim());
   const showConditionCaption =
     p.condition_type === "used_certified" || p.condition_type === "clearance";
   const conditionLocationText =
@@ -236,27 +251,51 @@ export function ProductDetailClient() {
                       : "loop-image-swap object-cover"
                   }
                 />
-                {(activePhoto?.is_actual_photo || activeUrl.includes("defect-closeup")) && (
+                {(isActualLabPhoto || hasSerialPill || hasDefectBadge) && (
                   <div className="absolute bottom-3 left-3 flex flex-wrap items-center gap-2">
-                    {activePhoto?.is_actual_photo && (
+                    {isActualLabPhoto && (
                       <span className="px-3 py-1 rounded-full badge-grade-a text-xs font-medium">
                         รูปถ่ายสินค้าจริงจาก Lab
                       </span>
                     )}
-                    {activeUrl.includes("defect-closeup") && (
+                    {hasSerialPill && (
+                      <span className="px-3 py-1 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-strong)] text-[var(--text)] text-xs font-mono font-medium">
+                        S/N: {activePhoto.serial_number}
+                      </span>
+                    )}
+                    {hasDefectBadge && (
                       <span className="px-3 py-1 rounded-full badge-grade-c text-xs font-medium">
-                        ตำแหน่งตำหนิ: ขอบเฟรม/ฝาหลัง
+                        ตำแหน่งตำหนิ: {activePhoto.defect_location}
                       </span>
                     )}
                   </div>
                 )}
               </div>
-              {showConditionCaption && (
+              {(showConditionCaption || isStudioImage || isActualLabPhoto || hasDefectBadge) && (
                 <figcaption className="rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] px-3.5 py-2.5 text-xs text-[var(--text-muted)] space-y-0.5">
-                  <div className="font-medium text-[var(--text)]">
-                    มุมภาพ: {activePhoto?.alt_text || p.name_th}
-                  </div>
-                  <div>{conditionLocationText}</div>
+                  {isStudioImage ? (
+                    <>
+                      <div className="font-medium text-[var(--text)]">
+                        ภาพสตูดิโออ้างอิงรุ่นสินค้า: {activePhoto?.alt_text || p.name_th}
+                      </div>
+                      <div>ภาพตัวอย่างจากสตูดิโอเพื่อแสดงรุ่นสินค้า ไม่ใช่ภาพถ่ายเครื่องจริงรายตัว</div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="font-medium text-[var(--text)]">
+                        มุมภาพ: {activePhoto?.alt_text || p.name_th}
+                        {hasSerialPill ? ` · S/N: ${activePhoto.serial_number}` : ""}
+                      </div>
+                      {hasDefectBadge ? (
+                        <div>
+                          ตำแหน่งตำหนิ: {activePhoto.defect_location}
+                          {activePhoto.defect_note ? ` — ${activePhoto.defect_note}` : ""}
+                        </div>
+                      ) : showConditionCaption ? (
+                        <div>{conditionLocationText}</div>
+                      ) : null}
+                    </>
+                  )}
                 </figcaption>
               )}
             </figure>
