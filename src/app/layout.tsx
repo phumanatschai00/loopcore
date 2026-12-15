@@ -46,6 +46,16 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
   },
+  icons: {
+    icon: [
+      { url: "/images/brand/loopcore-favicon.svg", type: "image/svg+xml" },
+      { url: "/images/brand/favicon-32.png", sizes: "32x32", type: "image/png" },
+    ],
+    shortcut: "/images/brand/loopcore-favicon.svg",
+    apple: [
+      { url: "/images/brand/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 const organizationJsonLd = {
@@ -53,7 +63,7 @@ const organizationJsonLd = {
   "@type": "Organization",
   name: "LOOPCORE",
   url: BASE_URL,
-  logo: `${BASE_URL}/images/hero-pc.jpg`,
+  logo: `${BASE_URL}/images/brand/loopcore-logo-dark.svg`,
 };
 
 const websiteJsonLd = {
