@@ -16,22 +16,31 @@ function assert(cond, msg) {
   }
 }
 
-function loadDatabaseUrl() {
-  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+function loadEnvVar(name) {
+  if (process.env[name]) return process.env[name];
   const envPath = path.join(ROOT, ".env.local");
   if (fs.existsSync(envPath)) {
     const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
     for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed || trimmed.startsWith("#")) continue;
-      const match = trimmed.match(/^DATABASE_URL\s*=\s*(.+)$/);
+      const match = trimmed.match(new RegExp(`^${name}\\s*=\\s*(.+)$`));
       if (match) {
         return match[1].trim().replace(/^["']|["']$/g, "");
       }
     }
   }
+  return null;
+}
+
+function loadDatabaseUrl() {
+  const url = loadEnvVar("DATABASE_URL");
+  if (url) return url;
   throw new Error("DATABASE_URL not found in environment or .env.local");
 }
+
+const UPLOAD_DIR =
+  loadEnvVar("UPLOAD_DIR") || "/home/antigravity/loopcore/storage/uploads";
 
 function walkFiles(dir, extRegex, results = []) {
   if (!fs.existsSync(dir)) return results;
@@ -135,7 +144,21 @@ async function checkDatabase() {
     assert(distinctUrls.length > 0, "Expected at least 1 URL in product_images");
 
     for (const url of distinctUrls) {
-      if (url.startsWith("/")) {
+      if (url.startsWith("/api/uploads/")) {
+        const rest = url.slice("/api/uploads/".length);
+        const diskPath = path.join(UPLOAD_DIR, rest);
+        assert(
+          fs.existsSync(diskPath),
+          `DB product_images.url missing on disk: ${url} (${diskPath})`
+        );
+      } else if (url.startsWith("/images/")) {
+        const rest = url.slice("/images/".length);
+        const diskPath = path.join(PUBLIC_DIR, "images", rest);
+        assert(
+          fs.existsSync(diskPath),
+          `DB product_images.url missing on disk: ${url} (${diskPath})`
+        );
+      } else if (url.startsWith("/")) {
         const diskPath = path.join(PUBLIC_DIR, url.replace(/^\/+/, ""));
         assert(
           fs.existsSync(diskPath),

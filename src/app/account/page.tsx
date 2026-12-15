@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { isOAuthLoginEnabledClient } from "@/lib/feature-flags";
 import {
   User,
   LogOut,
@@ -149,6 +150,9 @@ export default function AccountPage() {
   const [resetToken, setResetToken] = useState("");
   const [demoTokenHint, setDemoTokenHint] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
+  const [oauthLoginEnabled, setOauthLoginEnabled] = useState<boolean>(() =>
+    isOAuthLoginEnabledClient()
+  );
 
   // LINE link state
   const [lineLinked, setLineLinked] = useState(false);
@@ -178,6 +182,25 @@ export default function AccountPage() {
       setOverview(d);
     }
   };
+
+  useEffect(() => {
+    if (user) return;
+    let active = true;
+    fetch("/api/store-config")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (!active || !d) return;
+        setOauthLoginEnabled(Boolean(d?.features?.oauthLoginEnabled));
+      })
+      .catch(() => {
+        if (active && process.env.NODE_ENV === "production") {
+          setOauthLoginEnabled(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -372,7 +395,12 @@ export default function AccountPage() {
     }
   };
 
-  const handleSocialSandboxLogin = async (provider: "line" | "google") => {
+  const handleSocialLogin = async (provider: "line" | "google") => {
+    if (process.env.NODE_ENV === "production") {
+      window.location.href = `/api/auth/oauth/${provider}`;
+      return;
+    }
+
     setAuthBusy(true);
     try {
       const res = await fetch(`/api/auth/oauth/${provider}`, {
@@ -404,6 +432,25 @@ export default function AccountPage() {
       setLineIdMasked(d.lineUserIdMasked ?? null);
     }
   };
+
+  useEffect(() => {
+    if (user) return;
+    let active = true;
+    fetch("/api/store-config")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (!active || !d) return;
+        setOauthLoginEnabled(Boolean(d?.features?.oauthLoginEnabled));
+      })
+      .catch(() => {
+        if (active && process.env.NODE_ENV === "production") {
+          setOauthLoginEnabled(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -516,31 +563,33 @@ export default function AccountPage() {
                   </Button>
                 </form>
 
-                <div className="border-t border-[var(--border)] pt-4 space-y-2.5">
-                  <div className="text-xs text-center text-[var(--text-muted)]">
-                    หรือเข้าสู่ระบบด่วนด้วยช่องทางอื่น
+                {oauthLoginEnabled && (
+                  <div className="border-t border-[var(--border)] pt-4 space-y-2.5">
+                    <div className="text-xs text-center text-[var(--text-muted)]">
+                      หรือเข้าสู่ระบบด่วนด้วยช่องทางอื่น
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={authBusy}
+                        onClick={() => handleSocialLogin("line")}
+                        className="h-10 border-[var(--grade-a)]/50 text-[var(--grade-a-text)] cursor-pointer"
+                      >
+                        เข้าสู่ระบบด้วย LINE
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={authBusy}
+                        onClick={() => handleSocialLogin("google")}
+                        className="h-10 cursor-pointer"
+                      >
+                        เข้าสู่ระบบด้วย Google
+                      </Button>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={authBusy}
-                      onClick={() => handleSocialSandboxLogin("line")}
-                      className="h-10 border-[var(--grade-a)]/50 text-[var(--grade-a-text)] cursor-pointer"
-                    >
-                      เข้าสู่ระบบด้วย LINE
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={authBusy}
-                      onClick={() => handleSocialSandboxLogin("google")}
-                      className="h-10 cursor-pointer"
-                    >
-                      เข้าสู่ระบบด้วย Google
-                    </Button>
-                  </div>
-                </div>
+                )}
               </div>
             )}
 

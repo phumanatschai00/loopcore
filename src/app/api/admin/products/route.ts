@@ -133,10 +133,15 @@ export async function POST(req: NextRequest) {
       );
       const prod = pRes.rows[0];
 
+      const resolvedImageUrl = d.imageUrl || "/images/hardware/cpu.jpg";
+      const isActualPhoto =
+        d.conditionType === "used_certified" &&
+        !resolvedImageUrl.startsWith("/images/hardware/");
+
       await client.query(
         `INSERT INTO product_images (product_id, url, alt_text, is_primary, is_actual_photo, sort_order)
          VALUES ($1, $2, $3, TRUE, $4, 1)`,
-        [prod.id, d.imageUrl || "/images/hardware/cpu.jpg", d.nameTh, d.conditionType === "used_certified"]
+        [prod.id, resolvedImageUrl, d.nameTh, isActualPhoto]
       );
 
       if (d.specsText) {
@@ -256,9 +261,12 @@ export async function PATCH(req: NextRequest) {
       );
 
       if (d.imageUrl) {
+        const isActualPhoto =
+          d.conditionType === "used_certified" &&
+          !d.imageUrl.startsWith("/images/hardware/");
         await client.query(
-          "UPDATE product_images SET url = $1 WHERE product_id = $2 AND is_primary = TRUE",
-          [d.imageUrl, d.id]
+          "UPDATE product_images SET url = $1, is_actual_photo = $2 WHERE product_id = $3 AND is_primary = TRUE",
+          [d.imageUrl, isActualPhoto, d.id]
         );
       }
 

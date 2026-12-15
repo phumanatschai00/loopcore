@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { withTransaction } from "@/lib/db";
 import { hashPassword, SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth";
+import { isOAuthLoginEnabledServer } from "@/lib/feature-flags";
 
 export async function GET(
   req: NextRequest,
@@ -11,6 +12,12 @@ export async function GET(
   const { provider } = await context.params;
   if (provider !== "line" && provider !== "google") {
     return NextResponse.json({ error: "Unsupported provider" }, { status: 400 });
+  }
+  if (!isOAuthLoginEnabledServer()) {
+    return NextResponse.json(
+      { error: "OAuth login is disabled" },
+      { status: 403, headers: { "Cache-Control": "no-store" } }
+    );
   }
 
   const state = crypto.randomBytes(16).toString("hex");
@@ -48,6 +55,12 @@ export async function POST(
   const { provider } = await context.params;
   if (provider !== "line" && provider !== "google") {
     return NextResponse.json({ error: "Unsupported provider" }, { status: 400 });
+  }
+  if (!isOAuthLoginEnabledServer()) {
+    return NextResponse.json(
+      { error: "OAuth login is disabled" },
+      { status: 403, headers: { "Cache-Control": "no-store" } }
+    );
   }
 
   if (process.env.NODE_ENV === "production") {

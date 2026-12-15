@@ -6,6 +6,7 @@ import { getSessionUser } from "@/lib/auth";
 import { queryOne } from "@/lib/db";
 import { recordAuditLog } from "@/lib/audit";
 import { hasRbacPermission } from "@/lib/rbac";
+import { compressUploadedImage } from "@/lib/image-compress";
 import {
   appendUploadGrantCookieValue,
   SLIP_GRANT_COOKIE,
@@ -106,7 +107,11 @@ export async function POST(req: NextRequest) {
         );
       }
     } else if (bucket === "products") {
-      if (!hasRbacPermission(user!.roleCode, user!.permissions, "products.manage")) {
+      const canManageProducts =
+        hasRbacPermission(user!.roleCode, user!.permissions, "products.manage") ||
+        hasRbacPermission(user!.roleCode, user!.permissions, "qc.manage") ||
+        hasRbacPermission(user!.roleCode, user!.permissions, "inventory.manage");
+      if (!canManageProducts) {
         return NextResponse.json(
           { error: "ไม่มีสิทธิ์อัปโหลดรูปภาพสินค้า" },
           { status: 403 }
@@ -188,12 +193,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const compressed = await compressUploadedImage(buf, ext);
+
     const destDir = path.join(/*turbopackIgnore: true*/ UPLOAD_ROOT, bucket);
     fs.mkdirSync(destDir, { recursive: true });
-    const filename = `${crypto.randomBytes(16).toString("hex")}${ext}`;
+    const filename = `${crypto.randomBytes(16).toString("hex")}${compressed.ext}`;
     const fullPath = path.join(/*turbopackIgnore: true*/ destDir, filename);
 
-    fs.writeFileSync(fullPath, buf);
+    fs.writeFileSync(fullPath, compressed.buffer);
 
     if (bucket === "general" && user) {
       await recordAuditLog({
@@ -201,13 +208,28 @@ export async function POST(req: NextRequest) {
         action: "GENERAL_UPLOAD_CREATED",
         entityType: "upload",
         entityId: filename,
-        afterData: { bucket, filename, size: file.size },
+        afterData: {
+          bucket,
+          filename,
+          size: compressed.compressedBytes,
+          originalBytes: compressed.originalBytes,
+        },
       });
     }
 
     const url = `/api/uploads/${bucket}/${filename}`;
     const res = NextResponse.json(
-      { url, filename, bucket },
+      {
+        url,
+        filename,
+        bucket,
+        compressed: compressed.compressed,
+        originalBytes: compressed.originalBytes,
+        compressedBytes: compressed.compressedBytes,
+        savedPercent: compressed.savedPercent,
+        width: compressed.width,
+        height: compressed.height,
+      },
       { headers: { "Cache-Control": "no-store, private" } }
     );
 
