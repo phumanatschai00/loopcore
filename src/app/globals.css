@@ -61,39 +61,39 @@
 }
 
 :root {
-  /* LOOPCORE v3 Design System Tokens (60-30-10 Dark Navy) */
-  --bg: #0B1220;
-  --surface: #121A2B;
-  --surface-elevated: #172238;
-  --border: #1F2A40;
-  --text: #E6EAF2;
-  --text-muted: #9AA4B8;
-  --accent: #1F2A40;
-  --accent-hover: #283652;
-  --accent-foreground: #E6EAF2;
-  --primary: #FF6A1A;
-  --primary-hover: #FF8240;
-  --primary-foreground: #0B1220;
-  --ring: #FF6A1A;
+  /* LOOPCORE v3 Design System Tokens (Obsidian Monochrome + QC Green) */
+  --bg: #07080A;
+  --surface: #111318;
+  --surface-elevated: #181B22;
+  --border: #232732;
+  --text: #F4F6F8;
+  --text-muted: #9CA3AF;
+  --accent: #1E222B;
+  --accent-hover: #292E3A;
+  --accent-foreground: #F4F6F8;
+  --primary: #F4F6F8;
+  --primary-hover: #DDE2E9;
+  --primary-foreground: #07080A;
+  --ring: #22C55E;
   --price: var(--primary);
-  --border-strong: #64748B;
+  --border-strong: #6B7280;
 
-  /* 3-Tier Status Tokens (Badges & Alerts only; -text >=4.5:1 AA on #0B1220 & #121A2B) */
-  --grade-a: #3FA66B;
-  --grade-a-text: #6EE7A8;
-  --grade-a-bg: rgba(63, 166, 107, 0.14);
-  --grade-b: #3B82C4;
+  /* 3-Tier Status Tokens (Badges & Alerts only; -text >=4.5:1 AA on #07080A & #111318) */
+  --grade-a: #22C55E;
+  --grade-a-text: #4ADE80;
+  --grade-a-bg: rgba(34, 197, 94, 0.14);
+  --grade-b: #3B82F6;
   --grade-b-text: #7CC0FF;
-  --grade-b-bg: rgba(59, 130, 196, 0.14);
-  --grade-c: #C9962B;
-  --grade-c-text: #F0C45C;
-  --grade-c-bg: rgba(201, 150, 43, 0.14);
+  --grade-b-bg: rgba(59, 130, 246, 0.14);
+  --grade-c: #D4A12A;
+  --grade-c-text: #F2C964;
+  --grade-c-bg: rgba(212, 161, 42, 0.14);
   --clearance: #6B7280;
-  --clearance-text: #B8C0CC;
+  --clearance-text: #C4C9D4;
   --clearance-bg: rgba(107, 114, 128, 0.16);
-  --danger: #E5484D;
-  --danger-text: #FF8085;
-  --danger-bg: rgba(229, 72, 77, 0.14);
+  --danger: #EF4444;
+  --danger-text: #FF8589;
+  --danger-bg: rgba(239, 68, 68, 0.14);
 
   /* Strict 6-size Typography Scale */
   --fs-display: 2.5rem;   /* 40px */
@@ -237,7 +237,7 @@
   background-color: var(--bg);
 }
 
-/* Button Hierarchy Utilities (1 Orange CTA per section) */
+/* Button Hierarchy Utilities (1 Primary CTA per section) */
 .btn-primary {
   background-color: var(--primary);
   color: var(--primary-foreground);
