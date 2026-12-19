@@ -211,6 +211,15 @@ function PartImage({
     return <Cpu className="w-7 h-7 text-[var(--text-muted)] opacity-60" />;
   }
 
+  const isOfficialPhoto =
+    src.startsWith("/images/products/") ||
+    (src.startsWith("/images/hardware/") &&
+      !src.startsWith("/images/hardware/used/") &&
+      src.endsWith(".webp"));
+  const resolvedClassName = isOfficialPhoto
+    ? `${className ?? ""} object-contain p-1.5`.trim()
+    : className;
+
   return (
     <Image
       src={src}
@@ -219,7 +228,7 @@ function PartImage({
       sizes="160px"
       unoptimized={src.startsWith("data:") || src.startsWith("/api/")}
       onError={() => setFailed(true)}
-      className={className}
+      className={resolvedClassName}
     />
   );
 }

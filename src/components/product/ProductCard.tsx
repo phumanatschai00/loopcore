@@ -103,6 +103,11 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   const imageSrc =
     imgError || !product.image_url ? "/images/hardware/cpu.svg" : product.image_url;
   const isSvg = imageSrc.endsWith(".svg");
+  const isOfficialProductPhoto =
+    imageSrc.startsWith("/images/products/") ||
+    (imageSrc.startsWith("/images/hardware/") &&
+      !imageSrc.startsWith("/images/hardware/used/") &&
+      imageSrc.endsWith(".webp"));
   const monoSpecLine = buildOneLineMonoSpec(product);
 
   return (
@@ -120,7 +125,9 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             className={
               isSvg
                 ? "object-contain p-4 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
-                : "object-cover transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                : isOfficialProductPhoto
+                  ? "object-contain p-3 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                  : "object-cover transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
             }
           />
         </Link>

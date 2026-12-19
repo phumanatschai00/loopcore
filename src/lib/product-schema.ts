@@ -38,6 +38,14 @@ export const v3ProductSchema = z.object({
 
 export type V3ProductView = z.infer<typeof v3ProductSchema>;
 
+export interface RichOverviewItem {
+  title: string;
+  subtitle?: string;
+  body: string;
+  image_url?: string;
+  image_alt?: string;
+}
+
 export interface RawProductRow {
   id: string;
   sku: string;
@@ -61,6 +69,8 @@ export interface RawProductRow {
   image_url?: string | null;
   photos?: Array<{ url?: string } | string> | null;
   raw_serial?: string | null;
+  official_url?: string | null;
+  rich_overview?: RichOverviewItem[] | null;
   [key: string]: unknown;
 }
 
@@ -135,5 +145,7 @@ export function serializeV3Product<T extends RawProductRow>(row: T) {
     },
     photos: photoUrls,
     requires_consent: Boolean(row.requires_consent ?? condition === "clearance"),
+    official_url: typeof row.official_url === "string" ? row.official_url : "",
+    rich_overview: Array.isArray(row.rich_overview) ? row.rich_overview : [],
   };
 }

@@ -7,8 +7,11 @@ import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Cpu,
+  ExternalLink,
   Heart,
   Package,
   Scale,
@@ -47,6 +50,14 @@ interface ProductDetailPayload {
     shipping?: { weight_kg: number; dimensions_cm: string; fragile: boolean };
     warehouse_location?: string;
     category_slug: string;
+    official_url?: string;
+    rich_overview?: Array<{
+      title: string;
+      subtitle?: string;
+      body: string;
+      image_url?: string;
+      image_alt?: string;
+    }>;
   };
   images: ProductImageItem[];
   specs: Array<{ id: string; spec_label: string; spec_value: string }>;
@@ -201,9 +212,24 @@ export function ProductDetailClient() {
   const activePhoto = gallery[activeImage] || gallery[0];
   const activeUrl = activePhoto?.url || "/images/hardware/cpu.jpg";
   const isStudioImage = activeUrl.startsWith("/images/hardware/");
-  const isActualLabPhoto = Boolean(activePhoto?.is_actual_photo) && !isStudioImage;
+  const isOfficialBrandPhoto = activeUrl.startsWith("/images/products/");
+  const isHardwareWebp =
+    activeUrl.startsWith("/images/hardware/") &&
+    !activeUrl.startsWith("/images/hardware/used/") &&
+    activeUrl.endsWith(".webp");
+  const isContainMainImage = isOfficialBrandPhoto || activeUrl.endsWith(".svg") || isHardwareWebp;
+  const isActualLabPhoto = Boolean(activePhoto?.is_actual_photo) && !isStudioImage && !isOfficialBrandPhoto;
   const hasSerialPill = Boolean(activePhoto?.serial_number?.trim());
   const hasDefectBadge = Boolean(activePhoto?.is_defect_photo && activePhoto?.defect_location?.trim());
+  const hasRichOverview = Boolean(p.rich_overview && p.rich_overview.length > 0);
+  const hasRichDetails =
+    hasRichOverview ||
+    Boolean(p.official_url) ||
+    Boolean(
+      p.description &&
+        p.description.trim() &&
+        p.description.trim() !== (p.short_description || "").trim()
+    );
   const showConditionCaption =
     p.condition_type === "used_certified" || p.condition_type === "clearance";
   const conditionLocationText =
@@ -233,7 +259,7 @@ export function ProductDetailClient() {
           <span className="text-[var(--text)] truncate">{p.brand} {p.model}</span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div id="overview" className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start scroll-mt-20">
           <div className="lg:col-span-6 space-y-3">
             <figure className="space-y-2">
               <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden aspect-[4/3] relative">
@@ -246,11 +272,31 @@ export function ProductDetailClient() {
                   sizes="(max-width: 1024px) 100vw, 50vw"
                   unoptimized={activeUrl.startsWith("data:") || activeUrl.startsWith("/api/")}
                   className={
-                    activeUrl.endsWith(".svg")
-                      ? "loop-image-swap object-contain p-6"
+                    isContainMainImage
+                      ? "loop-image-swap object-contain p-4"
                       : "loop-image-swap object-cover"
                   }
                 />
+                {gallery.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setActiveImage((i) => (i - 1 + gallery.length) % gallery.length)}
+                      aria-label={t("ภาพก่อนหน้า", "Previous image")}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[var(--surface)]/85 hover:bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] flex items-center justify-center shadow-sm transition cursor-pointer"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveImage((i) => (i + 1) % gallery.length)}
+                      aria-label={t("ภาพถัดไป", "Next image")}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[var(--surface)]/85 hover:bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] flex items-center justify-center shadow-sm transition cursor-pointer"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  </>
+                )}
                 {(isActualLabPhoto || hasSerialPill || hasDefectBadge) && (
                   <div className="absolute bottom-3 left-3 flex flex-wrap items-center gap-2">
                     {isActualLabPhoto && (
@@ -271,7 +317,7 @@ export function ProductDetailClient() {
                   </div>
                 )}
               </div>
-              {(showConditionCaption || isStudioImage || isActualLabPhoto || hasDefectBadge) && (
+              {(showConditionCaption || isStudioImage || isActualLabPhoto || hasDefectBadge || (isOfficialBrandPhoto && !isActualLabPhoto)) && (
                 <figcaption className="rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] px-3.5 py-2.5 text-xs text-[var(--text-muted)] space-y-0.5">
                   {isStudioImage ? (
                     <>
@@ -279,6 +325,13 @@ export function ProductDetailClient() {
                         ภาพสตูดิโออ้างอิงรุ่นสินค้า: {activePhoto?.alt_text || p.name_th}
                       </div>
                       <div>ภาพตัวอย่างจากสตูดิโอเพื่อแสดงรุ่นสินค้า ไม่ใช่ภาพถ่ายเครื่องจริงรายตัว</div>
+                    </>
+                  ) : isOfficialBrandPhoto && !isActualLabPhoto ? (
+                    <>
+                      <div className="font-medium text-[var(--text)]">
+                        ภาพสินค้าอย่างเป็นทางการจาก {p.brand}
+                      </div>
+                      <div>{activePhoto?.alt_text || p.name_th}</div>
                     </>
                   ) : (
                     <>
@@ -319,7 +372,15 @@ export function ProductDetailClient() {
                       fill
                       sizes="80px"
                       unoptimized={img.url.startsWith("data:") || img.url.startsWith("/api/")}
-                      className="object-cover"
+                      className={
+                        img.url.startsWith("/images/products/") ||
+                        img.url.endsWith(".svg") ||
+                        (img.url.startsWith("/images/hardware/") &&
+                          !img.url.startsWith("/images/hardware/used/") &&
+                          img.url.endsWith(".webp"))
+                          ? "object-contain p-1"
+                          : "object-cover"
+                      }
                     />
                   </button>
                 ))}
@@ -345,9 +406,11 @@ export function ProductDetailClient() {
               <h1 className="type-h1 text-[var(--text)] leading-snug">
                 {lang === "th" ? p.name_th : p.name}
               </h1>
-              <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-                {p.description || p.short_description}
-              </p>
+              {p.short_description && (
+                <p className="text-sm text-[var(--text-muted)] leading-relaxed line-clamp-2">
+                  {p.short_description}
+                </p>
+              )}
             </div>
 
             {isClearance && (
@@ -481,26 +544,63 @@ export function ProductDetailClient() {
           </div>
         </div>
 
-        <section className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-4">
+        <nav
+          aria-label={t("หมวดหมู่รายละเอียดสินค้า", "Product sections")}
+          className="flex items-center gap-2 overflow-x-auto border-b border-[var(--border)] pb-3 text-sm"
+        >
+          <a
+            href="#overview"
+            className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition shrink-0"
+          >
+            ภาพรวม
+          </a>
+          <a
+            href="#specs"
+            className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition shrink-0"
+          >
+            คุณสมบัติสินค้า
+          </a>
+          {hasRichDetails && (
+            <a
+              href="#details"
+              className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition shrink-0"
+            >
+              รายละเอียดสินค้า
+            </a>
+          )}
+          <a
+            href="#reviews"
+            className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition shrink-0"
+          >
+            รีวิว
+          </a>
+        </nav>
+
+        <section id="specs" className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-4 scroll-mt-20">
           <h2 className="type-h2 text-[var(--text)] flex items-center gap-2">
             <Cpu className="w-5 h-5 text-[var(--text-muted)]" />
             รายละเอียดสเปกทางเทคนิค
           </h2>
-          <div className="divide-y divide-[var(--border)] text-sm">
+          <div className="divide-y divide-[var(--border)] text-sm rounded-[var(--radius-btn)] border border-[var(--border)] overflow-hidden">
             {data.specs.length === 0 ? (
-              <p className="text-[var(--text-muted)] py-3">สเปกมาตรฐานจากผู้ผลิต</p>
+              <p className="text-[var(--text-muted)] py-3 px-4">สเปกมาตรฐานจากผู้ผลิต</p>
             ) : (
               data.specs.map((s) => (
-                <div key={s.id} className="py-3 flex justify-between gap-4">
-                  <span className="text-[var(--text-muted)]">{s.spec_label}</span>
-                  <span className="text-[var(--text)] font-mono tabular-nums text-right">{s.spec_value}</span>
+                <div
+                  key={s.id}
+                  className="py-3 px-4 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 even:bg-[var(--bg)]/60"
+                >
+                  <span className="sm:col-span-5 text-[var(--text-muted)]">{s.spec_label}</span>
+                  <span className="sm:col-span-7 text-[var(--text)] font-mono tabular-nums sm:text-right break-words">
+                    {s.spec_value}
+                  </span>
                 </div>
               ))
             )}
             {p.shipping && (
-              <div className="py-3 flex justify-between gap-4">
-                <span className="text-[var(--text-muted)]">ข้อมูลจัดส่ง (น้ำหนัก / ขนาดกล่อง)</span>
-                <span className="text-[var(--text)] font-mono tabular-nums text-right">
+              <div className="py-3 px-4 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 even:bg-[var(--bg)]/60">
+                <span className="sm:col-span-5 text-[var(--text-muted)]">ข้อมูลจัดส่ง (น้ำหนัก / ขนาดกล่อง)</span>
+                <span className="sm:col-span-7 text-[var(--text)] font-mono tabular-nums sm:text-right">
                   {p.shipping.weight_kg} กก. / {p.shipping.dimensions_cm} ซม.
                   {p.shipping.fragile ? " (แพ็กกันกระแทกพิเศษ)" : ""}
                 </span>
@@ -508,6 +608,95 @@ export function ProductDetailClient() {
             )}
           </div>
         </section>
+
+        {hasRichDetails && (
+          <section
+            id="details"
+            className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-6 scroll-mt-20"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-4">
+              <h2 className="type-h2 text-[var(--text)]">รายละเอียดสินค้า</h2>
+              <span className="text-xs font-mono text-[var(--text-muted)]">
+                {hasRichOverview || Boolean(p.official_url)
+                  ? `ข้อมูลจากผู้ผลิตอย่างเป็นทางการ · ${p.brand}`
+                  : p.brand}
+              </span>
+            </div>
+
+            {p.description && p.description.trim() !== "" && (
+              <p className="text-sm text-[var(--text-muted)] leading-relaxed whitespace-pre-line">
+                {p.description}
+              </p>
+            )}
+
+            {hasRichOverview && (
+              <div className="space-y-6">
+                {p.rich_overview!.map((block, idx) => (
+                  <div
+                    key={`${block.title}-${idx}`}
+                    className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] p-5"
+                  >
+                    {block.image_url && (
+                      <div
+                        className={`md:col-span-5 relative aspect-[16/9] rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden ${
+                          idx % 2 === 1 ? "md:order-2" : ""
+                        }`}
+                      >
+                        <Image
+                          src={block.image_url}
+                          alt={block.image_alt || block.title}
+                          fill
+                          sizes="(max-width: 768px) 100vw, 40vw"
+                          unoptimized={
+                            block.image_url.startsWith("data:") || block.image_url.startsWith("/api/")
+                          }
+                          className={
+                            block.image_url.startsWith("/images/products/") ||
+                            block.image_url.endsWith(".svg")
+                              ? "object-contain p-3"
+                              : "object-cover"
+                          }
+                        />
+                      </div>
+                    )}
+                    <div
+                      className={`${
+                        block.image_url ? "md:col-span-7" : "md:col-span-12"
+                      } space-y-2 ${idx % 2 === 1 && block.image_url ? "md:order-1" : ""}`}
+                    >
+                      {block.subtitle && (
+                        <div className="text-xs font-mono uppercase tracking-wider text-[var(--grade-a-text)]">
+                          {block.subtitle}
+                        </div>
+                      )}
+                      <h3 className="text-lg font-semibold text-[var(--text)] leading-snug">
+                        {block.title}
+                      </h3>
+                      <p className="text-sm text-[var(--text-muted)] leading-relaxed whitespace-pre-line">
+                        {block.body}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {p.official_url && (
+              <div className="pt-4 border-t border-[var(--border)] flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                <span>ที่มา:</span>
+                <a
+                  href={p.official_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-mono text-[var(--text)] hover:text-[var(--primary)] underline underline-offset-4 break-all"
+                >
+                  {p.official_url}
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                </a>
+              </div>
+            )}
+          </section>
+        )}
 
         {data.related.length > 0 && (
           <section className="space-y-5">
@@ -520,7 +709,7 @@ export function ProductDetailClient() {
           </section>
         )}
 
-        <section className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-5">
+        <section id="reviews" className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-5 scroll-mt-20">
           <h2 className="type-h2 text-[var(--text)]">
             รีวิวจากผู้ซื้อ ({data.reviews.length})
           </h2>
