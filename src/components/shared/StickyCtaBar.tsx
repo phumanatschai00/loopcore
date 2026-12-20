@@ -69,13 +69,20 @@ export function StickyCtaBar({
   useEffect(() => {
     if (visible) {
       document.documentElement.dataset.stickyCta = "true";
+      if (showOnDesktop) {
+        document.documentElement.dataset.stickyCtaDesktop = "true";
+      } else {
+        delete document.documentElement.dataset.stickyCtaDesktop;
+      }
     } else {
       delete document.documentElement.dataset.stickyCta;
+      delete document.documentElement.dataset.stickyCtaDesktop;
     }
     return () => {
       delete document.documentElement.dataset.stickyCta;
+      delete document.documentElement.dataset.stickyCtaDesktop;
     };
-  }, [visible]);
+  }, [visible, showOnDesktop]);
 
   const badge = BADGE_CONFIG[badgeVariant];
   const BadgeIcon = badge.icon;
@@ -85,9 +92,9 @@ export function StickyCtaBar({
     <div
       aria-hidden={!visible}
       className={cn(
-        showOnDesktop ? "block lg:pr-24" : "lg:hidden",
-        "fixed bottom-0 inset-x-0 z-40 no-print border-t border-[var(--border)] bg-[var(--surface)] px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[transform,opacity] duration-200 ease-out",
-        visible ? "translate-y-0 opacity-100" : "translate-y-full opacity-0 pointer-events-none",
+        showOnDesktop ? "block" : "lg:hidden",
+        "fixed bottom-0 inset-x-0 z-40 no-print border-t border-[var(--border)] bg-[var(--surface)] px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-transform duration-200 ease-out",
+        visible ? "translate-y-0 visible" : "translate-y-full invisible pointer-events-none",
         className
       )}
     >

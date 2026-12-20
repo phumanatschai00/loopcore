@@ -44,7 +44,7 @@ function formatTimeSpy(score: number): string {
   if (score >= 10000) {
     return `${(score / 1000).toFixed(1).replace(/\.0$/, "")}K`;
   }
-  return score.toLocaleString();
+  return score.toLocaleString("en-US");
 }
 
 interface UsedTelemetryData {
@@ -65,7 +65,7 @@ function getUsedTelemetry(product: ProductCardData): UsedTelemetryData {
   const burnInHours = typeof rawBurnIn === "number" && rawBurnIn > 0 ? rawBurnIn : null;
 
   const titleParts: string[] = [];
-  if (timeSpy !== null) titleParts.push(`Time Spy ${timeSpy.toLocaleString()}`);
+  if (timeSpy !== null) titleParts.push(`Time Spy ${timeSpy.toLocaleString("en-US")}`);
   if (maxTemp !== null) titleParts.push(`${maxTemp}°C`);
   if (burnInHours !== null) titleParts.push(`Burn-in ${burnInHours} ชม. ผ่าน`);
 

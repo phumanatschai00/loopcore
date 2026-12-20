@@ -145,6 +145,15 @@
   }
 }
 
+@media (min-width: 1024px) {
+  html[data-sticky-cta-desktop="true"] {
+    --sticky-cta-offset: 84px;
+  }
+  html[data-compare-bar="true"] {
+    --compare-bar-offset: 72px;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -472,6 +481,14 @@
 }
 .loop-press:active {
   transform: scale(0.98);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

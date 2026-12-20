@@ -50,7 +50,7 @@ const SAMPLE_PRODUCTS: ProductCardData[] = [
     warranty_days: 1095,
     is_loop_certified: false,
     stock_qty: 14,
-    image_url: "/images/hardware/cpu.svg",
+    image_url: "/images/products/amd-ryzen-7-9800x3d/gallery-1.webp",
     compatibility_meta: { socket: "AM5", ram_type: "DDR5", tdp_w: 120 },
   },
   {
@@ -97,7 +97,7 @@ export default function ComponentsLibraryPage() {
         <section className="space-y-4">
           <h2 className="type-h2 text-[var(--text)]">1. ปุ่มมาตรฐาน (Button Hierarchy)</h2>
           <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 flex flex-wrap items-center gap-4">
-            <Button variant="default">ปุ่มหลัก (ส้ม — 1 ปุ่มต่อ Section)</Button>
+            <Button variant="default">ปุ่มหลัก (Monochrome — 1 ปุ่มต่อ Section)</Button>
             <Button variant="outline">ปุ่มรอง (เส้นขอบ)</Button>
             <Button variant="link">ลิงก์ข้อความ (ลำดับสาม)</Button>
             <Button variant="destructive">แจ้งลบ / ยกเลิก</Button>

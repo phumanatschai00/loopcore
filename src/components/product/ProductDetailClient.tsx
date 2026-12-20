@@ -94,6 +94,16 @@ export function ProductDetailClient() {
   const [data, setData] = useState<ProductDetailPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeImage, setActiveImage] = useState(0);
+  const [brokenImageKeys, setBrokenImageKeys] = useState<string[]>([]);
+  const markImageBroken = useCallback(
+    (url: string) => {
+      const normalized = url.trim();
+      if (!normalized) return;
+      const key = `${slug}::${normalized}`;
+      setBrokenImageKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+    },
+    [slug]
+  );
   const [qty, setQty] = useState(1);
   const [labExpanded, setLabExpanded] = useState(false);
   const [clearanceAckSlug, setClearanceAckSlug] = useState<string | null>(null);
@@ -210,10 +220,21 @@ export function ProductDetailClient() {
   }
 
   const p = data.product;
+  const seenImageUrls = new Set<string>();
+  const validImages = data.images.filter((img) => {
+    if (typeof img?.url !== "string") return false;
+    const trimmed = img.url.trim();
+    if (!trimmed) return false;
+    if (brokenImageKeys.includes(`${slug}::${trimmed}`)) return false;
+    if (seenImageUrls.has(trimmed)) return false;
+    seenImageUrls.add(trimmed);
+    return true;
+  });
   const gallery: ProductImageItem[] =
-    data.images.length > 0
-      ? data.images
+    validImages.length > 0
+      ? validImages.map((img) => ({ ...img, url: img.url.trim() }))
       : [{ id: "0", url: "/images/hardware/cpu.jpg", alt_text: p.name_th, is_actual_photo: false }];
+  const safeActiveImage = activeImage < gallery.length ? activeImage : 0;
 
   const isClearance = p.condition_type === "clearance" || p.condition_grade === "Clearance";
   const clearanceAck = clearanceAckSlug === slug;
@@ -276,7 +297,7 @@ export function ProductDetailClient() {
           ? `เกรด ${p.condition_grade}`
           : "มือหนึ่ง";
 
-  const activePhoto = gallery[activeImage] || gallery[0];
+  const activePhoto = gallery[safeActiveImage] || gallery[0];
   const activeUrl = activePhoto?.url || "/images/hardware/cpu.jpg";
   const isStudioImage = activeUrl.startsWith("/images/hardware/");
   const isOfficialBrandPhoto = activeUrl.startsWith("/images/products/");
@@ -342,13 +363,14 @@ export function ProductDetailClient() {
             <figure className="space-y-2">
               <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden aspect-[4/3] relative">
                 <Image
-                  key={activeUrl || activeImage}
+                  key={activeUrl || safeActiveImage}
                   src={activeUrl}
                   alt={activePhoto?.alt_text || p.name_th}
                   fill
                   priority
                   sizes="(max-width: 1024px) 100vw, 50vw"
                   unoptimized={activeUrl.startsWith("data:") || activeUrl.startsWith("/api/")}
+                  onError={() => markImageBroken(activeUrl)}
                   className={
                     isContainMainImage
                       ? "loop-image-swap object-contain p-4"
@@ -359,17 +381,17 @@ export function ProductDetailClient() {
                   <>
                     <button
                       type="button"
-                      onClick={() => setActiveImage((i) => (i - 1 + gallery.length) % gallery.length)}
+                      onClick={() => setActiveImage((i) => ((i < gallery.length ? i : 0) - 1 + gallery.length) % gallery.length)}
                       aria-label={t("ภาพก่อนหน้า", "Previous image")}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[var(--surface)]/85 hover:bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] flex items-center justify-center shadow-sm transition cursor-pointer"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[var(--surface)]/85 hover:bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] flex items-center justify-center shadow-sm transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                     >
                       <ChevronLeft className="w-5 h-5" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => setActiveImage((i) => (i + 1) % gallery.length)}
+                      onClick={() => setActiveImage((i) => ((i < gallery.length ? i : 0) + 1) % gallery.length)}
                       aria-label={t("ภาพถัดไป", "Next image")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[var(--surface)]/85 hover:bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] flex items-center justify-center shadow-sm transition cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[var(--surface)]/85 hover:bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] flex items-center justify-center shadow-sm transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                     >
                       <ChevronRight className="w-5 h-5" />
                     </button>
@@ -432,36 +454,43 @@ export function ProductDetailClient() {
             </figure>
 
             {gallery.length > 1 && (
-              <div className="flex gap-3 overflow-x-auto pb-1">
-                {gallery.map((img, i) => (
-                  <button
-                    key={img.id}
-                    type="button"
-                    onClick={() => setActiveImage(i)}
-                    className={`relative loop-press w-20 h-16 rounded-[var(--radius-btn)] overflow-hidden border-2 cursor-pointer shrink-0 bg-[var(--surface)] ${
-                      activeImage === i
-                        ? "border-[var(--border-strong)] scale-[1.03]"
-                        : "border-[var(--border)] opacity-75 hover:opacity-100 hover:scale-[1.02]"
-                    }`}
-                  >
-                    <Image
-                      src={img.url}
-                      alt={img.alt_text}
-                      fill
-                      sizes="80px"
-                      unoptimized={img.url.startsWith("data:") || img.url.startsWith("/api/")}
-                      className={
-                        img.url.startsWith("/images/products/") ||
-                        img.url.endsWith(".svg") ||
-                        (img.url.startsWith("/images/hardware/") &&
-                          !img.url.startsWith("/images/hardware/used/") &&
-                          img.url.endsWith(".webp"))
-                          ? "object-contain p-1"
-                          : "object-cover"
-                      }
-                    />
-                  </button>
-                ))}
+              <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
+                {gallery.map((img, i) => {
+                  const isOfficialCutout = img.url.startsWith("/images/products/");
+                  const isContainThumb =
+                    isOfficialCutout ||
+                    img.url.endsWith(".svg") ||
+                    (img.url.startsWith("/images/hardware/") &&
+                      !img.url.startsWith("/images/hardware/used/") &&
+                      img.url.endsWith(".webp"));
+                  return (
+                    <button
+                      key={img.id || img.url}
+                      type="button"
+                      onClick={() => setActiveImage(i)}
+                      aria-label={t(`ดูภาพที่ ${i + 1}: ${img.alt_text || p.name_th}`, `View image ${i + 1}: ${img.alt_text || p.name}`)}
+                      aria-pressed={safeActiveImage === i}
+                      className={`relative loop-press w-20 h-16 rounded-[var(--radius-btn)] overflow-hidden border-2 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+                        isOfficialCutout ? "bg-[var(--surface-elevated)]" : "bg-[var(--surface)]"
+                      } ${
+                        safeActiveImage === i
+                          ? "border-[var(--border-strong)] scale-[1.03]"
+                          : "border-[var(--border)] opacity-80 hover:opacity-100 hover:scale-[1.02]"
+                      }`}
+                    >
+                      <Image
+                        src={img.url}
+                        alt={img.alt_text}
+                        fill
+                        loading="eager"
+                        sizes="80px"
+                        unoptimized={img.url.startsWith("data:") || img.url.startsWith("/api/")}
+                        onError={() => markImageBroken(img.url)}
+                        className={isContainThumb ? "object-contain p-1" : "object-cover"}
+                      />
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -665,24 +694,24 @@ export function ProductDetailClient() {
 
         <nav
           aria-label={t("หมวดหมู่รายละเอียดสินค้า", "Product sections")}
-          className="flex items-center gap-2 overflow-x-auto border-b border-[var(--border)] pb-3 text-sm"
+          className="no-scrollbar flex items-center gap-2 overflow-x-auto border-b border-[var(--border)] pb-3 text-sm"
         >
           <a
             href="#overview"
-            className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition shrink-0"
+            className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
           >
             ภาพรวม
           </a>
           <a
             href="#specs"
-            className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition shrink-0"
+            className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
           >
             คุณสมบัติสินค้า
           </a>
           {hasBenchmarks && (
             <a
               href="#benchmarks"
-              className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition shrink-0"
+              className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
             >
               ผลเทสต์ &amp; FPS
             </a>
@@ -690,14 +719,14 @@ export function ProductDetailClient() {
           {hasRichDetails && (
             <a
               href="#details"
-              className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition shrink-0"
+              className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
             >
               รายละเอียดสินค้า
             </a>
           )}
           <a
             href="#reviews"
-            className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition shrink-0"
+            className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
           >
             รีวิว
           </a>

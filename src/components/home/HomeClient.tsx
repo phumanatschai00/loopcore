@@ -284,11 +284,18 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
                 <h1 className="type-display text-[var(--text)]">
                   {initialData.settings?.homepage_copy?.hero_title_th || "อัปเกรดได้ ไม่ต้องทิ้ง"}
                 </h1>
-                <p className="text-base text-[var(--text-muted)] leading-relaxed max-w-xl">
-                  {t(
-                    "ของใหม่ประกันศูนย์ • มือสองผ่าน Lab 32 จุด • เทิร์นของเก่าเป็นเครดิต",
-                    "Official-warranty new parts • 32-point Lab Certified used gear • Trade-in store credit"
-                  )}
+                <p className="text-base text-[var(--text-muted)] leading-relaxed max-w-xl flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="whitespace-nowrap">
+                    {t("ของใหม่ประกันศูนย์", "Official-warranty new parts")}
+                  </span>
+                  <span aria-hidden="true">•</span>
+                  <span className="whitespace-nowrap">
+                    {t("มือสองผ่าน Lab 32 จุด", "32-point Lab Certified used gear")}
+                  </span>
+                  <span aria-hidden="true">•</span>
+                  <span className="whitespace-nowrap">
+                    {t("เทิร์นของเก่าเป็นเครดิต", "Trade-in store credit")}
+                  </span>
                 </p>
               </div>
 
@@ -332,11 +339,11 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
                       LOOPCORE APEX X1 (Ryzen 7 9800X3D + RTX 4080 SUPER)
                     </div>
                   </div>
-                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0">
-                    <span className="font-mono tabular-nums text-lg font-bold text-[var(--price)]">
+                  <div className="flex flex-wrap sm:flex-col items-center sm:items-end justify-start sm:justify-end gap-x-4 gap-y-1 sm:gap-1 shrink-0 pr-12 sm:pr-0">
+                    <span className="font-mono tabular-nums text-lg font-bold text-[var(--price)] whitespace-nowrap">
                       ฿89,900
                     </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-muted)] group-hover:text-[var(--text)] transition-colors duration-150">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-muted)] group-hover:text-[var(--text)] transition-colors duration-150 whitespace-nowrap">
                       <span>{t("ดูสเปคเต็ม", "View full specs")}</span>
                       <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
                     </span>

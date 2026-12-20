@@ -395,12 +395,30 @@ async function main() {
         [prod.id]
       ),
     ]);
+    const seenUrls = new Set();
+    const sanitizedImages = images.filter((img) => {
+      if (!img || typeof img.url !== "string") return false;
+      const trimmed = img.url.trim();
+      if (!trimmed || seenUrls.has(trimmed)) return false;
+      if (trimmed.startsWith("/images/")) {
+        const diskPath = path.join(rootDir, "public", trimmed.replace(/^\/+/, ""));
+        if (!fs.existsSync(diskPath)) {
+          console.warn(
+            `[prepare-static-export] Skipping missing local image for ${prod.slug}: ${trimmed}`
+          );
+          return false;
+        }
+      }
+      seenUrls.add(trimmed);
+      img.url = trimmed;
+      return true;
+    });
     const related = products
       .filter((r) => r.category_id === prod.category_id && r.id !== prod.id)
       .slice(0, 4);
     productDetails[prod.slug] = {
       product: prod,
-      images,
+      images: sanitizedImages,
       specs,
       reviews,
       related,

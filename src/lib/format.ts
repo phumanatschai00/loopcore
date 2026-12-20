@@ -15,6 +15,7 @@ export function formatDateTime(
   return d.toLocaleString(lang === "th" ? "th-TH" : "en-US", {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: "Asia/Bangkok",
   });
 }
 
@@ -28,6 +29,7 @@ export function formatDate(
     year: "numeric",
     month: "short",
     day: "numeric",
+    timeZone: "Asia/Bangkok",
   });
 }
 

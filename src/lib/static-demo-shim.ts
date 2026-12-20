@@ -502,8 +502,26 @@ export function installStaticDemoFetch(): void {
         }),
       };
 
+      const rawImages = Array.isArray(detail.images) ? detail.images : [];
+      const seenImgUrls = new Set<string>();
+      const sanitizedImages = rawImages
+        .filter((img) => {
+          if (!img || typeof img !== "object") return false;
+          const url = (img as Record<string, unknown>).url;
+          if (typeof url !== "string") return false;
+          const trimmed = url.trim();
+          if (!trimmed || seenImgUrls.has(trimmed)) return false;
+          seenImgUrls.add(trimmed);
+          return true;
+        })
+        .map((img) => {
+          const rec = img as Record<string, unknown>;
+          return { ...rec, url: String(rec.url).trim() };
+        });
+
       return jsonResponse({
         ...detail,
+        images: sanitizedImages,
         product: normalizedProduct,
         reviews: [...extraReviews, ...baseReviews],
       });
