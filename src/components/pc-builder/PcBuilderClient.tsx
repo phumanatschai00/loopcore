@@ -23,6 +23,7 @@ import {
   MonitorPlay,
   Palette,
   Plus,
+  RotateCcw,
   Search,
   Send,
   Share2,
@@ -38,12 +39,18 @@ import { StoreNavbar } from "@/components/layout/StoreNavbar";
 import { StoreFooter } from "@/components/layout/StoreFooter";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { AlertBox } from "@/components/shared/AlertBox";
-import { StickyCtaBar } from "@/components/shared/StickyCtaBar";
+import {
+  StickyCtaBar,
+  type StickyCtaBadgeVariant,
+} from "@/components/shared/StickyCtaBar";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/components/providers/AppProvider";
 import { formatTHB } from "@/lib/format";
 import {
   evaluatePcCompatibility,
+  getSlotMaxQuantity,
+  isMultiQtySlot,
+  type BuilderQuantities,
   type BuilderSlotKey,
   type CompatibilityCheckStatus,
   type PcPartItem,
@@ -58,10 +65,17 @@ import {
   findCertifiedSavings,
   formatBuildSummaryForLine,
   generateRecommendedBuild,
+  WINDOWS_INSTALL_LABEL_TH,
   type BuilderAddonsState,
   type BuilderUseCase,
   type ShipScheduleConfig,
 } from "@/lib/pc-builder-advisor";
+import { PcBuilderGuideAccordion } from "@/components/pc-builder/PcBuilderGuideAccordion";
+import {
+  extractCategoryFilterGroups,
+  getPartSpecPairs,
+  matchesCategoryFilters,
+} from "@/components/pc-builder/PcBuilderPartSpecs";
 
 const SLOTS: Array<{
   key: BuilderSlotKey;
@@ -163,74 +177,108 @@ const USE_CASE_PRESETS: Array<{
   },
 ];
 
-function getPartSpecChips(part: PcPartItem): string[] {
-  const m = part.compatibility_meta || {};
-  const chips: string[] = [];
-  if (m.socket) chips.push(`Socket ${String(m.socket)}`);
-  if (m.ram_type || m.memory_type) chips.push(String(m.ram_type || m.memory_type));
-  if (m.form_factor) chips.push(String(m.form_factor));
-  if (Array.isArray(m.supported_form_factors)) {
-    chips.push(`รองรับ ${(m.supported_form_factors as string[]).join("/")}`);
+function getNormalizedSlotQty(
+  slot: BuilderSlotKey,
+  quantities: BuilderQuantities
+): number {
+  if (!isMultiQtySlot(slot)) return 1;
+  const raw = quantities[slot];
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return 1;
+  return Math.max(1, Math.floor(raw));
+}
+
+function hydrateSharedBuild(
+  sb: SharedBuildPayload,
+  availableParts: PcPartItem[]
+): {
+  selected: Partial<Record<BuilderSlotKey, PcPartItem | null>>;
+  quantities: BuilderQuantities;
+} {
+  const hydrated: Partial<Record<BuilderSlotKey, PcPartItem | null>> = {};
+  const quantities: BuilderQuantities = {};
+  for (const [slot, val] of Object.entries(sb.selected_parts || {})) {
+    const slotKey = slot as BuilderSlotKey;
+    const match = availableParts.find(
+      (p) => (val?.sku && p.sku === val.sku) || (val?.id && p.id === val.id)
+    );
+    if (!match) continue;
+    hydrated[slotKey] = match;
+    if (isMultiQtySlot(slotKey) && typeof val?.qty === "number" && Number.isFinite(val.qty)) {
+      const normalized = Math.max(1, Math.floor(val.qty));
+      if (normalized > 1) {
+        quantities[slotKey] = normalized;
+      }
+    }
   }
-  if (m.length_mm) chips.push(`ยาว ${m.length_mm}mm`);
-  if (m.max_gpu_length_mm) chips.push(`GPU สูงสุด ${m.max_gpu_length_mm}mm`);
-  if (m.radiator_mm) chips.push(`หม้อน้ำ ${m.radiator_mm}mm`);
-  if (m.cooler_height_mm) chips.push(`สูง ${m.cooler_height_mm}mm`);
-  if (m.max_cooler_height_mm) chips.push(`ซิงค์สูงสุด ${m.max_cooler_height_mm}mm`);
-  if (m.wattage) chips.push(`${m.wattage}W`);
-  if (m.power_connector) chips.push(String(m.power_connector));
-  if (m.capacity_gb) chips.push(`${m.capacity_gb}GB`);
-  return chips.slice(0, 3);
+  return { selected: hydrated, quantities };
 }
 
 function CheckStatusIcon({ status }: { status: CompatibilityCheckStatus }) {
   if (status === "pass") {
-    return <CheckCircle2 className="w-4 h-4 text-[var(--grade-a-text)] shrink-0" />;
+    return <CheckCircle2 className="w-4 h-4 text-[var(--grade-a-text)] shrink-0" aria-hidden="true" />;
   }
   if (status === "warning") {
-    return <AlertTriangle className="w-4 h-4 text-[var(--grade-c-text)] shrink-0" />;
+    return <AlertTriangle className="w-4 h-4 text-[var(--grade-c-text)] shrink-0" aria-hidden="true" />;
   }
   if (status === "error") {
-    return <XCircle className="w-4 h-4 text-[var(--danger-text)] shrink-0" />;
+    return <XCircle className="w-4 h-4 text-[var(--danger-text)] shrink-0" aria-hidden="true" />;
   }
-  return <Clock className="w-4 h-4 text-[var(--text-muted)] shrink-0" />;
+  return <Clock className="w-4 h-4 text-[var(--text-muted)] shrink-0" aria-hidden="true" />;
 }
 
 function PartImage({
   src,
   alt,
   className,
+  sizes = "160px",
 }: {
   src: string;
   alt: string;
   className?: string;
+  sizes?: string;
 }) {
   const [failed, setFailed] = useState(false);
 
   if (!src || failed) {
-    return <Cpu className="w-7 h-7 text-[var(--text-muted)] opacity-60" />;
+    return <Cpu className="w-6 h-6 text-[var(--text-muted)] opacity-60" aria-hidden="true" />;
   }
 
-  const isOfficialPhoto =
-    src.startsWith("/images/products/") ||
-    (src.startsWith("/images/hardware/") &&
-      !src.startsWith("/images/hardware/used/") &&
-      src.endsWith(".webp"));
-  const resolvedClassName = isOfficialPhoto
-    ? `${className ?? ""} object-contain p-1.5`.trim()
-    : className;
+  const isUsedLabPhoto = src.startsWith("/images/hardware/used/");
+  const isOfficialCutout =
+    !isUsedLabPhoto &&
+    (src.startsWith("/images/products/") ||
+      (src.startsWith("/images/hardware/") && src.endsWith(".webp")));
+
+  const resolvedClassName = isUsedLabPhoto
+    ? `${className ?? ""} object-cover`.trim()
+    : isOfficialCutout
+      ? `${className ?? ""} object-contain p-1.5`.trim()
+      : `${className ?? ""} object-contain`.trim();
 
   return (
     <Image
       src={src}
       alt={alt}
       fill
-      sizes="160px"
+      sizes={sizes}
       unoptimized={src.startsWith("data:") || src.startsWith("/api/")}
       onError={() => setFailed(true)}
       className={resolvedClassName}
     />
   );
+}
+
+function scrollToSectionId(id: string) {
+  if (typeof window === "undefined") return;
+  const el = document.getElementById(id);
+  if (!el) return;
+  const prefersReduced =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({
+    behavior: prefersReduced ? "auto" : "smooth",
+    block: "start",
+  });
 }
 
 export interface PcBuilderClientProps {
@@ -242,7 +290,7 @@ interface SharedBuildPayload {
   share_code?: string;
   build_name?: string;
   budget?: number | null;
-  selected_parts?: Record<string, { id?: string; sku?: string }>;
+  selected_parts?: Record<string, { id?: string; sku?: string; qty?: number }>;
   addons?: Partial<BuilderAddonsState>;
   customer_notes?: string;
 }
@@ -260,16 +308,11 @@ function computeInitialBuilderState(
 
   if (initialSharedBuild && initialParts.length > 0) {
     const sb = initialSharedBuild as SharedBuildPayload;
-    const hydrated: Partial<Record<BuilderSlotKey, PcPartItem | null>> = {};
-    for (const [slot, val] of Object.entries(sb.selected_parts || {})) {
-      const match = initialParts.find(
-        (p) => (val?.sku && p.sku === val.sku) || (val?.id && p.id === val.id)
-      );
-      if (match) hydrated[slot as BuilderSlotKey] = match;
-    }
+    const { selected, quantities } = hydrateSharedBuild(sb, initialParts);
     return {
       startMode: "custom" as const,
-      selected: hydrated,
+      selected,
+      quantities,
       buildName: sb.build_name || "สเปกคอม LOOPCORE ของฉัน",
       budget: sb.budget ? Number(sb.budget) : fallbackBudget,
       addons: sb.addons ? { ...DEFAULT_BUILDER_ADDONS, ...sb.addons } : DEFAULT_BUILDER_ADDONS,
@@ -284,6 +327,7 @@ function computeInitialBuilderState(
     return {
       startMode: "custom" as const,
       selected: decoded.selected,
+      quantities: decoded.quantities,
       buildName: "สเปกคอม LOOPCORE ของฉัน",
       budget: fallbackBudget,
       addons: decoded.addons,
@@ -301,6 +345,7 @@ function computeInitialBuilderState(
     return {
       startMode: "budget" as const,
       selected: rec.selected,
+      quantities: {} as BuilderQuantities,
       buildName: rec.buildName,
       budget: rec.targetBudget,
       addons: DEFAULT_BUILDER_ADDONS,
@@ -313,6 +358,7 @@ function computeInitialBuilderState(
   return {
     startMode: "budget" as const,
     selected: {} as Partial<Record<BuilderSlotKey, PcPartItem | null>>,
+    quantities: {} as BuilderQuantities,
     buildName: "สเปกคอม LOOPCORE ของฉัน",
     budget: fallbackBudget,
     addons: DEFAULT_BUILDER_ADDONS,
@@ -353,6 +399,7 @@ export function PcBuilderClient({
   const [selected, setSelected] = useState<Partial<Record<BuilderSlotKey, PcPartItem | null>>>(
     initialState.selected
   );
+  const [quantities, setQuantities] = useState<BuilderQuantities>(initialState.quantities);
   const [budget, setBudget] = useState<number>(initialState.budget);
   const [buildName, setBuildName] = useState(initialState.buildName);
   const [customerNotes, setCustomerNotes] = useState(initialState.customerNotes);
@@ -363,9 +410,13 @@ export function PcBuilderClient({
   );
 
   const [activeSlot, setActiveSlot] = useState<BuilderSlotKey>("cpu");
+  const [activeMobileSection, setActiveMobileSection] = useState<
+    "slots" | "catalog" | "summary"
+  >("slots");
   const [conditionFilter, setConditionFilter] = useState<
     "all" | "new" | "used_certified" | "clearance"
   >("all");
+  const [attributeFilters, setAttributeFilters] = useState<Record<string, string>>({});
   const [catalogSearch, setCatalogSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<"recommended" | "price_asc" | "price_desc">(
     "recommended"
@@ -424,14 +475,9 @@ export function PcBuilderClient({
 
         if (d.sharedBuild && loadedParts.length > 0) {
           const sb = d.sharedBuild as SharedBuildPayload;
-          const hydrated: Partial<Record<BuilderSlotKey, PcPartItem | null>> = {};
-          for (const [slot, val] of Object.entries(sb.selected_parts || {})) {
-            const match = loadedParts.find(
-              (p) => (val?.sku && p.sku === val.sku) || (val?.id && p.id === val.id)
-            );
-            if (match) hydrated[slot as BuilderSlotKey] = match;
-          }
-          setSelected(hydrated);
+          const hydrated = hydrateSharedBuild(sb, loadedParts);
+          setSelected(hydrated.selected);
+          setQuantities(hydrated.quantities);
           if (sb.build_name) setBuildName(sb.build_name);
           if (sb.budget) setBudget(Number(sb.budget));
           if (sb.addons) setAddons({ ...DEFAULT_BUILDER_ADDONS, ...sb.addons });
@@ -441,6 +487,7 @@ export function PcBuilderClient({
         } else if (urlPartsParam && loadedParts.length > 0) {
           const decoded = decodeBuildShareParams(urlPartsParam, urlAddonsParam, loadedParts);
           setSelected(decoded.selected);
+          setQuantities(decoded.quantities);
           setAddons(decoded.addons);
           setStartMode("custom");
         } else if (urlBudgetParam && Number(urlBudgetParam) > 0 && loadedParts.length > 0) {
@@ -449,6 +496,7 @@ export function PcBuilderClient({
             budget: Number(urlBudgetParam),
           });
           setSelected(rec.selected);
+          setQuantities({});
           setBuildName(rec.buildName);
           setBudget(rec.targetBudget);
           setBudgetNoteTh(rec.budgetNoteTh);
@@ -469,7 +517,10 @@ export function PcBuilderClient({
     parts.length,
   ]);
 
-  const report = useMemo(() => evaluatePcCompatibility(selected), [selected]);
+  const report = useMemo(
+    () => evaluatePcCompatibility(selected, quantities),
+    [selected, quantities]
+  );
   const addonCalc = useMemo(
     () => calculateBuilderAddons(addons, selected, undefined, shipScheduleConfig),
     [addons, selected, shipScheduleConfig]
@@ -486,11 +537,38 @@ export function PcBuilderClient({
     [activeSlot]
   );
 
+  const activeSlotAllParts = useMemo(
+    () => parts.filter((p) => p.pc_builder_role === activeSlot),
+    [parts, activeSlot]
+  );
+
+  const hasClearanceInSlot = useMemo(
+    () => activeSlotAllParts.some((p) => p.condition_type === "clearance"),
+    [activeSlotAllParts]
+  );
+
+  const filterGroups = useMemo(
+    () => extractCategoryFilterGroups(activeSlotAllParts, activeSlot),
+    [activeSlotAllParts, activeSlot]
+  );
+
+  const activeFilterCount = useMemo(() => {
+    let count = conditionFilter !== "all" ? 1 : 0;
+    for (const val of Object.values(attributeFilters)) {
+      if (val && val !== "all") count++;
+    }
+    if (catalogSearch.trim()) count++;
+    if (hideIncompatible) count++;
+    return count;
+  }, [conditionFilter, attributeFilters, catalogSearch, hideIncompatible]);
+
   const slotCandidates = useMemo(() => {
     const q = catalogSearch.trim().toLowerCase();
-    const base = parts.filter((p) => {
-      if (p.pc_builder_role !== activeSlot) return false;
+    const base = activeSlotAllParts.filter((p) => {
       if (conditionFilter !== "all" && p.condition_type !== conditionFilter) {
+        return false;
+      }
+      if (!matchesCategoryFilters(p, activeSlot, attributeFilters)) {
         return false;
       }
       if (q) {
@@ -505,7 +583,7 @@ export function PcBuilderClient({
     const evaluated = base
       .map((cand) => ({
         part: cand,
-        evalResult: evaluateCandidateForSlot(selected, activeSlot, cand),
+        evalResult: evaluateCandidateForSlot(selected, activeSlot, cand, quantities),
       }))
       .filter((item) => (!hideIncompatible ? true : item.evalResult.isCompatible));
 
@@ -514,29 +592,116 @@ export function PcBuilderClient({
     } else if (sortOrder === "price_desc") {
       evaluated.sort((a, b) => b.part.sale_price - a.part.sale_price);
     } else {
-      // Compatible first, then keep natural order
       evaluated.sort((a, b) => Number(b.evalResult.isCompatible) - Number(a.evalResult.isCompatible));
     }
     return evaluated;
-  }, [parts, activeSlot, conditionFilter, catalogSearch, sortOrder, hideIncompatible, selected]);
+  }, [
+    activeSlotAllParts,
+    activeSlot,
+    conditionFilter,
+    attributeFilters,
+    catalogSearch,
+    sortOrder,
+    hideIncompatible,
+    selected,
+    quantities,
+  ]);
 
   const budgetPct = budget > 0 ? Math.min(100, Math.round((grandTotal / budget) * 100)) : 0;
+
+  const hasErrorIssue = report.issues.some((i) => i.severity === "error");
+  const stickyBadgeVariant: StickyCtaBadgeVariant = hasErrorIssue
+    ? "error"
+    : report.issues.length > 0
+      ? "warning"
+      : "pass";
+  const stickyBadgeText =
+    report.partCount === 0
+      ? "ยังไม่เลือก"
+      : hasErrorIssue
+        ? "ไม่เข้ากัน"
+        : report.issues.length > 0
+          ? "มีข้อแนะนำ"
+          : "เข้ากันได้";
 
   const handleSelectSlotTab = (slotKey: BuilderSlotKey) => {
     setActiveSlot(slotKey);
     setCatalogSearch("");
+    setAttributeFilters({});
+    setConditionFilter((prev) => {
+      if (prev === "clearance") {
+        const nextHasClearance = parts.some(
+          (p) => p.pc_builder_role === slotKey && p.condition_type === "clearance"
+        );
+        return nextHasClearance ? prev : "all";
+      }
+      return prev;
+    });
+  };
+
+  const handleClearFilters = () => {
+    setConditionFilter("all");
+    setAttributeFilters({});
+    setCatalogSearch("");
+    setHideIncompatible(false);
+  };
+
+  const handleToggleAttributeFilter = (groupKey: string, value: string) => {
+    setAttributeFilters((prev) => {
+      const next = { ...prev };
+      if (next[groupKey] === value) {
+        delete next[groupKey];
+      } else {
+        next[groupKey] = value;
+      }
+      return next;
+    });
+  };
+
+  const handleRemoveSlotPart = (slotKey: BuilderSlotKey) => {
+    setSelected((prev) => ({ ...prev, [slotKey]: null }));
+    setQuantities((prev) => {
+      if (!(slotKey in prev)) return prev;
+      const next = { ...prev };
+      delete next[slotKey];
+      return next;
+    });
+    setActiveShareCode(null);
+  };
+
+  const handleStepSlotQty = (slotKey: BuilderSlotKey, delta: number) => {
+    if (!isMultiQtySlot(slotKey) || !selected[slotKey]) return;
+    const maxQty = getSlotMaxQuantity(slotKey, selected);
+    const current = getNormalizedSlotQty(slotKey, quantities);
+    const nextQty = Math.max(1, Math.min(maxQty, current + delta));
+    if (nextQty === current) return;
+    setQuantities((prev) => ({ ...prev, [slotKey]: nextQty }));
+    setActiveShareCode(null);
   };
 
   const handleToggleCandidate = (cand: PcPartItem) => {
     const isCurrentlySelected = selected[activeSlot]?.id === cand.id;
     if (isCurrentlySelected) {
-      setSelected((prev) => ({ ...prev, [activeSlot]: null }));
-      setActiveShareCode(null);
+      handleRemoveSlotPart(activeSlot);
       toast.info(t(`นำ ${cand.name_th} ออกจากสเปกแล้ว`, `Removed ${cand.name}`));
       return;
     }
 
-    setSelected((prev) => ({ ...prev, [activeSlot]: cand }));
+    const nextSelected = { ...selected, [activeSlot]: cand };
+    setSelected(nextSelected);
+    if (isMultiQtySlot(activeSlot)) {
+      const maxQty = getSlotMaxQuantity(activeSlot, nextSelected);
+      const existingQty = getNormalizedSlotQty(activeSlot, quantities);
+      const clampedQty = Math.max(1, Math.min(maxQty, existingQty));
+      setQuantities((prev) => ({ ...prev, [activeSlot]: clampedQty }));
+    } else {
+      setQuantities((prev) => {
+        if (!(activeSlot in prev)) return prev;
+        const next = { ...prev };
+        delete next[activeSlot];
+        return next;
+      });
+    }
     setActiveShareCode(null);
     toast.success(
       t(
@@ -550,6 +715,7 @@ export function PcBuilderClient({
     if (parts.length === 0) return;
     const rec = generateRecommendedBuild(parts, { mode: "budget", budget: targetBudget });
     setSelected(rec.selected);
+    setQuantities({});
     setBuildName(rec.buildName);
     setBudget(rec.targetBudget);
     setBudgetNoteTh(rec.budgetNoteTh);
@@ -561,6 +727,7 @@ export function PcBuilderClient({
     if (parts.length === 0) return;
     const rec = generateRecommendedBuild(parts, { mode: "use_case", useCase });
     setSelected(rec.selected);
+    setQuantities({});
     setBuildName(rec.buildName);
     setBudget(rec.targetBudget);
     setBudgetNoteTh(rec.budgetNoteTh);
@@ -568,16 +735,31 @@ export function PcBuilderClient({
     toast.success(rec.descriptionTh);
   };
 
+  const handleJumpSection = (section: "slots" | "catalog" | "summary") => {
+    setActiveMobileSection(section);
+    const idMap = {
+      slots: "builder-slots",
+      catalog: "builder-catalog",
+      summary: "builder-summary",
+    };
+    scrollToSectionId(idMap[section]);
+  };
+
   const buildCompactPayload = () => {
-    const compactParts: Record<string, { id: string; sku: string; name: string; price: number }> =
-      {};
+    const compactParts: Record<
+      string,
+      { id: string; sku: string; name: string; price: number; qty: number }
+    > = {};
     for (const [k, v] of Object.entries(selected)) {
       if (v) {
+        const slotKey = k as BuilderSlotKey;
+        const qty = getNormalizedSlotQty(slotKey, quantities);
         compactParts[k] = {
           id: v.id,
           sku: v.sku,
           name: v.name_th,
           price: v.sale_price,
+          qty,
         };
       }
     }
@@ -630,7 +812,7 @@ export function PcBuilderClient({
       return `${origin}/pc-builder?build=${activeShareCode}`;
     }
 
-    const fallbackParams = encodeBuildShareParams(selected, addons);
+    const fallbackParams = encodeBuildShareParams(selected, addons, quantities);
     const fallbackUrl = `${origin}/pc-builder${fallbackParams ? `?${fallbackParams}` : ""}`;
 
     try {
@@ -690,6 +872,7 @@ export function PcBuilderClient({
       const { text, lineShareUrl } = formatBuildSummaryForLine({
         buildName,
         selected,
+        quantities,
         report,
         addons,
         shareUrl,
@@ -705,8 +888,14 @@ export function PcBuilderClient({
   };
 
   const handleAddBundleToCart = () => {
-    const chosen = Object.values(selected).filter(Boolean) as PcPartItem[];
-    if (chosen.length === 0) {
+    const entries = SLOTS.map((slot) => ({
+      slotKey: slot.key,
+      part: selected[slot.key],
+    })).filter((entry): entry is { slotKey: BuilderSlotKey; part: PcPartItem } =>
+      Boolean(entry.part)
+    );
+
+    if (entries.length === 0) {
       toast.error(t("กรุณาเลือกชิ้นส่วนก่อน", "Select components first"));
       return;
     }
@@ -738,22 +927,26 @@ export function PcBuilderClient({
     }
 
     let added = 0;
-    for (const part of chosen) {
+    for (const { slotKey, part } of entries) {
       if (part.stock_qty > 0) {
-        addToCart({
-          productId: part.id,
-          slug: part.slug,
-          sku: part.sku,
-          name: part.name,
-          nameTh: part.name_th,
-          salePrice: part.sale_price,
-          imageUrl: part.image_url,
-          conditionType: part.condition_type,
-          conditionGrade: part.condition_grade,
-          warrantyDays: part.warranty_days ?? 90,
-          requiresConsent: part.requires_consent ?? part.condition_type === "clearance",
-          stockQty: part.stock_qty,
-        });
+        const qty = getNormalizedSlotQty(slotKey, quantities);
+        addToCart(
+          {
+            productId: part.id,
+            slug: part.slug,
+            sku: part.sku,
+            name: part.name,
+            nameTh: part.name_th,
+            salePrice: part.sale_price,
+            imageUrl: part.image_url,
+            conditionType: part.condition_type,
+            conditionGrade: part.condition_grade,
+            warrantyDays: part.warranty_days ?? 90,
+            requiresConsent: part.requires_consent ?? part.condition_type === "clearance",
+            stockQty: part.stock_qty,
+          },
+          qty
+        );
         added++;
       }
     }
@@ -762,24 +955,29 @@ export function PcBuilderClient({
     }
   };
 
+  const countLabelTh =
+    report.totalUnitCount > report.partCount
+      ? `${report.partCount}/${SLOTS.length} ชิ้น (${report.totalUnitCount} หน่วย)`
+      : `${report.partCount}/${SLOTS.length} ชิ้น`;
+
   return (
     <div className="min-h-screen flex flex-col">
       <StoreNavbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-28 lg:pb-14 space-y-6">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 pb-28 lg:pb-14 space-y-5">
         {/* Top Hero + Quick Start Strip */}
-        <section className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <section className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 space-y-3.5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--grade-a-text)]">
-                <Cpu className="w-4 h-4 shrink-0" />
+                <Cpu className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>จัดสเปกคอม เช็กความเข้ากันได้อัตโนมัติ 7 จุด</span>
               </div>
               <h1 className="type-h1 text-[var(--text)]">{t("จัดสเปกคอม", "PC Builder")}</h1>
-              <p className="text-sm text-[var(--text-muted)]">
+              <p className="text-xs sm:text-sm text-[var(--text-muted)]">
                 {t(
-                  "คลิกเลือกหมวดหมู่ทางซ้ายแล้วกดเลือกสินค้าฝั่งขวาได้ทันที พร้อมเช็ก Socket, RAM, ขนาดเคส, ความสูงซิงค์, หัวไฟ GPU และกำลังไฟ PSU",
-                  "Click a category on the left and pick parts directly from the grid on the right with live 7-point compatibility checks."
+                  "เลือกหมวดหมู่ทางซ้าย เปรียบเทียบสเปกตรงกลาง และตรวจสรุปราคา + ความเข้ากันได้แบบเรียลไทม์ทางขวา",
+                  "Pick a category on the left, compare specs in the center, and monitor live compatibility & totals on the right."
                 )}
               </p>
             </div>
@@ -791,38 +989,43 @@ export function PcBuilderClient({
                 size="sm"
                 onClick={() => {
                   setSelected({});
+                  setQuantities({});
                   setBudgetNoteTh(null);
                   setActiveShareCode(null);
                 }}
-                className="cursor-pointer"
+                className="cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
               >
-                <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                <Trash2 className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
                 ล้างสเปกทั้งหมด
               </Button>
             </div>
           </div>
 
           {/* 3-Mode Quick Start Tabs */}
-          <div className="border-t border-[var(--border)] pt-4 space-y-3">
+          <div className="border-t border-[var(--border)] pt-3.5 space-y-3">
             <div className="flex flex-wrap gap-2">
               {[
                 { id: "budget", label: "1. เริ่มตามงบประมาณ" },
                 { id: "use_case", label: "2. เริ่มตามการใช้งาน" },
                 { id: "custom", label: "3. เลือกเองทีละชิ้น" },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setStartMode(tab.id as typeof startMode)}
-                  className={`px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium border transition cursor-pointer ${
-                    startMode === tab.id
-                      ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)]"
-                      : "bg-[var(--bg)] text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--text)]"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+              ].map((tab) => {
+                const active = startMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setStartMode(tab.id as typeof startMode)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] cursor-pointer ${
+                      active
+                        ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--ring)]"
+                        : "bg-[var(--bg)] text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--text)] hover:border-[var(--border-strong)]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
 
             {startMode === "budget" && (
@@ -835,7 +1038,7 @@ export function PcBuilderClient({
                     variant="outline"
                     size="sm"
                     onClick={() => handleApplyBudgetBuild(preset.value)}
-                    className="font-mono cursor-pointer rounded-full"
+                    className="font-mono tabular-nums cursor-pointer rounded-full focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                   >
                     ฿{preset.label}
                   </Button>
@@ -852,10 +1055,10 @@ export function PcBuilderClient({
                       key={uc.id}
                       type="button"
                       onClick={() => handleApplyUseCaseBuild(uc.id)}
-                      className="text-left rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--border-strong)] p-3.5 flex items-start gap-3 transition cursor-pointer"
+                      className="text-left rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--ring)] p-3 flex items-start gap-3 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] cursor-pointer"
                     >
                       <div className="p-2 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] shrink-0">
-                        <Icon className="w-4 h-4" />
+                        <Icon className="w-4 h-4" aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
                         <div className="text-sm font-semibold text-[var(--text)]">{uc.titleTh}</div>
@@ -875,112 +1078,172 @@ export function PcBuilderClient({
           </div>
         </section>
 
-        {/* Main iHAVECPU-inspired 2-Column Builder Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* LEFT SIDEBAR (Slots Navigation + Selected Preview + Build Summary & Actions) */}
-          <aside className="lg:col-span-4 min-w-0 w-full space-y-4">
-            {/* Slot Selector List Card */}
-            <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
-                <div>
-                  <div className="text-xs text-[var(--text-muted)]">ยอดรวมทั้งสิ้น</div>
-                  <div className="text-[11px] font-mono text-[var(--text-muted)] mt-0.5">
-                    เลือกแล้ว {report.partCount}/{SLOTS.length} ชิ้น • {report.estimatedWattage}W
-                  </div>
-                </div>
-                <span className="font-mono text-xl sm:text-2xl font-bold text-[var(--price)]">
-                  {formatTHB(grandTotal)}
+        {/* Mobile / Tablet Section Jump Tabs */}
+        <nav
+          aria-label="ทางลัดส่วนจัดสเปก"
+          className="lg:hidden grid grid-cols-3 gap-2 rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-1.5"
+        >
+          {[
+            { id: "slots" as const, label: `หมวดหมู่ (${report.partCount}/${SLOTS.length})` },
+            { id: "catalog" as const, label: `เลือก${activeSlotMeta.shortTh}` },
+            { id: "summary" as const, label: "สรุปสเปก" },
+          ].map((tab) => {
+            const active = activeMobileSection === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-current={active ? "true" : undefined}
+                onClick={() => handleJumpSection(tab.id)}
+                className={`min-h-10 px-2 rounded-[var(--radius-btn)] text-xs font-medium border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] cursor-pointer truncate ${
+                  active
+                    ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--ring)]"
+                    : "bg-transparent text-[var(--text-muted)] border-transparent hover:text-[var(--text)]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* 3-Column Desktop PC Builder Workspace */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 xl:gap-5 items-start">
+          {/* LEFT RAIL: Compact 9-Slot Hardware Rail */}
+          <aside
+            id="builder-slots"
+            aria-label="หมวดหมู่อุปกรณ์ทั้ง 9 ช่อง"
+            className="lg:col-span-3 min-w-0 w-full scroll-mt-24"
+          >
+            <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 px-1 pb-2 border-b border-[var(--border)]">
+                <h2 className="text-xs font-semibold text-[var(--text)]">
+                  รายการอุปกรณ์ ({SLOTS.length} หมวด)
+                </h2>
+                <span className="font-mono tabular-nums text-[11px] text-[var(--text-muted)]">
+                  {countLabelTh}
                 </span>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 {SLOTS.map((slot) => {
                   const Icon = slot.icon;
                   const part = selected[slot.key];
                   const isActive = activeSlot === slot.key;
+                  const allowMulti = isMultiQtySlot(slot.key);
+                  const slotQty = part ? getNormalizedSlotQty(slot.key, quantities) : 1;
+                  const maxQty = part && allowMulti ? getSlotMaxQuantity(slot.key, selected) : 1;
 
                   return (
                     <div
                       key={slot.key}
-                      onClick={() => handleSelectSlotTab(slot.key)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          handleSelectSlotTab(slot.key);
-                        }
-                      }}
-                      className={`loop-press w-full text-left rounded-[var(--radius-btn)] border p-3 cursor-pointer ${
+                      className={`rounded-[var(--radius-btn)] border p-2 transition-colors duration-150 ${
                         isActive
-                          ? "bg-[var(--surface-elevated)] border-[var(--border-strong)] ring-1 ring-[var(--border-strong)]/30"
-                          : "bg-[var(--bg)] border-[var(--border)] hover:border-[var(--text-muted)]"
+                          ? "bg-[var(--surface-elevated)] border-[var(--ring)]"
+                          : "bg-[var(--bg)] border-[var(--border)] hover:border-[var(--border-strong)]"
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5 min-w-0">
+                      <button
+                        type="button"
+                        aria-current={isActive ? "true" : undefined}
+                        onClick={() => handleSelectSlotTab(slot.key)}
+                        className="w-full text-left flex items-center justify-between gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
                           <Icon
-                            className={`w-4 h-4 shrink-0 ${
-                              isActive ? "text-[var(--text)]" : "text-[var(--text-muted)]"
+                            className={`w-3.5 h-3.5 shrink-0 ${
+                              isActive
+                                ? "text-[var(--grade-a-text)]"
+                                : part
+                                  ? "text-[var(--text)]"
+                                  : "text-[var(--text-muted)]"
                             }`}
+                            aria-hidden="true"
                           />
+                          <span className="text-xs font-medium text-[var(--text)] truncate">
+                            {lang === "th" ? slot.shortTh : slot.labelEn}
+                          </span>
+                        </span>
+                        {!part ? (
                           <span
-                            className={`text-sm font-medium truncate ${
-                              isActive ? "text-[var(--text)]" : "text-[var(--text)]"
+                            className={`text-[11px] shrink-0 ${
+                              isActive ? "text-[var(--grade-a-text)]" : "text-[var(--text-muted)]"
                             }`}
                           >
-                            {lang === "th" ? slot.labelTh : slot.labelEn}
-                          </span>
-                        </div>
-                        {!part && (
-                          <span className="text-[11px] text-[var(--text-muted)] shrink-0">
                             {isActive ? "กำลังเลือก" : "เลือก"}
                           </span>
+                        ) : (
+                          <span className="font-mono tabular-nums text-[11px] font-semibold text-[var(--price)] shrink-0">
+                            {formatTHB(part.sale_price * slotQty)}
+                          </span>
                         )}
-                      </div>
+                      </button>
 
                       {part && (
-                        <div
-                          key={part.id}
-                          className="mt-2.5 pt-2.5 border-t border-[var(--border)]/70 flex items-center gap-2.5"
-                        >
-                          <div className="relative w-10 h-10 rounded bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center p-1 shrink-0 overflow-hidden">
+                        <div className="mt-1.5 pt-1.5 border-t border-[var(--border)]/70 flex items-center gap-2">
+                          <div className="relative w-9 h-9 rounded bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center shrink-0 overflow-hidden">
                             <PartImage
                               src={part.image_url}
                               alt={part.name_th}
-                              className="w-full h-full object-contain"
+                              sizes="40px"
+                              className="w-full h-full"
                             />
                           </div>
+
                           <div className="min-w-0 flex-1">
-                            <div className="text-xs font-medium text-[var(--text)] line-clamp-1">
+                            <div className="text-[11px] font-medium text-[var(--text)] truncate">
                               {lang === "th" ? part.name_th : part.name}
                             </div>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span className="font-mono text-xs font-bold text-[var(--price)]">
-                                {formatTHB(part.sale_price)}
-                              </span>
-                              <StatusBadge
-                                conditionType={part.condition_type}
-                                conditionGrade={part.condition_grade}
-                                warrantyType={part.warranty_type}
-                                warrantyDays={part.warranty_days ?? 90}
-                                compact
-                              />
+
+                            <div className="flex items-center justify-between gap-1.5 mt-1">
+                              {allowMulti ? (
+                                <div
+                                  className="inline-flex items-center rounded border border-[var(--border)] bg-[var(--surface)]"
+                                  role="group"
+                                  aria-label={`จำนวน ${slot.shortTh}`}
+                                >
+                                  <button
+                                    type="button"
+                                    disabled={slotQty <= 1}
+                                    onClick={() => handleStepSlotQty(slot.key, -1)}
+                                    aria-label={`ลดจำนวน ${slot.shortTh}`}
+                                    className="w-6 h-6 inline-flex items-center justify-center text-[var(--text)] hover:bg-[var(--surface-elevated)] disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded-l cursor-pointer"
+                                  >
+                                    <Minus className="w-3 h-3" aria-hidden="true" />
+                                  </button>
+                                  <span
+                                    aria-live="polite"
+                                    className="w-6 text-center font-mono tabular-nums text-[11px] font-semibold text-[var(--text)]"
+                                  >
+                                    {slotQty}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={slotQty >= maxQty}
+                                    onClick={() => handleStepSlotQty(slot.key, 1)}
+                                    aria-label={`เพิ่มจำนวน ${slot.shortTh}`}
+                                    className="w-6 h-6 inline-flex items-center justify-center text-[var(--text)] hover:bg-[var(--surface-elevated)] disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded-r cursor-pointer"
+                                  >
+                                    <Plus className="w-3 h-3" aria-hidden="true" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="font-mono tabular-nums text-[10px] text-[var(--text-muted)]">
+                                  1 ชิ้น
+                                </span>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveSlotPart(slot.key)}
+                                aria-label={`ลบ ${slot.labelTh}`}
+                                title="ลบออก"
+                                className="p-1 rounded bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--danger)] text-[var(--text-muted)] hover:text-[var(--danger-text)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] shrink-0 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" aria-hidden="true" />
+                              </button>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelected((prev) => ({ ...prev, [slot.key]: null }));
-                              setActiveShareCode(null);
-                            }}
-                            title="ลบออก"
-                            aria-label={`ลบ ${slot.labelTh}`}
-                            className="p-1.5 rounded bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--danger)] text-[var(--text-muted)] hover:text-[var(--danger-text)] shrink-0 cursor-pointer transition"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
                         </div>
                       )}
                     </div>
@@ -988,335 +1251,50 @@ export function PcBuilderClient({
                 })}
               </div>
             </div>
-
-            {/* Compatibility, Target Budget, Add-ons & Actions Card */}
-            <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 space-y-4">
-              {/* Build Name & Budget */}
-              <div className="space-y-3">
-                <div>
-                  <label className="text-xs text-[var(--text-muted)]">ชื่อชุดสเปก</label>
-                  <input
-                    type="text"
-                    value={buildName}
-                    onChange={(e) => setBuildName(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)]"
-                  />
-                </div>
-                <div>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="text-[var(--text-muted)]">งบประมาณเป้าหมาย (บาท)</span>
-                    <span
-                      className={
-                        grandTotal > budget
-                          ? "text-[var(--danger-text)] font-mono font-bold"
-                          : "text-[var(--grade-a-text)] font-mono font-bold"
-                      }
-                    >
-                      {budgetPct}%
-                    </span>
-                  </div>
-                  <input
-                    type="number"
-                    value={budget}
-                    onChange={(e) => setBudget(Number(e.target.value) || 0)}
-                    className="w-full px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)] font-mono"
-                  />
-                  <div className="w-full h-2 rounded-full bg-[var(--bg)] mt-2 overflow-hidden">
-                    <div
-                      className={`h-full w-full origin-left transition-transform duration-180 ease-[var(--ease-emil)] ${
-                        grandTotal > budget ? "bg-[var(--danger)]" : "bg-[var(--grade-a)]"
-                      }`}
-                      style={{ transform: `scaleX(${Math.max(0, Math.min(1, budgetPct / 100))})` }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Power & Price Summary */}
-              <div className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] p-3.5 space-y-2">
-                <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-                  <span>ราคาอะไหล่ ({report.partCount} ชิ้น)</span>
-                  <span className="font-mono text-[var(--text)]">{formatTHB(report.totalPrice)}</span>
-                </div>
-                {addonCalc.totalAddonFee > 0 && (
-                  <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-                    <span>บริการเสริมที่เลือก</span>
-                    <span className="font-mono text-[var(--text)]">
-                      +{formatTHB(addonCalc.totalAddonFee)}
-                    </span>
-                  </div>
-                )}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs border-t border-[var(--border)] pt-2">
-                  <span className="text-[var(--text-muted)] inline-flex items-center gap-1">
-                    <Zap className="w-3.5 h-3.5 text-[var(--grade-b-text)]" />
-                    การใช้ไฟรวม
-                  </span>
-                  <span className="font-mono font-semibold text-[var(--text)]">
-                    {report.estimatedWattage}W{" "}
-                    {report.recommendedPsuWattage > 0 && (
-                      <span className="text-[var(--grade-b-text)]">
-                        (แนะนำ PSU {report.recommendedPsuWattage}W+)
-                      </span>
-                    )}
-                  </span>
-                </div>
-              </div>
-
-              {/* 7-Point Compatibility Checklist */}
-              <div className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] p-3.5 space-y-2.5">
-                <div className="text-xs font-semibold text-[var(--text)]">
-                  รายการตรวจความเข้ากันได้ 7 จุด
-                </div>
-                <div className="space-y-2">
-                  {report.checks.map((chk) => (
-                    <div key={chk.id} className="flex items-start gap-2 text-xs">
-                      <CheckStatusIcon status={chk.status} />
-                      <div className="min-w-0 flex-1">
-                        <div className="font-medium text-[var(--text)]">
-                          {lang === "th" ? chk.labelTh : chk.labelEn}
-                        </div>
-                        <div
-                          className={
-                            chk.status === "error"
-                              ? "text-[var(--danger-text)]"
-                              : chk.status === "warning"
-                                ? "text-[var(--grade-c-text)]"
-                                : chk.status === "pass"
-                                  ? "text-[var(--grade-a-text)]"
-                                  : "text-[var(--text-muted)]"
-                          }
-                        >
-                          {lang === "th" ? chk.detailTh : chk.detailEn}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Overall Compatibility Alert */}
-              <AlertBox
-                variant={
-                  report.issues.some((i) => i.severity === "error")
-                    ? "error"
-                    : report.issues.length > 0
-                      ? "warning"
-                      : "success"
-                }
-                title={
-                  report.isCompatible
-                    ? "อุปกรณ์เข้ากันได้ 100%"
-                    : "พบจุดที่อุปกรณ์ไม่รองรับกัน"
-                }
-              >
-                {report.issues.length === 0 ? (
-                  <p className="text-xs">พร้อมสั่งประกอบหรือเพิ่มทั้งชุดลงตะกร้าได้ทันที</p>
-                ) : (
-                  <ul className="space-y-1 text-xs">
-                    {report.issues.map((issue, idx) => (
-                      <li key={idx}>• {lang === "th" ? issue.messageTh : issue.messageEn}</li>
-                    ))}
-                  </ul>
-                )}
-              </AlertBox>
-
-              {/* Add-on Services */}
-              <div className="rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] p-3.5 space-y-2.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
-                  <Wrench className="w-3.5 h-3.5 text-[var(--text)]" />
-                  <span>บริการเสริมในขั้นสรุป</span>
-                </div>
-
-                <label className="flex items-start justify-between gap-2 text-xs cursor-pointer">
-                  <span className="flex items-start gap-2 text-[var(--text)]">
-                    <input
-                      type="checkbox"
-                      checked={addons.assembly}
-                      onChange={(e) => setAddons((a) => ({ ...a, assembly: e.target.checked }))}
-                      className="mt-0.5 accent-[var(--primary)]"
-                    />
-                    <span className="space-y-0.5">
-                      <span className="block">ประกอบและจัดสาย + Stress Test 24 ชม.</span>
-                      <span className="block text-[11px] text-[var(--text-muted)]">
-                        ฟรีเมื่อเลือกชิ้นหลักครบ 6 ชิ้น (CPU, MB, RAM, Storage, PSU, Case) • เลือกแล้ว {addonCalc.corePartCount}/6
-                      </span>
-                    </span>
-                  </span>
-                  <span className="font-mono text-[var(--grade-a-text)] shrink-0">
-                    {addonCalc.assemblyFree ? "ฟรี" : "+฿1,200"}
-                  </span>
-                </label>
-
-                <div className="rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] px-3 py-2 text-[11px] text-[var(--grade-a-text)]">
-                  {addonCalc.estimatedShipLabelTh}
-                </div>
-
-                <label className="flex items-start justify-between gap-2 text-xs cursor-pointer">
-                  <span className="flex items-start gap-2 text-[var(--text)]">
-                    <input
-                      type="checkbox"
-                      checked={addons.windows}
-                      onChange={(e) => setAddons((a) => ({ ...a, windows: e.target.checked }))}
-                      className="mt-0.5 accent-[var(--primary)]"
-                    />
-                    <span>ค่าบริการติดตั้ง (ลูกค้ามี License เอง)</span>
-                  </span>
-                  <span className="font-mono text-[var(--text-muted)] shrink-0">+฿590</span>
-                </label>
-
-                <label className="flex items-start justify-between gap-2 text-xs cursor-pointer">
-                  <span className="flex items-start gap-2 text-[var(--text)]">
-                    <input
-                      type="checkbox"
-                      checked={addons.tradeIn}
-                      onChange={(e) => setAddons((a) => ({ ...a, tradeIn: e.target.checked }))}
-                      className="mt-0.5 accent-[var(--primary)]"
-                    />
-                    <span>ต้องการเทิร์นเครื่องเก่าลดเพิ่ม</span>
-                  </span>
-                  <Link href="/trade-in" className="text-[var(--text)] underline hover:text-[var(--primary)] shrink-0">
-                    ประเมินราคา
-                  </Link>
-                </label>
-              </div>
-
-              <textarea
-                rows={2}
-                value={customerNotes}
-                onChange={(e) => setCustomerNotes(e.target.value)}
-                placeholder="หมายเหตุถึงทีมช่าง (เช่น เน้นเงียบ / อยากเทิร์นการ์ดจอเก่า)..."
-                className="w-full px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-xs text-[var(--text)]"
-              />
-
-              {/* Actions */}
-              <div className="space-y-2.5">
-                <Button
-                  type="button"
-                  size="lg"
-                  onClick={handleAddBundleToCart}
-                  className="w-full h-11 cursor-pointer"
-                >
-                  <ShoppingCart className="w-4 h-4 mr-1.5" />
-                  ใส่ตะกร้าทั้งชุด ({report.partCount} ชิ้น)
-                </Button>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={saving}
-                    onClick={() => handleSaveOrSubmit("saved")}
-                    className="cursor-pointer text-xs"
-                  >
-                    <Bookmark className="w-3.5 h-3.5 mr-1" />
-                    บันทึกสเปก
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={saving}
-                    onClick={() => handleSaveOrSubmit("submitted_for_review")}
-                    className="cursor-pointer text-xs"
-                  >
-                    <Send className="w-3.5 h-3.5 mr-1" />
-                    ส่งให้ร้านประเมิน
-                  </Button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={sharing}
-                    onClick={handleCopyShareLink}
-                    className="cursor-pointer text-xs"
-                  >
-                    <Copy className="w-3.5 h-3.5 mr-1" />
-                    คัดลอกลิงก์แชร์สเปก
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={sharing}
-                    onClick={handleSendToLineAdmin}
-                    className="cursor-pointer text-xs"
-                  >
-                    <Share2 className="w-3.5 h-3.5 mr-1" />
-                    ส่งให้แอดมินผ่าน LINE
-                  </Button>
-                </div>
-              </div>
-            </div>
           </aside>
 
-          {/* RIGHT WIDE CATALOG (Search + Filters + 3-Col Spacious Product Grid) */}
-          <section id="builder-catalog" className="lg:col-span-8 min-w-0 w-full space-y-4">
-            {savingsAdvisor.suggestions.length > 0 && (
-              <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--grade-a)]/45 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--grade-a-text)]">
-                    <Sparkles className="w-4 h-4 shrink-0" />
-                    <span>
-                      แนะนำสลับเป็น LOOP Certified ประหยัดได้สูงสุด{" "}
-                      <span className="font-mono">
-                        {formatTHB(savingsAdvisor.totalPotentialSavingsThb)}
-                      </span>
-                    </span>
-                  </div>
-                  <span className="text-xs text-[var(--text-muted)]">
-                    ผ่าน Lab 32 จุด + Burn-in 24 ชม. และเข้ากันได้กับสเปกนี้ 100%
-                  </span>
-                </div>
-
-                <div className="space-y-2">
-                  {savingsAdvisor.suggestions.slice(0, 3).map((sug) => (
-                    <div
-                      key={sug.slot}
-                      className="rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                    >
-                      <div className="text-xs text-[var(--text)]">{sug.headlineTh}</div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setSelected((prev) => ({
-                            ...prev,
-                            [sug.slot]: sug.suggestedPart,
-                          }));
-                          setActiveShareCode(null);
-                          toast.success(
-                            `สลับเป็น ${sug.suggestedPart.name_th} แล้ว (ประหยัด ${formatTHB(sug.savingsThb)})`
-                          );
-                        }}
-                        className="shrink-0 text-xs cursor-pointer"
-                      >
-                        สลับเป็นชิ้นนี้
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Catalog Header & Controls Box */}
-            <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <activeSlotMeta.icon className="w-5 h-5 text-[var(--text)]" />
-                  <h2 className="text-lg sm:text-xl font-bold text-[var(--text)]">
+          {/* CENTER CATALOG: Search + Sort + Dynamic Filter Pills + 2-Col Part Grid */}
+          <section
+            id="builder-catalog"
+            aria-label={`เลือก${activeSlotMeta.labelTh}`}
+            className="lg:col-span-5 xl:col-span-6 min-w-0 w-full space-y-4 scroll-mt-24"
+          >
+            {/* Catalog Header & Dynamic Filters Card */}
+            <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <activeSlotMeta.icon
+                    className="w-5 h-5 text-[var(--grade-a-text)] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <h2 className="text-base sm:text-lg font-bold text-[var(--text)] truncate">
                     {lang === "th" ? activeSlotMeta.labelTh : activeSlotMeta.labelEn}
                   </h2>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-[var(--bg)] border border-[var(--border)] text-xs font-mono text-[var(--text-muted)]">
-                  แสดง {slotCandidates.length} รายการ
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  {activeFilterCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearFilters}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--bg)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                      ล้างตัวกรอง
+                    </button>
+                  )}
+                  <span className="px-2.5 py-1 rounded-full bg-[var(--bg)] border border-[var(--border)] text-xs font-mono tabular-nums text-[var(--text-muted)]">
+                    {slotCandidates.length} รายการ
+                  </span>
+                </div>
               </div>
 
-              {/* Search & Sort Row (iHAVECPU-style) */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              {/* Search & Sort Row */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <div className="relative flex-1 min-w-0">
+                  <Search
+                    className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
                   <input
                     type="text"
                     value={catalogSearch}
@@ -1325,7 +1303,7 @@ export function PcBuilderClient({
                       `ค้นหา${activeSlotMeta.shortTh} เช่น รุ่น, แบรนด์, Socket...`,
                       `Search ${activeSlotMeta.labelEn}...`
                     )}
-                    className="w-full h-10 pl-10 pr-4 rounded-full bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--ring)]"
+                    className="w-full h-10 pl-10 pr-4 rounded-full bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus:border-[var(--ring)]"
                   />
                 </div>
 
@@ -1333,82 +1311,140 @@ export function PcBuilderClient({
                   value={sortOrder}
                   onChange={(e) => setSortOrder(e.target.value as typeof sortOrder)}
                   aria-label="เรียงลำดับราคา"
-                  className="h-10 px-3.5 rounded-full bg-[var(--bg)] border border-[var(--border)] text-xs sm:text-sm text-[var(--text)] focus:outline-none focus:border-[var(--ring)] cursor-pointer shrink-0"
+                  className="h-10 px-3.5 rounded-full bg-[var(--bg)] border border-[var(--border)] text-xs sm:text-sm text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus:border-[var(--ring)] cursor-pointer shrink-0"
                 >
-                  <option value="recommended">{t("เรียง: แนะนำ / เข้ากันได้", "Sort: Compatible First")}</option>
+                  <option value="recommended">{t("แนะนำ / เข้ากันได้", "Compatible First")}</option>
                   <option value="price_asc">{t("ราคาต่ำ - สูง", "Price: Low to High")}</option>
                   <option value="price_desc">{t("ราคาสูง - ต่ำ", "Price: High to Low")}</option>
                 </select>
               </div>
 
-              {/* Condition Filter Pills & Hide Incompatible Toggle */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-[var(--border)]/70">
-                <div className="flex flex-wrap items-center gap-1.5 pt-2">
-                  {[
-                    { id: "all", label: "ทั้งหมด" },
-                    { id: "new", label: "สินค้าใหม่" },
-                    { id: "used_certified", label: "LOOP Certified" },
-                    { id: "clearance", label: "Clearance" },
-                  ].map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setConditionFilter(f.id as typeof conditionFilter)}
-                      className={`px-3 py-1.5 rounded-full border text-xs transition cursor-pointer ${
-                        conditionFilter === f.id
-                          ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)] font-semibold"
-                          : "bg-[var(--bg)] text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--text)]"
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
+              {/* Dynamic Filter Pills Bar */}
+              <div className="space-y-2.5 pt-2.5 border-t border-[var(--border)]/80">
+                {/* Condition Filter Row */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="สภาพสินค้า">
+                    <span className="text-[11px] text-[var(--text-muted)] mr-1">สภาพ:</span>
+                    {[
+                      { id: "all" as const, label: "ทั้งหมด" },
+                      { id: "new" as const, label: "มือหนึ่ง" },
+                      { id: "used_certified" as const, label: "LOOP Certified" },
+                      ...(hasClearanceInSlot
+                        ? [{ id: "clearance" as const, label: "Clearance" }]
+                        : []),
+                    ].map((f) => {
+                      const active = conditionFilter === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setConditionFilter(f.id)}
+                          className={`px-2.5 py-1 rounded-full border text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] cursor-pointer ${
+                            active
+                              ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--ring)] font-semibold"
+                              : "bg-[var(--bg)] text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--text)] hover:border-[var(--border-strong)]"
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs text-[var(--text)]">
+                    <input
+                      type="checkbox"
+                      checked={hideIncompatible}
+                      onChange={(e) => setHideIncompatible(e.target.checked)}
+                      className="accent-[var(--ring)] cursor-pointer"
+                    />
+                    <span>ซ่อนรุ่นที่ไม่รองรับ</span>
+                  </label>
                 </div>
 
-                <label className="inline-flex items-center gap-2 pt-2 cursor-pointer text-xs text-[var(--text)]">
-                  <input
-                    type="checkbox"
-                    checked={hideIncompatible}
-                    onChange={(e) => setHideIncompatible(e.target.checked)}
-                    className="accent-[var(--primary)]"
-                  />
-                  <span>ซ่อนชิ้นส่วนที่ไม่รองรับกับสเปกที่เลือก</span>
-                </label>
+                {/* Slot-Scoped Dynamic Attribute Pills */}
+                {filterGroups.length > 0 && (
+                  <div className="space-y-1.5">
+                    {filterGroups.map((group) => (
+                      <div
+                        key={group.key}
+                        className="flex flex-wrap items-center gap-1.5"
+                        role="group"
+                        aria-label={`กรองตาม${group.labelTh}`}
+                      >
+                        <span className="text-[11px] text-[var(--text-muted)] mr-1 shrink-0">
+                          {group.labelTh}:
+                        </span>
+                        {group.options.map((opt) => {
+                          const active = attributeFilters[group.key] === opt.value;
+                          return (
+                            <button
+                              key={`${group.key}-${opt.value}`}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => handleToggleAttributeFilter(group.key, opt.value)}
+                              className={`px-2.5 py-1 rounded-full border text-[11px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] cursor-pointer ${
+                                active
+                                  ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--ring)] font-semibold"
+                                  : "bg-[var(--bg)] text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--text)] hover:border-[var(--border-strong)]"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Wide 3-Column Vertical Product Cards Grid */}
+            {/* 2-Column Part Card Grid */}
             {slotCandidates.length === 0 ? (
-              <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] py-14 px-6 text-center space-y-2">
+              <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] py-14 px-6 text-center space-y-3">
                 <p className="text-sm text-[var(--text-muted)]">
                   ไม่พบอุปกรณ์ในหมวด {activeSlotMeta.labelTh} ที่ตรงกับเงื่อนไข
                 </p>
                 <p className="text-xs text-[var(--text-muted)]">
-                  ลองล้างคำค้นหา, เปลี่ยนสภาพสินค้า หรือปิดตัวกรอง &ldquo;ซ่อนชิ้นส่วนที่ไม่รองรับ&rdquo;
+                  ลองล้างตัวกรอง, เปลี่ยนคำค้นหา หรือปิดตัวเลือก &ldquo;ซ่อนรุ่นที่ไม่รองรับ&rdquo;
                 </p>
+                {activeFilterCount > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleClearFilters}
+                    className="cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />
+                    ล้างตัวกรองทั้งหมด
+                  </Button>
+                )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                {slotCandidates.map(({ part: cand, evalResult }, idx) => {
-                  const chips = getPartSpecChips(cand);
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {slotCandidates.map(({ part: cand, evalResult }) => {
+                  const specPairs = getPartSpecPairs(cand);
                   const isSelected = selected[activeSlot]?.id === cand.id;
                   return (
-                    <div
+                    <article
                       key={`${activeSlot}-${cand.id}`}
-                      style={{ animationDelay: `${Math.min(idx * 35, 175)}ms` }}
                       className={`group loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border p-4 flex flex-col justify-between gap-3 ${
                         isSelected
-                          ? "border-[var(--border-strong)] ring-1 ring-[var(--border-strong)]/40"
-                          : "border-[var(--border)] hover:border-[var(--text-muted)]"
+                          ? "border-[var(--ring)]"
+                          : "border-[var(--border)] hover:border-[var(--border-strong)]"
                       }`}
                     >
                       <div className="space-y-3">
-                        {/* Top Product Image Box */}
-                        <div className="relative h-40 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] flex items-center justify-center p-3 overflow-hidden">
+                        {/* Product Image Box */}
+                        <div className="relative h-40 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] flex items-center justify-center overflow-hidden">
                           <PartImage
                             src={cand.image_url}
                             alt={cand.name_th}
-                            className="w-full h-full object-contain transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                            sizes="(max-width: 640px) 100vw, 320px"
+                            className="w-full h-full transition-transform duration-[180ms] ease-[var(--ease-smooth)] group-hover:scale-105"
                           />
                           <div className="absolute top-2 left-2">
                             <StatusBadge
@@ -1420,66 +1456,72 @@ export function PcBuilderClient({
                             />
                           </div>
                           {isSelected && (
-                            <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--surface-elevated)] text-[var(--text)] border border-[var(--border-strong)] text-[10px] font-bold">
-                              <Check className="w-3 h-3" />
+                            <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--surface-elevated)] text-[var(--grade-a-text)] border border-[var(--ring)] text-[10px] font-semibold">
+                              <Check className="w-3 h-3" aria-hidden="true" />
                               เลือกอยู่
                             </span>
                           )}
                         </div>
 
-                        {/* Compatibility Pill */}
+                        {/* Compatibility Badge + Explicit Reason */}
                         {!evalResult.isCompatible && (
                           <div className="space-y-1">
-                            <span className="inline-block px-2 py-0.5 rounded-full badge-danger text-[10px] font-semibold">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full badge-danger text-[11px] font-semibold">
+                              <XCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
                               ไม่รองรับกับสเปกที่เลือก
                             </span>
                             {evalResult.primaryReasonTh && (
-                              <div className="text-[11px] text-[var(--danger-text)] leading-snug">
-                                • {evalResult.primaryReasonTh}
-                              </div>
+                              <p className="text-[11px] text-[var(--danger-text)] leading-snug">
+                                {evalResult.primaryReasonTh}
+                              </p>
                             )}
                           </div>
                         )}
                         {evalResult.isCompatible && evalResult.hasWarnings && (
-                          <span className="inline-block px-2 py-0.5 rounded-full badge-grade-c text-[10px] font-semibold">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full badge-grade-c text-[11px] font-semibold">
+                            <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
                             ใช้ได้ (มีข้อแนะนำ)
                           </span>
                         )}
 
-                        {/* Brand + Full 2-line Title */}
+                        {/* Brand + SKU + Title */}
                         <div>
                           <div className="text-[11px] font-mono text-[var(--text-muted)] truncate">
                             {cand.brand} • {cand.sku}
                           </div>
-                          <h3 className="font-semibold text-sm text-[var(--text)] leading-snug line-clamp-2 min-h-[2.5rem] mt-1">
+                          <h3 className="font-semibold text-sm text-[var(--text)] leading-snug line-clamp-2 min-h-[2.5rem] mt-0.5">
                             {lang === "th" ? cand.name_th : cand.name}
                           </h3>
                         </div>
 
-                        {/* Spec Chips */}
-                        {chips.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {chips.map((c) => (
-                              <span
-                                key={c}
-                                className="font-mono text-[10px] px-2 py-0.5 rounded bg-[var(--bg)] border border-[var(--border)] text-[var(--text-muted)]"
-                              >
-                                {c}
-                              </span>
+                        {/* 2-Column Label + Value Spec Grid */}
+                        {specPairs.length > 0 && (
+                          <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] p-2.5 text-[11px]">
+                            {specPairs.map((pair) => (
+                              <div key={pair.label} className="min-w-0">
+                                <dt className="text-[var(--text-muted)] leading-tight">
+                                  {pair.label}
+                                </dt>
+                                <dd className="font-mono tabular-nums font-medium text-[var(--text)] leading-snug break-words">
+                                  {pair.value}
+                                </dd>
+                              </div>
                             ))}
-                          </div>
+                          </dl>
                         )}
                       </div>
 
-                      {/* Card Footer: Price + Square Toggle Button matching Image 4 */}
+                      {/* Footer: Price + Toggle Button */}
                       <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2">
                         <div>
-                          <div className="font-mono text-lg font-bold text-[var(--price)]">
+                          <div className="font-mono tabular-nums text-lg font-bold text-[var(--price)] leading-tight">
                             {formatTHB(cand.sale_price)}
                           </div>
                           <div
                             className={`text-[11px] ${
-                              cand.stock_qty > 0 ? "text-[var(--grade-a-text)]" : "text-[var(--danger-text)]"
+                              cand.stock_qty > 0
+                                ? "text-[var(--grade-a-text)]"
+                                : "text-[var(--danger-text)]"
                             }`}
                           >
                             {cand.stock_qty > 0 ? `คงเหลือ ${cand.stock_qty}` : "สินค้าหมด"}
@@ -1489,39 +1531,436 @@ export function PcBuilderClient({
                         <button
                           type="button"
                           onClick={() => handleToggleCandidate(cand)}
-                          aria-label={isSelected ? "นำออกจากสเปก" : "เพิ่มลงสเปก"}
-                          className={`loop-press inline-flex items-center justify-center h-9 px-3.5 rounded-[var(--radius-btn)] border text-xs font-semibold cursor-pointer shrink-0 ${
+                          aria-label={
+                            isSelected ? `นำ ${cand.name_th} ออกจากสเปก` : `เพิ่ม ${cand.name_th} ลงสเปก`
+                          }
+                          className={`loop-press inline-flex items-center justify-center h-9 px-3.5 rounded-[var(--radius-btn)] border text-xs font-semibold cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
                             isSelected
-                              ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--border-strong)] hover:bg-[var(--danger)]/15 hover:text-[var(--danger-text)] hover:border-[var(--danger)]"
+                              ? "bg-[var(--surface-elevated)] text-[var(--text)] border-[var(--ring)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)] hover:border-[var(--danger)]"
                               : "bg-[var(--bg)] border-[var(--border)] text-[var(--text)] hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] hover:border-[var(--primary)]"
                           }`}
                         >
                           {isSelected ? (
                             <>
-                              <Minus className="w-3.5 h-3.5 mr-1" />
+                              <Minus className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
                               <span>นำออก</span>
                             </>
                           ) : (
                             <>
-                              <Plus className="w-3.5 h-3.5 mr-1" />
+                              <Plus className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
                               <span>เลือก</span>
                             </>
                           )}
                         </button>
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
             )}
           </section>
+
+          {/* RIGHT STICKY SUMMARY RAIL */}
+          <aside
+            id="builder-summary"
+            aria-label="สรุปสเปกและราคาสุทธิ"
+            className="lg:col-span-4 xl:col-span-3 min-w-0 w-full lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto space-y-4 scroll-mt-24 pr-0.5"
+          >
+            {/* Primary Total + Actions Card */}
+            <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 space-y-3.5">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                  <span>ยอดรวมทั้งสิ้น</span>
+                  <span className="font-mono tabular-nums">
+                    {countLabelTh} • {report.estimatedWattage}W
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <span className="font-mono tabular-nums text-2xl font-bold text-[var(--price)] leading-tight">
+                    {formatTHB(grandTotal)}
+                  </span>
+                  {addonCalc.assemblyMicroLabelTh && (
+                    <span className="text-[11px] font-medium text-[var(--grade-a-text)]">
+                      {addonCalc.assemblyMicroLabelTh}
+                    </span>
+                  )}
+                </div>
+
+                {report.recommendedPsuWattage > 0 && (
+                  <div className="text-[11px] text-[var(--grade-b-text)] inline-flex items-center gap-1">
+                    <Zap className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span className="font-mono tabular-nums">
+                      แนะนำ PSU {report.recommendedPsuWattage}W+
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Primary CTA + Secondary Actions Immediately Accessible */}
+              <div className="space-y-2">
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={handleAddBundleToCart}
+                  className="w-full h-11 cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                >
+                  <ShoppingCart className="w-4 h-4 mr-1.5" aria-hidden="true" />
+                  ใส่ตะกร้าทั้งชุด
+                </Button>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => handleSaveOrSubmit("saved")}
+                    className="cursor-pointer text-xs focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  >
+                    <Bookmark className="w-3.5 h-3.5 mr-1 shrink-0" aria-hidden="true" />
+                    <span className="truncate">บันทึกสเปก</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => handleSaveOrSubmit("submitted_for_review")}
+                    className="cursor-pointer text-xs focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  >
+                    <Send className="w-3.5 h-3.5 mr-1 shrink-0" aria-hidden="true" />
+                    <span className="truncate">ส่งประเมิน</span>
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={sharing}
+                    onClick={handleCopyShareLink}
+                    className="cursor-pointer text-xs focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  >
+                    <Copy className="w-3.5 h-3.5 mr-1 shrink-0" aria-hidden="true" />
+                    <span className="truncate">คัดลอกลิงก์</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={sharing}
+                    onClick={handleSendToLineAdmin}
+                    className="cursor-pointer text-xs focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  >
+                    <Share2 className="w-3.5 h-3.5 mr-1 shrink-0" aria-hidden="true" />
+                    <span className="truncate">ส่งทาง LINE</span>
+                  </Button>
+                </div>
+              </div>
+
+              {/* Price Breakdown */}
+              <div className="pt-3 border-t border-[var(--border)] space-y-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2 text-[var(--text-muted)]">
+                  <span>ราคาอะไหล่ ({countLabelTh})</span>
+                  <span className="font-mono tabular-nums text-[var(--text)]">
+                    {formatTHB(report.totalPrice)}
+                  </span>
+                </div>
+                {addonCalc.hasSelectedParts && addonCalc.totalAddonFee > 0 && (
+                  <div className="flex items-center justify-between gap-2 text-[var(--text-muted)]">
+                    <span>บริการเสริมที่เลือก</span>
+                    <span className="font-mono tabular-nums text-[var(--text)]">
+                      +{formatTHB(addonCalc.totalAddonFee)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* LOOP Certified Swap-to-Save Card */}
+            {savingsAdvisor.suggestions.length > 0 && (
+              <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--grade-a)]/45 p-3.5 space-y-2.5">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--grade-a-text)]">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      ประหยัดได้สูงสุด{" "}
+                      <span className="font-mono tabular-nums">
+                        {formatTHB(savingsAdvisor.totalPotentialSavingsThb)}
+                      </span>
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    สลับเป็น LOOP Certified (QC 32 จุด + Stress Test 24 ชม.)
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  {savingsAdvisor.suggestions.slice(0, 3).map((sug) => (
+                    <div
+                      key={sug.slot}
+                      className="rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] p-2.5 space-y-2"
+                    >
+                      <div className="text-[11px] text-[var(--text)] leading-snug">
+                        {sug.headlineTh}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const nextSelected = {
+                            ...selected,
+                            [sug.slot]: sug.suggestedPart,
+                          };
+                          setSelected(nextSelected);
+                          if (isMultiQtySlot(sug.slot)) {
+                            const maxQty = getSlotMaxQuantity(sug.slot, nextSelected);
+                            const preservedQty = Math.max(
+                              1,
+                              Math.min(maxQty, getNormalizedSlotQty(sug.slot, quantities))
+                            );
+                            setQuantities((prev) => ({ ...prev, [sug.slot]: preservedQty }));
+                          }
+                          setActiveShareCode(null);
+                          toast.success(
+                            `สลับเป็น ${sug.suggestedPart.name_th} แล้ว (ประหยัด ${formatTHB(sug.savingsThb)})`
+                          );
+                        }}
+                        className="w-full h-8 text-[11px] cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                      >
+                        สลับเป็นชิ้นนี้
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Compatibility Alert + 7-Point Checklist */}
+            <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 space-y-3">
+              <AlertBox
+                variant={
+                  hasErrorIssue
+                    ? "error"
+                    : report.issues.length > 0
+                      ? "warning"
+                      : "success"
+                }
+                title={
+                  report.partCount === 0
+                    ? "พร้อมเริ่มจัดสเปก"
+                    : report.isCompatible
+                      ? "อุปกรณ์เข้ากันได้ 100%"
+                      : "พบจุดที่อุปกรณ์ไม่รองรับกัน"
+                }
+                className="p-3"
+              >
+                {report.issues.length === 0 ? (
+                  <p className="text-xs">
+                    {report.partCount === 0
+                      ? "เลือกชิ้นส่วนเพื่อตรวจความเข้ากันได้อัตโนมัติ 7 จุด"
+                      : "พร้อมสั่งประกอบหรือเพิ่มทั้งชุดลงตะกร้าได้ทันที"}
+                  </p>
+                ) : (
+                  <ul className="space-y-1 text-xs">
+                    {report.issues.map((issue, idx) => (
+                      <li key={idx}>• {lang === "th" ? issue.messageTh : issue.messageEn}</li>
+                    ))}
+                  </ul>
+                )}
+              </AlertBox>
+
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold text-[var(--text)]">
+                  รายการตรวจความเข้ากันได้ 7 จุด
+                </h2>
+                <div className="space-y-2">
+                  {report.checks.map((chk) => (
+                    <div key={chk.id} className="flex items-start gap-2 text-xs">
+                      <CheckStatusIcon status={chk.status} />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-medium text-[var(--text)] leading-snug">
+                          {lang === "th" ? chk.labelTh : chk.labelEn}
+                        </div>
+                        <div
+                          className={`leading-snug ${
+                            chk.status === "error"
+                              ? "text-[var(--danger-text)]"
+                              : chk.status === "warning"
+                                ? "text-[var(--grade-c-text)]"
+                                : chk.status === "pass"
+                                  ? "text-[var(--grade-a-text)]"
+                                  : "text-[var(--text-muted)]"
+                          }`}
+                        >
+                          {lang === "th" ? chk.detailTh : chk.detailEn}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Add-on Services & Estimated Ship Date */}
+            <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 space-y-3">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
+                <Wrench className="w-3.5 h-3.5 text-[var(--text)]" aria-hidden="true" />
+                <span>บริการเสริมในขั้นสรุป</span>
+              </div>
+
+              <label className="flex items-start justify-between gap-2 text-xs cursor-pointer">
+                <span className="flex items-start gap-2 text-[var(--text)]">
+                  <input
+                    type="checkbox"
+                    checked={addons.assembly}
+                    onChange={(e) => setAddons((a) => ({ ...a, assembly: e.target.checked }))}
+                    className="mt-0.5 accent-[var(--ring)] cursor-pointer"
+                  />
+                  <span className="space-y-0.5">
+                    <span className="block">ประกอบและจัดสาย + Stress Test 24 ชม.</span>
+                    <span className="block text-[11px] text-[var(--text-muted)]">
+                      ฟรีเมื่อครบ 6 ชิ้นหลัก • เลือกแล้ว {addonCalc.corePartCount}/6
+                    </span>
+                  </span>
+                </span>
+                <span className="font-mono tabular-nums text-[var(--grade-a-text)] shrink-0">
+                  {!addonCalc.hasSelectedParts
+                    ? "฿0"
+                    : addonCalc.assemblyFree
+                      ? "ฟรี"
+                      : "+฿1,200"}
+                </span>
+              </label>
+
+              <div className="rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] px-3 py-2 text-[11px] text-[var(--grade-a-text)]">
+                {addonCalc.estimatedShipLabelTh}
+              </div>
+
+              <label className="flex items-start justify-between gap-2 text-xs cursor-pointer">
+                <span className="flex items-start gap-2 text-[var(--text)]">
+                  <input
+                    type="checkbox"
+                    checked={addons.windows}
+                    onChange={(e) => setAddons((a) => ({ ...a, windows: e.target.checked }))}
+                    className="mt-0.5 accent-[var(--ring)] cursor-pointer"
+                  />
+                  <span>{WINDOWS_INSTALL_LABEL_TH}</span>
+                </span>
+                <span className="font-mono tabular-nums text-[var(--text-muted)] shrink-0">
+                  {addonCalc.hasSelectedParts ? "+฿590" : "฿0"}
+                </span>
+              </label>
+
+              <label className="flex items-start justify-between gap-2 text-xs cursor-pointer">
+                <span className="flex items-start gap-2 text-[var(--text)]">
+                  <input
+                    type="checkbox"
+                    checked={addons.tradeIn}
+                    onChange={(e) => setAddons((a) => ({ ...a, tradeIn: e.target.checked }))}
+                    className="mt-0.5 accent-[var(--ring)] cursor-pointer"
+                  />
+                  <span>ต้องการเทิร์นเครื่องเก่าลดเพิ่ม</span>
+                </span>
+                <Link
+                  href="/trade-in"
+                  className="text-[var(--text)] underline hover:text-[var(--primary)] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded"
+                >
+                  ประเมินราคา
+                </Link>
+              </label>
+            </div>
+
+            {/* Build Name, Target Budget Progress Bar & Notes */}
+            <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-4 space-y-3">
+              <div>
+                <label
+                  htmlFor="builder-build-name"
+                  className="text-xs text-[var(--text-muted)] block"
+                >
+                  ชื่อชุดสเปก
+                </label>
+                <input
+                  id="builder-build-name"
+                  type="text"
+                  value={buildName}
+                  onChange={(e) => setBuildName(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus:border-[var(--ring)]"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <label htmlFor="builder-budget" className="text-[var(--text-muted)]">
+                    งบประมาณเป้าหมาย (บาท)
+                  </label>
+                  <span
+                    className={
+                      grandTotal > budget
+                        ? "text-[var(--danger-text)] font-mono tabular-nums font-bold"
+                        : "text-[var(--grade-a-text)] font-mono tabular-nums font-bold"
+                    }
+                  >
+                    {budgetPct}%
+                  </span>
+                </div>
+                <input
+                  id="builder-budget"
+                  type="number"
+                  value={budget}
+                  onChange={(e) => setBudget(Number(e.target.value) || 0)}
+                  className="w-full px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm text-[var(--text)] font-mono tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus:border-[var(--ring)]"
+                />
+                <div className="w-full h-2 rounded-full bg-[var(--bg)] mt-2 overflow-hidden">
+                  <div
+                    className={`h-full w-full origin-left transition-transform duration-180 ease-[var(--ease-emil)] ${
+                      grandTotal > budget ? "bg-[var(--danger)]" : "bg-[var(--grade-a)]"
+                    }`}
+                    style={{ transform: `scaleX(${Math.max(0, Math.min(1, budgetPct / 100))})` }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="builder-notes"
+                  className="text-xs text-[var(--text-muted)] block mb-1"
+                >
+                  หมายเหตุถึงทีมช่าง
+                </label>
+                <textarea
+                  id="builder-notes"
+                  rows={2}
+                  value={customerNotes}
+                  onChange={(e) => setCustomerNotes(e.target.value)}
+                  placeholder="เช่น เน้นเงียบ / อยากเทิร์นการ์ดจอเก่า..."
+                  className="w-full px-3 py-2 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-xs text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus:border-[var(--ring)]"
+                />
+              </div>
+            </div>
+          </aside>
         </div>
+
+        {/* Bottom Collapsible SEO Beginner Guide */}
+        <PcBuilderGuideAccordion className="pt-2" />
       </main>
 
       <StickyCtaBar
-        priceLabel={`รวม ${report.partCount} ชิ้น (${report.estimatedWattage}W)`}
+        priceLabel={countLabelTh}
         price={grandTotal}
-        sublabel={report.isCompatible ? "อุปกรณ์เข้ากันได้ 100%" : "พบจุดที่ต้องแก้ไข"}
+        badgeText={stickyBadgeText}
+        badgeVariant={stickyBadgeVariant}
+        sublabel={
+          addonCalc.assemblyMicroLabelTh ||
+          (report.partCount === 0
+            ? "เลือกอุปกรณ์เพื่อเริ่มจัดสเปก"
+            : `${report.estimatedWattage}W`)
+        }
+        secondaryLabel="ดูสรุป"
+        onSecondaryClick={() => handleJumpSection("summary")}
         ctaLabel="ใส่ตะกร้าทั้งชุด"
         onCtaClick={handleAddBundleToCart}
       />

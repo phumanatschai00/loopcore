@@ -6,7 +6,7 @@ import { resolveWarrantyRoute } from "@/lib/warranty-routing";
 import { mapRepairStatusToWorkStatus, mapTradeInStatusToWorkStatus } from "@/lib/work-status";
 
 export async function GET(req: NextRequest) {
-  const q = req.nextUrl.searchParams.get("q")?.trim() || "";
+  const q = (req.nextUrl.searchParams.get("q") || "").trim();
   if (!q) {
     return NextResponse.json({ records: [] });
   }
@@ -41,9 +41,9 @@ export async function GET(req: NextRequest) {
        FROM warranty_claims wc
        LEFT JOIN warranties w ON w.id = wc.warranty_id
        LEFT JOIN products p ON p.id = w.product_id
-       WHERE UPPER(wc.claim_code) = UPPER($1)
-          OR UPPER(COALESCE(wc.serial_number, '')) = UPPER($1)
-          OR UPPER(COALESCE(wc.order_number, '')) = UPPER($1)
+       WHERE UPPER(BTRIM(wc.claim_code)) = UPPER($1)
+          OR UPPER(BTRIM(COALESCE(wc.serial_number, ''))) = UPPER($1)
+          OR UPPER(BTRIM(COALESCE(wc.order_number, ''))) = UPPER($1)
        ORDER BY wc.created_at DESC
        LIMIT 5`,
       [q]
@@ -99,8 +99,8 @@ export async function GET(req: NextRequest) {
               r.technician_notes, u_tech.full_name AS technician_name, r.updated_at
        FROM repairs r
        LEFT JOIN users u_tech ON u_tech.id = r.assigned_technician_id
-       WHERE UPPER(r.repair_code) = UPPER($1)
-          OR UPPER(COALESCE(r.serial_number, '')) = UPPER($1)
+       WHERE UPPER(BTRIM(r.repair_code)) = UPPER($1)
+          OR UPPER(BTRIM(COALESCE(r.serial_number, ''))) = UPPER($1)
        ORDER BY r.created_at DESC
        LIMIT 5`,
       [q]
@@ -164,8 +164,8 @@ export async function GET(req: NextRequest) {
               ti.brand, ti.model, ti.serial_number
        FROM trade_ins t
        LEFT JOIN trade_in_items ti ON ti.trade_in_id = t.id
-       WHERE UPPER(t.request_number) = UPPER($1)
-          OR UPPER(COALESCE(ti.serial_number, '')) = UPPER($1)
+       WHERE UPPER(BTRIM(t.request_number)) = UPPER($1)
+          OR UPPER(BTRIM(COALESCE(ti.serial_number, ''))) = UPPER($1)
        ORDER BY t.created_at DESC
        LIMIT 5`,
       [q]
@@ -213,9 +213,9 @@ export async function GET(req: NextRequest) {
        JOIN products p ON p.id = w.product_id
        LEFT JOIN order_items oi ON oi.id = w.order_item_id
        LEFT JOIN orders o ON o.id = oi.order_id
-       WHERE UPPER(COALESCE(w.serial_number, '')) = UPPER($1)
-          OR UPPER(w.warranty_code) = UPPER($1)
-          OR UPPER(COALESCE(o.order_number, '')) = UPPER($1)
+       WHERE UPPER(BTRIM(COALESCE(w.serial_number, ''))) = UPPER($1)
+          OR UPPER(BTRIM(w.warranty_code)) = UPPER($1)
+          OR UPPER(BTRIM(COALESCE(o.order_number, ''))) = UPPER($1)
        LIMIT 5`,
       [q]
     );
@@ -239,7 +239,7 @@ export async function GET(req: NextRequest) {
                ORDER BY p.created_at DESC
                LIMIT 1) AS slip_image_url
        FROM orders o
-       WHERE UPPER(o.order_number) = UPPER($1)
+       WHERE UPPER(BTRIM(o.order_number)) = UPPER($1)
        LIMIT 3`,
       [q]
     );

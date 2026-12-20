@@ -10,13 +10,15 @@ import {
   PackageCheck,
   RefreshCw,
   ShieldCheck,
+  ShoppingCart,
   Star,
 } from "lucide-react";
 import { StoreNavbar } from "@/components/layout/StoreNavbar";
 import { StoreFooter } from "@/components/layout/StoreFooter";
-import { ProductCard } from "@/components/product/ProductCard";
+import { ProductCard, type ProductCardData } from "@/components/product/ProductCard";
 import { CompareBar } from "@/components/product/CompareBar";
 import { SectionHeader } from "@/components/shared/SectionHeader";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/components/providers/AppProvider";
 import { formatTHB } from "@/lib/format";
@@ -59,6 +61,193 @@ const CONDITION_MULT: Record<string, number> = {
   fair: 0.65,
 };
 
+const BRAND_PARTNERS: Array<{
+  name: string;
+  wordmarkClass: string;
+  mark: React.ReactNode;
+}> = [
+  {
+    name: "AMD",
+    wordmarkClass: "font-bold tracking-wider uppercase",
+    mark: (
+      <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="currentColor" aria-hidden="true">
+        <path d="M3 3h18v18l-5.2-5.2V8.2H8.2L3 3Z" />
+        <path d="M3 13.4 8.2 8.2v7.6h7.6L10.6 21H3v-7.6Z" />
+      </svg>
+    ),
+  },
+  {
+    name: "Intel",
+    wordmarkClass: "font-semibold tracking-tight",
+    mark: (
+      <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="currentColor" aria-hidden="true">
+        <rect x="3" y="3" width="4.5" height="4.5" />
+        <rect x="10" y="7" width="11" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
+        <rect x="13.5" y="10.5" width="4" height="7" rx="0.5" />
+      </svg>
+    ),
+  },
+  {
+    name: "NVIDIA",
+    wordmarkClass: "font-bold tracking-wider uppercase",
+    mark: (
+      <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2.5 12C5 7.5 8.5 5.5 12 5.5c4.5 0 8 2.8 9.5 6.5-1.5 3.7-5 6.5-9.5 6.5-3.5 0-7-2-9.5-6.5Z" />
+        <circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
+  {
+    name: "ASUS",
+    wordmarkClass: "font-bold tracking-[0.14em] uppercase",
+    mark: (
+      <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true">
+        <path d="M4 18 11.5 5 16 12.5M9 18h11l-3-5" />
+      </svg>
+    ),
+  },
+  {
+    name: "MSI",
+    wordmarkClass: "font-bold tracking-[0.16em] uppercase",
+    mark: (
+      <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 3 20 6.5v6c0 4.2-3.4 7.4-8 8.5-4.6-1.1-8-4.3-8-8.5v-6L12 3Z" />
+        <path d="M8.5 14V9.5L12 12.5l3.5-3V14" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    name: "Corsair",
+    wordmarkClass: "font-semibold tracking-[0.12em] uppercase",
+    mark: (
+      <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="currentColor" aria-hidden="true">
+        <path d="M5 18.5c2-4 2.5-8 1-12 3.5 2 5 6.5 4.2 12H5Z" />
+        <path d="M10.5 18.5c1.8-4.6 2-9.2.2-13.5 4 2.4 5.6 7.5 4.6 13.5h-4.8Z" />
+        <path d="M16 18.5c1.4-3.6 1.5-7 .2-10 3 1.8 4.2 5.4 3.4 10H16Z" />
+      </svg>
+    ),
+  },
+  {
+    name: "Samsung",
+    wordmarkClass: "font-bold tracking-[0.12em] uppercase",
+    mark: (
+      <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <ellipse cx="12" cy="12" rx="9.5" ry="5" transform="rotate(-14 12 12)" />
+        <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
+];
+
+function ReadyToShipPcCard({ pc }: { pc: ProductCardData }) {
+  const { lang, t, addToCart } = useApp();
+  const [imgError, setImgError] = useState(false);
+
+  const imageSrc = imgError || !pc.image_url ? "/images/hero-pc.jpg" : pc.image_url;
+  const isClearance =
+    pc.condition_type === "clearance" || pc.condition_grade === "Clearance";
+  const displayName = lang === "th" ? pc.name_th : pc.name;
+  const hasComparePrice =
+    typeof pc.compare_at_price === "number" && pc.compare_at_price > pc.sale_price;
+
+  return (
+    <article className="group loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] overflow-hidden grid grid-cols-1 sm:grid-cols-12">
+      <Link
+        href={`/product/${pc.slug}`}
+        className="relative block sm:col-span-5 aspect-[4/3] sm:aspect-auto sm:h-full sm:min-h-[220px] bg-[var(--bg)] overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]"
+      >
+        <Image
+          src={imageSrc}
+          alt={displayName}
+          fill
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 42vw, 22vw"
+          unoptimized={imageSrc.startsWith("data:") || imageSrc.startsWith("/api/")}
+          onError={() => setImgError(true)}
+          className="object-cover transition-transform duration-200 ease-[var(--ease-smooth)] group-hover:scale-[1.03]"
+        />
+      </Link>
+
+      <div className="sm:col-span-7 p-5 flex flex-col justify-between gap-4">
+        <div className="space-y-2.5">
+          <StatusBadge
+            conditionType={pc.condition_type}
+            conditionGrade={pc.condition_grade}
+            warrantyType={pc.warranty_type}
+            warrantyDays={pc.warranty_days}
+            compact={false}
+            className="max-w-full overflow-hidden text-ellipsis"
+          />
+
+          <h3 className="text-base sm:text-lg font-semibold leading-snug">
+            <Link
+              href={`/product/${pc.slug}`}
+              className="text-[var(--text)] hover:text-[var(--primary)] transition-colors duration-150 line-clamp-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            >
+              {displayName}
+            </Link>
+          </h3>
+
+          {pc.short_description && (
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed line-clamp-2">
+              {pc.short_description}
+            </p>
+          )}
+        </div>
+
+        <div className="pt-3 border-t border-[var(--border)] space-y-3">
+          <div className="flex items-baseline justify-between gap-2 flex-wrap">
+            <span className="font-mono tabular-nums text-xl font-bold text-[var(--price)]">
+              {formatTHB(pc.sale_price)}
+            </span>
+            {hasComparePrice && (
+              <span className="font-mono tabular-nums text-xs text-[var(--text-muted)] line-through">
+                {t("ราคาปกติ", "Ref.")} {formatTHB(pc.compare_at_price as number)}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button asChild variant="outline" size="sm" className="flex-1 min-w-[110px] h-9">
+              <Link href={`/product/${pc.slug}`}>
+                {t("ดูสเปค", "View Specs")}
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={pc.stock_qty <= 0}
+              onClick={() =>
+                addToCart({
+                  productId: pc.id,
+                  slug: pc.slug,
+                  sku: pc.sku,
+                  name: pc.name,
+                  nameTh: pc.name_th,
+                  salePrice: pc.sale_price,
+                  imageUrl: pc.image_url,
+                  conditionType: pc.condition_type,
+                  conditionGrade: pc.condition_grade,
+                  warrantyDays: pc.warranty_days,
+                  requiresConsent: pc.requires_consent ?? isClearance,
+                  stockQty: pc.stock_qty,
+                })
+              }
+              className="flex-1 min-w-[130px] h-9"
+            >
+              <ShoppingCart className="w-3.5 h-3.5" />
+              <span>
+                {pc.stock_qty > 0
+                  ? t("เพิ่มลงตะกร้า", "Add to Cart")
+                  : t("สินค้าหมดชั่วคราว", "Out of Stock")}
+              </span>
+            </Button>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 export function HomeClient({ initialData }: { initialData: HomePageData }) {
   const { t } = useApp();
 
@@ -73,6 +262,9 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
   const estMin = Math.round((selectedModel.min * mult) / 100) * 100;
   const estMax = Math.round((selectedModel.max * mult) / 100) * 100;
   const creditMax = Math.round((estMax * 1.1) / 100) * 100;
+  const heroPcSlug =
+    initialData.gamingPcs.find((p) => p.sku === "LC-PC-APEX-LOOP")?.slug ||
+    "loopcore-apex-rtx4080s-9800x3d-rig";
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -117,7 +309,10 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
             </div>
 
             <div className="lg:col-span-6 loop-hero-enter loop-hero-delay">
-              <div className="group loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--text-muted)]/50 p-4 sm:p-5 space-y-3">
+              <Link
+                href={`/product/${heroPcSlug}`}
+                className="group block loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] p-4 sm:p-5 space-y-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]"
+              >
                 <div className="relative rounded-[var(--radius-card)] overflow-hidden aspect-[16/10] bg-[var(--bg)]">
                   <Image
                     src="/images/hero-pc.jpg"
@@ -128,8 +323,8 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
                     className="object-cover transition-transform duration-250 ease-[var(--ease-smooth)] group-hover:scale-[1.03]"
                   />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <div>
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-1">
+                  <div className="min-w-0">
                     <div className="text-xs text-[var(--text-muted)]">
                       คอมเซ็ตพร้อมส่ง • ประกอบและเทสต์ 24 ชม.
                     </div>
@@ -137,11 +332,17 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
                       LOOPCORE APEX X1 (Ryzen 7 9800X3D + RTX 4080 SUPER)
                     </div>
                   </div>
-                  <span className="font-mono tabular-nums text-lg font-bold text-[var(--price)]">
-                    ฿89,900
-                  </span>
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0">
+                    <span className="font-mono tabular-nums text-lg font-bold text-[var(--price)]">
+                      ฿89,900
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-muted)] group-hover:text-[var(--text)] transition-colors duration-150">
+                      <span>{t("ดูสเปคเต็ม", "View full specs")}</span>
+                      <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
                 </div>
-              </div>
+              </Link>
             </div>
           </div>
         </section>
@@ -169,6 +370,27 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
                 </div>
               );
             })}
+          </div>
+        </section>
+
+        {/* 2.5 MONOCHROME BRAND PARTNER STRIP */}
+        <section
+          data-section="brand-partners"
+          aria-label="แบรนด์พาร์ทเนอร์ฮาร์ดแวร์"
+          className="border-b border-[var(--border)] bg-[var(--bg)]"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5">
+            <ul className="flex flex-wrap items-center justify-center lg:justify-between gap-x-8 gap-y-4">
+              {BRAND_PARTNERS.map((brand) => (
+                <li
+                  key={brand.name}
+                  className="inline-flex items-center gap-2 text-sm text-[var(--text-muted)] hover:text-[var(--text)] transition-colors duration-150 select-none"
+                >
+                  {brand.mark}
+                  <span className={brand.wordmarkClass}>{brand.name}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
@@ -243,9 +465,9 @@ export function HomeClient({ initialData }: { initialData: HomePageData }) {
             }
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {initialData.gamingPcs.map((pc) => (
-              <ProductCard key={pc.id} product={pc} />
+              <ReadyToShipPcCard key={pc.id} pc={pc} />
             ))}
           </div>
         </section>

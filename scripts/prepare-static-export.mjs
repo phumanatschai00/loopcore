@@ -25,6 +25,175 @@ function parseNumberOrNull(v) {
   return null;
 }
 
+function parsePositiveIntOrZero(v) {
+  const n = parseNumberOrNull(v);
+  if (n == null || n < 0) return 0;
+  return Math.round(n);
+}
+
+const VALID_PREBUILT_PART_KEYS = new Set([
+  "cpu",
+  "mainboard",
+  "gpu",
+  "ram",
+  "storage",
+  "psu",
+  "case",
+  "cooling",
+]);
+
+function parsePrebuiltComponents(compatMeta) {
+  if (!compatMeta || typeof compatMeta !== "object") return [];
+  const rawList = compatMeta.prebuilt_components;
+  if (!Array.isArray(rawList)) return [];
+
+  const result = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== "object") continue;
+    const key = typeof item.key === "string" ? item.key : null;
+    if (!key || !VALID_PREBUILT_PART_KEYS.has(key)) continue;
+
+    const categoryTh =
+      typeof item.categoryTh === "string" ? item.categoryTh.trim() : "";
+    const model = typeof item.model === "string" ? item.model.trim() : "";
+    if (!categoryTh || !model) continue;
+
+    const conditionType =
+      item.conditionType === "used_certified" ||
+      item.conditionType === "clearance" ||
+      item.conditionType === "new"
+        ? item.conditionType
+        : item.conditionType === "certified"
+          ? "used_certified"
+          : "new";
+
+    const conditionGrade =
+      item.conditionGrade === "A" ||
+      item.conditionGrade === "B" ||
+      item.conditionGrade === "C" ||
+      item.conditionGrade === "Clearance"
+        ? item.conditionGrade
+        : item.conditionGrade === null
+          ? null
+          : undefined;
+
+    const warrantyType =
+      item.warrantyType === "official" ||
+      item.warrantyType === "shop" ||
+      item.warrantyType === "none"
+        ? item.warrantyType
+        : conditionType === "new"
+          ? "official"
+          : conditionType === "clearance"
+            ? "none"
+            : "shop";
+
+    result.push({
+      key,
+      categoryTh,
+      model,
+      conditionType,
+      ...(conditionGrade !== undefined ? { conditionGrade } : {}),
+      warrantyType,
+      warrantyDays: parsePositiveIntOrZero(item.warrantyDays),
+    });
+  }
+  return result;
+}
+
+function parseProductBenchmarks(testResults, qc) {
+  const root =
+    testResults && typeof testResults === "object" ? testResults : {};
+  const rawBench =
+    root.benchmarks && typeof root.benchmarks === "object"
+      ? root.benchmarks
+      : null;
+
+  const games = [];
+  if (rawBench && Array.isArray(rawBench.games)) {
+    for (const item of rawBench.games) {
+      if (!item || typeof item !== "object") continue;
+      const game = typeof item.game === "string" ? item.game.trim() : "";
+      const fps1080p = parseNumberOrNull(item.fps1080p);
+      const fps1440p = parseNumberOrNull(item.fps1440p);
+      if (
+        !game ||
+        fps1080p == null ||
+        fps1440p == null ||
+        fps1080p < 0 ||
+        fps1440p < 0
+      ) {
+        continue;
+      }
+      const preset =
+        typeof item.preset === "string" && item.preset.trim()
+          ? item.preset.trim()
+          : undefined;
+      games.push({
+        game,
+        fps1080p: Math.round(fps1080p),
+        fps1440p: Math.round(fps1440p),
+        ...(preset ? { preset } : {}),
+      });
+    }
+  }
+
+  const timeSpyScore = parseNumberOrNull(
+    rawBench?.timeSpyScore ??
+      rawBench?.time_spy ??
+      qc?.time_spy ??
+      root.time_spy ??
+      root.timespy_graphics ??
+      root.timespy_score
+  );
+  const peakTempC = parseNumberOrNull(
+    rawBench?.peakTempC ??
+      rawBench?.peak_temp_c ??
+      qc?.max_temp_c ??
+      root.max_temp_c ??
+      root.furmark_30m_temp ??
+      root.stress_temp_max
+  );
+  const burnInHours = parseNumberOrNull(
+    rawBench?.burnInHours ??
+      rawBench?.burn_in_hours ??
+      qc?.burn_in_hours ??
+      root.burn_in_hours
+  );
+
+  if (!rawBench && games.length === 0 && timeSpyScore == null && peakTempC == null) {
+    return null;
+  }
+
+  const rawStatus =
+    typeof rawBench?.burnInStatusTh === "string" &&
+    rawBench.burnInStatusTh.trim()
+      ? rawBench.burnInStatusTh.trim()
+      : "";
+  const burnInStatusTh =
+    rawStatus ||
+    (burnInHours != null && burnInHours > 0
+      ? `ผ่าน Burn-in ${burnInHours} ชม.`
+      : qc?.passed
+        ? "ผ่านการทดสอบเสถียรภาพ Lab QC"
+        : "รอผลทดสอบ Burn-in");
+
+  const testBenchNoteTh =
+    typeof rawBench?.testBenchNoteTh === "string" &&
+    rawBench.testBenchNoteTh.trim()
+      ? rawBench.testBenchNoteTh.trim()
+      : undefined;
+
+  return {
+    timeSpyScore: timeSpyScore != null ? Math.round(timeSpyScore) : null,
+    peakTempC: peakTempC != null ? Math.round(peakTempC) : null,
+    burnInHours: burnInHours != null ? Math.round(burnInHours) : null,
+    burnInStatusTh,
+    ...(testBenchNoteTh ? { testBenchNoteTh } : {}),
+    games,
+  };
+}
+
 function serializeProduct(row) {
   const condType = row.condition_type;
   const condition =
@@ -74,6 +243,21 @@ function serializeProduct(row) {
   const safeRow = { ...row };
   delete safeRow.raw_serial;
 
+  const qcBurnInHours = parseNumberOrNull(testResults.burn_in_hours);
+  const qcMaxTempC = parseNumberOrNull(
+    testResults.max_temp_c ??
+      testResults.furmark_30m_temp ??
+      testResults.stress_temp_max
+  );
+  const qcTimeSpy = parseNumberOrNull(
+    testResults.time_spy ??
+      testResults.timespy_graphics ??
+      testResults.timespy_score
+  );
+  const qcPassed = Boolean(
+    row.qc_passed ?? testResults.passed ?? condition !== "new"
+  );
+
   return {
     ...safeRow,
     condition,
@@ -85,23 +269,22 @@ function serializeProduct(row) {
     warranty_type: warrantyType,
     serial_masked: serialMasked,
     qc: {
-      burn_in_hours: parseNumberOrNull(testResults.burn_in_hours),
-      max_temp_c: parseNumberOrNull(
-        testResults.max_temp_c ??
-          testResults.furmark_30m_temp ??
-          testResults.stress_temp_max
-      ),
-      time_spy: parseNumberOrNull(
-        testResults.time_spy ??
-          testResults.timespy_graphics ??
-          testResults.timespy_score
-      ),
-      passed: Boolean(row.qc_passed ?? testResults.passed ?? condition !== "new"),
+      burn_in_hours: qcBurnInHours,
+      max_temp_c: qcMaxTempC,
+      time_spy: qcTimeSpy,
+      passed: qcPassed,
       score: row.inspection_score ?? null,
       summary: row.inspection_summary ?? "",
       raw: testResults,
     },
     compatibility_specs: compatMeta,
+    prebuilt_components: parsePrebuiltComponents(compatMeta),
+    benchmarks: parseProductBenchmarks(testResults, {
+      time_spy: qcTimeSpy,
+      max_temp_c: qcMaxTempC,
+      burn_in_hours: qcBurnInHours,
+      passed: qcPassed,
+    }),
     price: Number(row.sale_price ?? 0),
     new_price_ref:
       row.compare_at_price != null ? Number(row.compare_at_price) : null,
@@ -117,6 +300,8 @@ function serializeProduct(row) {
     requires_consent: Boolean(
       row.requires_consent ?? condition === "clearance"
     ),
+    official_url: typeof row.official_url === "string" ? row.official_url : "",
+    rich_overview: Array.isArray(row.rich_overview) ? row.rich_overview : [],
   };
 }
 
@@ -154,6 +339,7 @@ async function main() {
            p.qc_passed, p.requires_consent, p.inspection_score,
            p.inspection_summary, p.test_results,
            p.pc_builder_role, p.compatibility_meta, p.shipping_meta,
+           p.official_url, p.rich_overview,
            p.is_featured, p.is_new_arrival, p.is_best_seller, p.popularity_score,
            p.created_at,
            c.id AS category_id, c.slug AS category_slug, c.name AS category_name, c.name_th AS category_name_th,
@@ -406,7 +592,19 @@ async function main() {
           )
         : Promise.resolve([]),
       memberCid
-        ? query("SELECT * FROM warranty_claims WHERE customer_id = $1 ORDER BY created_at DESC", [memberCid])
+        ? query(
+            `SELECT wc.*,
+                    COALESCE(
+                      (SELECT json_agg(wsh.* ORDER BY wsh.created_at ASC)
+                       FROM work_status_history wsh
+                       WHERE wsh.entity_type = 'claim' AND wsh.entity_id = wc.id),
+                      '[]'::json
+                    ) AS history
+             FROM warranty_claims wc
+             WHERE wc.customer_id = $1
+             ORDER BY wc.created_at DESC`,
+            [memberCid]
+          )
         : Promise.resolve([]),
       memberCid
         ? query(
@@ -423,30 +621,231 @@ async function main() {
         : Promise.resolve([]),
     ]);
 
-  // Tracking records (seeded orders, repairs, trade-ins, claims)
+  // Tracking records (seeded claims, repairs, trade-ins, orders, warranties)
+  const resolveStaticWarrantyRoute = ({
+    warrantyType,
+    warrantyDays,
+    expiresAt,
+    conditionType,
+  }) => {
+    const wType = String(warrantyType || "").toLowerCase();
+    const days = Number(warrantyDays ?? 0);
+    const cond = String(conditionType || "").toLowerCase();
+    const expiresDate = expiresAt ? new Date(expiresAt) : null;
+    const isExpired = Boolean(
+      expiresDate && !Number.isNaN(expiresDate.getTime()) && expiresDate.getTime() < Date.now()
+    );
+    if (isExpired || wType === "none" || cond === "clearance" || days <= 0 || !wType) {
+      return {
+        route: "paid_repair",
+        labelTh: "หมดประกัน → เสนอซ่อมแบบมีค่าใช้จ่าย",
+        labelEn: "Out of Warranty → Paid Repair Quote",
+        actionTh: "ช่างประเมินอาการและแจ้งค่าใช้จ่ายก่อนซ่อมทุกครั้ง",
+        actionEn: "Technician inspects and provides paid repair quote before work",
+        badgeClass: "badge-grade-c",
+        isCovered: false,
+      };
+    }
+    if (wType === "official") {
+      return {
+        route: "manufacturer_center",
+        labelTh: "ประกันศูนย์ → ส่งต่อศูนย์ผู้ผลิต",
+        labelEn: "Official Warranty → Forward to Manufacturer",
+        actionTh: "LOOPCORE ประสานงานส่งต่อศูนย์บริการผู้ผลิตอย่างเป็นทางการ",
+        actionEn: "LOOPCORE coordinates official manufacturer RMA forwarding",
+        badgeClass: "badge-grade-b",
+        isCovered: true,
+      };
+    }
+    return {
+      route: "shop_lab",
+      labelTh: "ประกันร้าน → ร้านตรวจและดูแลเอง",
+      labelEn: "Shop Warranty → LOOPCORE Lab Inspection",
+      actionTh: "ทีมช่าง LOOPCORE Lab ตรวจเช็กและซ่อม/เปลี่ยนตัวให้ตามเงื่อนไขประกันร้าน",
+      actionEn: "LOOPCORE Lab inspects and repairs/replaces under shop warranty",
+      badgeClass: "badge-grade-a",
+      isCovered: true,
+    };
+  };
+
+  const mapRepairToWorkStatus = (status) => {
+    const map = {
+      received: "received_request",
+      diagnosing: "inspecting",
+      awaiting_approval: "inspecting",
+      in_repair: "service_or_parts",
+      waiting_parts: "service_or_parts",
+      qc_testing: "repaired_or_replaced",
+      ready_for_pickup: "shipping_return",
+      delivered: "closed",
+      completed: "closed",
+      cancelled: "cancelled",
+    };
+    return map[String(status || "").toLowerCase()] || "received_request";
+  };
+
+  const mapTradeInToWorkStatus = (status) => {
+    const map = {
+      submitted: "received_request",
+      shipped_to_store: "item_received",
+      inspecting: "inspecting",
+      offered: "inspecting",
+      counter_offered: "inspecting",
+      accepted: "approved",
+      paid: "closed",
+      rejected: "cancelled",
+      return_requested: "shipping_return",
+      returned: "closed",
+    };
+    return map[String(status || "").toLowerCase()] || "received_request";
+  };
+
   const trackingRecords = [];
+
+  // 1) Warranty Claims (LC-..., serial_number, order_number)
+  const allClaims = await query(`
+    SELECT wc.id, wc.claim_code, wc.serial_number, wc.order_number, wc.product_name,
+           wc.issue_description, wc.work_status, wc.warranty_route, wc.technician_notes,
+           wc.created_at, wc.updated_at,
+           p.warranty_type, w.warranty_days, w.expires_at, p.condition_type,
+           COALESCE(
+             (SELECT json_agg(json_build_object(
+               'new_work_status', wsh.new_work_status,
+               'note', wsh.note,
+               'created_at', wsh.created_at
+             ) ORDER BY wsh.created_at ASC)
+              FROM work_status_history wsh
+              WHERE wsh.entity_type = 'claim' AND wsh.entity_id = wc.id),
+             '[]'::json
+           ) AS history
+    FROM warranty_claims wc
+    LEFT JOIN warranties w ON w.id = wc.warranty_id
+    LEFT JOIN products p ON p.id = w.product_id
+    ORDER BY wc.created_at DESC
+  `);
+  for (const c of allClaims) {
+    const routing = resolveStaticWarrantyRoute({
+      warrantyType:
+        c.warranty_type ||
+        (c.warranty_route === "manufacturer_center"
+          ? "official"
+          : c.warranty_route === "shop_lab"
+            ? "shop"
+            : "none"),
+      warrantyDays: c.warranty_days ?? (c.warranty_route === "paid_repair" ? 0 : 90),
+      expiresAt: c.expires_at,
+      conditionType: c.condition_type,
+    });
+    trackingRecords.push({
+      entityType: "claim",
+      code: c.claim_code,
+      title: c.product_name || "รายการแจ้งเคลมประกัน",
+      subtitle: c.issue_description,
+      serialNumber: c.serial_number,
+      orderNumber: c.order_number,
+      workStatus: c.work_status || "received_request",
+      timelineMode: "full",
+      warrantyRouting: routing,
+      technicianNotes: c.technician_notes || "",
+      history: Array.isArray(c.history) ? c.history : [],
+      updatedAt: c.updated_at,
+    });
+  }
+
+  // 2) Repairs (REP-..., serial_number)
   const allRepairs = await query(`
     SELECT r.id, r.repair_code, r.device_description, r.symptom_description,
-           r.serial_number, r.status, r.work_status, r.technician_notes, r.updated_at,
-           u_tech.full_name AS technician_name
+           r.serial_number, r.status, r.work_status, r.quoted_total::float8,
+           r.technician_notes, r.updated_at,
+           u_tech.full_name AS technician_name,
+           COALESCE(
+             (SELECT json_agg(json_build_object(
+               'new_work_status', wsh.new_work_status,
+               'note', wsh.note,
+               'created_at', wsh.created_at
+             ) ORDER BY wsh.created_at ASC)
+              FROM work_status_history wsh
+              WHERE wsh.entity_type = 'repair' AND wsh.entity_id = r.id),
+             '[]'::json
+           ) AS history,
+           COALESCE(
+             (SELECT json_agg(json_build_object(
+               'new_status', rsh.new_status,
+               'note', rsh.note,
+               'created_at', rsh.created_at
+             ) ORDER BY rsh.created_at ASC)
+              FROM repair_status_history rsh
+              WHERE rsh.repair_id = r.id),
+             '[]'::json
+           ) AS legacy_history
     FROM repairs r
     LEFT JOIN users u_tech ON u_tech.id = r.assigned_technician_id
+    ORDER BY r.created_at DESC
   `);
   for (const r of allRepairs) {
+    let history = Array.isArray(r.history) ? r.history : [];
+    if (history.length === 0 && Array.isArray(r.legacy_history)) {
+      history = r.legacy_history.map((h) => ({
+        new_work_status: mapRepairToWorkStatus(h.new_status),
+        note: h.note,
+        created_at: h.created_at,
+      }));
+    }
     trackingRecords.push({
       entityType: "repair",
       code: r.repair_code,
       title: r.device_description,
       subtitle: r.symptom_description,
       serialNumber: r.serial_number,
-      workStatus: r.work_status || "received_request",
+      workStatus: r.work_status || mapRepairToWorkStatus(r.status),
       timelineMode: "full",
+      quotedTotal: r.quoted_total,
       technicianName: r.technician_name || "",
       technicianNotes: r.technician_notes || "",
-      history: [],
+      history,
       updatedAt: r.updated_at,
     });
   }
+
+  // 3) Trade-ins (TI-..., trade_in_items.serial_number)
+  const allTradeIns = await query(`
+    SELECT t.id, t.request_number, t.status, t.work_status,
+           t.offered_cash_price::float8, t.offered_credit_price::float8,
+           t.estimated_min_value::float8, t.estimated_max_value::float8,
+           t.return_requested, t.updated_at,
+           ti.brand, ti.model, ti.serial_number,
+           COALESCE(
+             (SELECT json_agg(json_build_object(
+               'new_work_status', wsh.new_work_status,
+               'note', wsh.note,
+               'created_at', wsh.created_at
+             ) ORDER BY wsh.created_at ASC)
+              FROM work_status_history wsh
+              WHERE wsh.entity_type = 'trade_in' AND wsh.entity_id = t.id),
+             '[]'::json
+           ) AS history
+    FROM trade_ins t
+    LEFT JOIN trade_in_items ti ON ti.trade_in_id = t.id
+    ORDER BY t.created_at DESC
+  `);
+  for (const ti of allTradeIns) {
+    trackingRecords.push({
+      entityType: "trade_in",
+      code: ti.request_number,
+      title: `${ti.brand || ""} ${ti.model || "อุปกรณ์ Trade-in"}`.trim(),
+      subtitle: ti.offered_credit_price
+        ? `ราคาเสนอซื้อ ฿${Number(ti.offered_cash_price ?? 0).toLocaleString()} / เครดิตร้าน ฿${Number(ti.offered_credit_price).toLocaleString()}`
+        : `ประเมินเบื้องต้น ฿${Number(ti.estimated_min_value ?? 0).toLocaleString()}–฿${Number(ti.estimated_max_value ?? 0).toLocaleString()}`,
+      serialNumber: ti.serial_number,
+      workStatus: ti.work_status || mapTradeInToWorkStatus(ti.status),
+      timelineMode: "trade_in",
+      returnRequested: Boolean(ti.return_requested),
+      history: Array.isArray(ti.history) ? ti.history : [],
+      updatedAt: ti.updated_at,
+    });
+  }
+
+  // 4) Orders
   const allOrders = await query(`
     SELECT o.*, o.subtotal::float8, o.shipping_fee::float8, o.discount_amount::float8,
            o.trade_in_credit_used::float8, o.total_amount::float8, o.total_cost::float8,
@@ -468,12 +867,63 @@ async function main() {
       entityType: "order",
       code: o.order_number,
       title: `คำสั่งซื้อ ${o.order_number}`,
-      subtitle: `${o.customer_name} • ฿${Number(o.total_amount || 0).toLocaleString()}`,
+      subtitle: `สถานะออเดอร์: ${o.order_status} • ยอดรวม ฿${Number(o.total_amount || 0).toLocaleString()}`,
       orderNumber: o.order_number,
-      workStatus: "completed",
+      workStatus:
+        o.order_status === "delivered"
+          ? "closed"
+          : o.order_status === "shipped"
+            ? "shipping_return"
+            : "received_request",
       timelineMode: "full",
-      history: [],
+      history: [
+        {
+          new_work_status: "received_request",
+          note: `สร้างคำสั่งซื้อ ${o.order_number} เรียบร้อย`,
+          created_at: o.created_at,
+        },
+      ],
       updatedAt: o.updated_at,
+    });
+  }
+
+  // 5) Warranties (deduplicated against claims on same serial)
+  const claimedSerials = new Set(
+    trackingRecords
+      .filter((rec) => rec.entityType === "claim" && rec.serialNumber)
+      .map((rec) => String(rec.serialNumber).trim().toUpperCase())
+  );
+  const allWarranties = await query(`
+    SELECT w.warranty_code, w.serial_number, w.warranty_days, w.expires_at,
+           p.name_th AS product_name, p.warranty_type, p.condition_type,
+           o.order_number
+    FROM warranties w
+    JOIN products p ON p.id = w.product_id
+    LEFT JOIN order_items oi ON oi.id = w.order_item_id
+    LEFT JOIN orders o ON o.id = oi.order_id
+    ORDER BY w.created_at DESC
+  `);
+  for (const w of allWarranties) {
+    const normSn = w.serial_number ? String(w.serial_number).trim().toUpperCase() : "";
+    if (normSn && claimedSerials.has(normSn)) continue;
+    const routing = resolveStaticWarrantyRoute({
+      warrantyType: w.warranty_type,
+      warrantyDays: w.warranty_days,
+      expiresAt: w.expires_at,
+      conditionType: w.condition_type,
+    });
+    trackingRecords.push({
+      entityType: "warranty",
+      code: w.warranty_code,
+      title: w.product_name,
+      subtitle: `ใบรับประกัน ${w.warranty_code} (หมดอายุ ${new Date(w.expires_at).toLocaleDateString("th-TH")})`,
+      serialNumber: w.serial_number,
+      orderNumber: w.order_number,
+      workStatus: "received_request",
+      timelineMode: "full",
+      warrantyRouting: routing,
+      history: [],
+      updatedAt: w.expires_at,
     });
   }
 

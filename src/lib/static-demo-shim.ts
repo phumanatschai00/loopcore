@@ -4,6 +4,10 @@ import {
   type CouponRecord,
 } from "@/lib/coupon-rules";
 import { resolveWarrantyRoute } from "@/lib/warranty-routing";
+import {
+  parsePrebuiltComponents,
+  parseProductBenchmarks,
+} from "@/lib/product-schema";
 
 declare global {
   interface Window {
@@ -82,6 +86,7 @@ const DEMO_WISHLIST_STORAGE_KEY = "loopcore_demo_wishlist";
 const DEMO_ORDERS_STORAGE_KEY = "loopcore_demo_orders";
 const DEMO_BUILDS_STORAGE_KEY = "loopcore_demo_pc_builds";
 const DEMO_REPAIRS_STORAGE_KEY = "loopcore_demo_repairs";
+const DEMO_CLAIMS_STORAGE_KEY = "loopcore_demo_claims";
 const DEMO_TRADEINS_STORAGE_KEY = "loopcore_demo_tradeins";
 
 let demoDataPromise: Promise<DemoApiPayload> | null = null;
@@ -263,7 +268,7 @@ export function installStaticDemoFetch(): void {
         id: `demo-user-${Date.now()}`,
         email,
         fullName,
-        phone: String(body.phone || "081-234-5678"),
+        phone: String(body.phone || ""),
         avatarUrl: null,
         roleCode: "customer",
         roleName: "Customer",
@@ -451,8 +456,55 @@ export function installStaticDemoFetch(): void {
 
       const extraReviews = memoryReviews[slug] || [];
       const baseReviews = Array.isArray(detail.reviews) ? detail.reviews : [];
+      const rawProduct =
+        detail.product && typeof detail.product === "object"
+          ? (detail.product as Record<string, unknown>)
+          : {};
+      const qcObj =
+        rawProduct.qc && typeof rawProduct.qc === "object"
+          ? (rawProduct.qc as Record<string, unknown>)
+          : {};
+      const testResultsObj =
+        rawProduct.test_results && typeof rawProduct.test_results === "object"
+          ? rawProduct.test_results
+          : qcObj.raw;
+      const compatMetaObj =
+        rawProduct.compatibility_meta &&
+        typeof rawProduct.compatibility_meta === "object"
+          ? rawProduct.compatibility_meta
+          : rawProduct.compatibility_specs;
+
+      const normalizedProduct = {
+        ...rawProduct,
+        official_url:
+          typeof rawProduct.official_url === "string"
+            ? rawProduct.official_url
+            : "",
+        rich_overview: Array.isArray(rawProduct.rich_overview)
+          ? rawProduct.rich_overview
+          : [],
+        prebuilt_components:
+          Array.isArray(rawProduct.prebuilt_components) &&
+          rawProduct.prebuilt_components.length > 0
+            ? parsePrebuiltComponents({
+                prebuilt_components: rawProduct.prebuilt_components,
+              })
+            : parsePrebuiltComponents(compatMetaObj),
+        benchmarks: parseProductBenchmarks(testResultsObj, {
+          time_spy: typeof qcObj.time_spy === "number" ? qcObj.time_spy : null,
+          max_temp_c:
+            typeof qcObj.max_temp_c === "number" ? qcObj.max_temp_c : null,
+          burn_in_hours:
+            typeof qcObj.burn_in_hours === "number"
+              ? qcObj.burn_in_hours
+              : null,
+          passed: typeof qcObj.passed === "boolean" ? qcObj.passed : undefined,
+        }),
+      };
+
       return jsonResponse({
         ...detail,
+        product: normalizedProduct,
         reviews: [...extraReviews, ...baseReviews],
       });
     }
@@ -656,6 +708,11 @@ export function installStaticDemoFetch(): void {
     if (apiPath === "/api/tracking" && method === "GET") {
       const q = (parsedUrl.searchParams.get("q") || "").trim().toUpperCase();
       if (!q) return jsonResponse({ records: [] });
+
+      const localClaims = getStorageJson<Array<Record<string, unknown>>>(
+        DEMO_CLAIMS_STORAGE_KEY,
+        []
+      );
       const localOrders = getStorageJson<Array<Record<string, unknown>>>(
         DEMO_ORDERS_STORAGE_KEY,
         []
@@ -664,49 +721,207 @@ export function installStaticDemoFetch(): void {
         DEMO_REPAIRS_STORAGE_KEY,
         []
       );
-      const allTracking = [...data.trackingRecords];
-      for (const o of localOrders) {
-        allTracking.push({
-          entityType: "order",
-          code: o.order_number,
-          title: `คำสั่งซื้อ ${o.order_number}`,
-          subtitle: `ยอดรวม ฿${Number(o.total_amount || 0).toLocaleString()}`,
-          orderNumber: o.order_number,
-          workStatus: "received_request",
+      const localTradeIns = getStorageJson<Array<Record<string, unknown>>>(
+        DEMO_TRADEINS_STORAGE_KEY,
+        []
+      );
+
+      const allTracking: Array<Record<string, unknown>> = [];
+      const seenKeys = new Set<string>();
+      const pushUnique = (rec: Record<string, unknown>) => {
+        const typeKey = String(rec.entityType || "").trim().toLowerCase();
+        const codeKey = String(rec.code || "").trim().toUpperCase();
+        if (!codeKey) return;
+        const key = `${typeKey}:${codeKey}`;
+        if (seenKeys.has(key)) return;
+        seenKeys.add(key);
+        allTracking.push(rec);
+      };
+
+      for (const rec of data.trackingRecords) {
+        pushUnique(rec);
+      }
+
+      // Claims from local demo + member overview + adminData
+      const mergedClaims = [
+        ...localClaims,
+        ...(Array.isArray(data.accountOverview.claims) ? data.accountOverview.claims : []),
+        ...(Array.isArray(data.adminData.claims) ? data.adminData.claims : []),
+      ];
+      for (const c of mergedClaims) {
+        const routeStr = String(c.warranty_route || "");
+        const routing = resolveWarrantyRoute({
+          warrantyType:
+            String(c.warranty_type || "") ||
+            (routeStr === "manufacturer_center"
+              ? "official"
+              : routeStr === "shop_lab"
+                ? "shop"
+                : "none"),
+          warrantyDays: Number(c.warranty_days ?? (routeStr === "paid_repair" ? 0 : 90)),
+          expiresAt: (c.expires_at as string | null) ?? null,
+          conditionType: (c.condition_type as string | null) ?? null,
+        });
+        pushUnique({
+          entityType: "claim",
+          code: c.claim_code,
+          title: String(c.product_name || "รายการแจ้งเคลมประกัน"),
+          subtitle: String(c.issue_description || ""),
+          serialNumber: c.serial_number ?? null,
+          orderNumber: c.order_number ?? null,
+          workStatus: String(c.work_status || "received_request"),
           timelineMode: "full",
-          history: [{ new_work_status: "received_request", note: "สร้างคำสั่งซื้อ (Demo)", created_at: o.created_at }],
-          updatedAt: o.created_at,
+          warrantyRouting: routing,
+          technicianNotes: String(c.technician_notes || ""),
+          history: Array.isArray(c.history) ? c.history : [],
+          updatedAt: c.updated_at || c.created_at || new Date().toISOString(),
         });
       }
-      for (const r of localRepairs) {
-        allTracking.push({
+
+      // Repairs from local demo + member overview + adminData
+      const mergedRepairs = [
+        ...localRepairs,
+        ...(Array.isArray(data.accountOverview.repairs) ? data.accountOverview.repairs : []),
+        ...(Array.isArray(data.adminData.repairs) ? data.adminData.repairs : []),
+      ];
+      for (const r of mergedRepairs) {
+        pushUnique({
           entityType: "repair",
           code: r.repair_code,
           title: String(r.device_description || "งานซ่อม"),
           subtitle: String(r.symptom_description || ""),
-          workStatus: "received_request",
+          serialNumber: r.serial_number ?? null,
+          workStatus: String(r.work_status || "received_request"),
           timelineMode: "full",
-          history: [{ new_work_status: "received_request", note: "รับแจ้งคิวซ่อม (Demo)", created_at: r.created_at }],
-          updatedAt: r.created_at,
+          quotedTotal: r.quoted_total,
+          technicianName: r.technician_name || null,
+          technicianNotes: String(r.technician_notes || ""),
+          history: Array.isArray(r.history)
+            ? r.history
+            : [{ new_work_status: "received_request", note: "รับแจ้งคิวซ่อม (Demo)", created_at: r.created_at }],
+          updatedAt: r.updated_at || r.created_at || new Date().toISOString(),
         });
       }
 
-      const records = allTracking.filter((rec) =>
+      // Trade-ins from local demo + sampleItems + overview + adminData
+      const mergedTradeIns = [
+        ...localTradeIns,
+        ...(Array.isArray(data.tradeIn.sampleItems) ? data.tradeIn.sampleItems : []),
+        ...(Array.isArray(data.accountOverview.tradeIns) ? data.accountOverview.tradeIns : []),
+        ...(Array.isArray(data.adminData.tradeIns) ? data.adminData.tradeIns : []),
+      ];
+      for (const ti of mergedTradeIns) {
+        const items = Array.isArray(ti.items) ? (ti.items as Array<Record<string, unknown>>) : [];
+        const firstItem = items[0] || {};
+        const brand = String(ti.brand || firstItem.brand || "");
+        const model = String(ti.model || firstItem.model || "อุปกรณ์ Trade-in");
+        const serialNumber = (ti.serial_number ?? firstItem.serial_number ?? null) as string | null;
+        pushUnique({
+          entityType: "trade_in",
+          code: ti.request_number,
+          title: `${brand} ${model}`.trim(),
+          subtitle: ti.offered_credit_price
+            ? `ราคาเสนอซื้อ ฿${Number(ti.offered_cash_price ?? 0).toLocaleString()} / เครดิตร้าน ฿${Number(ti.offered_credit_price).toLocaleString()}`
+            : `ประเมินเบื้องต้น ฿${Number(ti.estimated_min_value ?? 0).toLocaleString()}–฿${Number(ti.estimated_max_value ?? 0).toLocaleString()}`,
+          serialNumber,
+          workStatus: String(ti.work_status || "received_request"),
+          timelineMode: "trade_in",
+          history: Array.isArray(ti.history) ? ti.history : [],
+          updatedAt: ti.updated_at || ti.created_at || new Date().toISOString(),
+        });
+      }
+
+      // Orders from local demo + overview + adminData
+      const mergedOrders = [
+        ...localOrders,
+        ...(Array.isArray(data.accountOverview.orders) ? data.accountOverview.orders : []),
+        ...(Array.isArray(data.adminData.orders) ? data.adminData.orders : []),
+      ];
+      for (const o of mergedOrders) {
+        const orderStatus = String(o.order_status || "confirmed");
+        pushUnique({
+          entityType: "order",
+          code: o.order_number,
+          title: `คำสั่งซื้อ ${o.order_number}`,
+          subtitle: `สถานะออเดอร์: ${orderStatus} • ยอดรวม ฿${Number(o.total_amount || 0).toLocaleString()}`,
+          orderNumber: o.order_number,
+          workStatus:
+            orderStatus === "delivered"
+              ? "closed"
+              : orderStatus === "shipped"
+                ? "shipping_return"
+                : "received_request",
+          timelineMode: "full",
+          history: [
+            {
+              new_work_status: "received_request",
+              note: `สร้างคำสั่งซื้อ ${o.order_number} เรียบร้อย`,
+              created_at: o.created_at,
+            },
+          ],
+          updatedAt: o.updated_at || o.created_at || new Date().toISOString(),
+        });
+      }
+
+      // Warranties (deduplicated against claims sharing same serialNumber)
+      const claimedSerials = new Set(
+        allTracking
+          .filter((rec) => rec.entityType === "claim" && rec.serialNumber)
+          .map((rec) => String(rec.serialNumber).trim().toUpperCase())
+      );
+      const warranties = Array.isArray(data.accountOverview.warranties)
+        ? data.accountOverview.warranties
+        : [];
+      for (const w of warranties) {
+        const normSn = w.serial_number ? String(w.serial_number).trim().toUpperCase() : "";
+        if (normSn && claimedSerials.has(normSn)) continue;
+        const routing = resolveWarrantyRoute({
+          warrantyType: String(w.warranty_type || "shop"),
+          warrantyDays: Number(w.warranty_days || 90),
+          expiresAt: (w.expires_at as string | null) ?? null,
+          conditionType: String(w.condition_type || "used_certified"),
+        });
+        pushUnique({
+          entityType: "warranty",
+          code: w.warranty_code,
+          title: String(w.product_name_th || w.product_name || "ใบรับประกันสินค้า"),
+          subtitle: `ใบรับประกัน ${w.warranty_code}`,
+          serialNumber: w.serial_number ?? null,
+          orderNumber: w.order_number ?? null,
+          workStatus: "received_request",
+          timelineMode: "full",
+          warrantyRouting: routing,
+          history: [],
+          updatedAt: w.expires_at || new Date().toISOString(),
+        });
+      }
+
+      const normFields = (rec: Record<string, unknown>) =>
         [rec.code, rec.serialNumber, rec.orderNumber]
           .filter(Boolean)
-          .some((v) => String(v).toUpperCase().includes(q))
-      );
+          .map((v) => String(v).trim().toUpperCase());
+
+      const exactMatches = allTracking.filter((rec) => normFields(rec).includes(q));
+      const records =
+        exactMatches.length > 0
+          ? exactMatches
+          : allTracking.filter((rec) => normFields(rec).some((v) => v.includes(q)));
+
       return jsonResponse({ records });
     }
 
     if (apiPath === "/api/claims") {
+      const localClaims = getStorageJson<Array<Record<string, unknown>>>(
+        DEMO_CLAIMS_STORAGE_KEY,
+        []
+      );
       if (method === "GET") {
         const lookup = (parsedUrl.searchParams.get("lookup") || "").trim().toUpperCase();
         if (lookup) {
           const w = data.accountOverview.warranties.find((item) =>
-            [item.serial_number, item.warranty_code]
+            [item.serial_number, item.warranty_code, item.order_number]
               .filter(Boolean)
-              .some((v) => String(v).toUpperCase() === lookup)
+              .some((v) => String(v).trim().toUpperCase() === lookup)
           );
           if (!w) {
             return jsonResponse({
@@ -727,6 +942,7 @@ export function installStaticDemoFetch(): void {
               id: w.id,
               warrantyCode: w.warranty_code,
               serialNumber: w.serial_number,
+              orderNumber: w.order_number,
               productName: w.product_name_th,
               warrantyType: w.warranty_type,
               warrantyDays: w.warranty_days,
@@ -736,14 +952,35 @@ export function installStaticDemoFetch(): void {
           });
         }
         return jsonResponse({
-          claims: data.accountOverview.claims,
+          claims: [...localClaims, ...data.accountOverview.claims],
           warranties: data.accountOverview.warranties,
         });
       }
       if (method === "POST") {
+        const body = await parseRequestBody(init);
         const claimCode = `LC-DEMO-${Math.floor(1000 + Math.random() * 9000)}`;
+        const created = {
+          id: `demo-claim-${Date.now()}`,
+          claim_code: claimCode,
+          serial_number: String(body.serialNumber || "").trim() || null,
+          order_number: String(body.orderNumber || "").trim() || null,
+          product_name: String(body.productName || "อุปกรณ์ที่แจ้งเคลม").trim(),
+          issue_description: String(body.issueDescription || "").trim(),
+          work_status: "received_request",
+          warranty_route: "shop_lab",
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          history: [
+            {
+              new_work_status: "received_request",
+              note: "รับเรื่องแจ้งเคลม (โหมด Demo)",
+              created_at: new Date().toISOString(),
+            },
+          ],
+        };
+        setStorageJson(DEMO_CLAIMS_STORAGE_KEY, [created, ...localClaims]);
         return jsonResponse({
-          claim: { id: `demo-claim-${Date.now()}`, claim_code: claimCode },
+          claim: created,
           claimCode,
           message: `เปิดใบเคลม ${claimCode} สำเร็จ (โหมด Demo)`,
         });

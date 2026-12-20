@@ -132,7 +132,7 @@ export function ShopClient({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <aside className="lg:col-span-3">
+        <aside className="lg:col-span-3 lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
           <FilterPanel
             value={filters}
             onChange={handleFiltersChange}

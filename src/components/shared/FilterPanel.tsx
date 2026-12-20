@@ -38,6 +38,7 @@ export interface FilterPanelProps {
   categories: FilterCategoryOption[];
   facets?: FilterFacets;
   hideConditionTabs?: boolean;
+  hideGradeFilter?: boolean;
   className?: string;
 }
 
@@ -61,6 +62,7 @@ export function FilterPanel({
   categories,
   facets,
   hideConditionTabs = false,
+  hideGradeFilter = false,
   className,
 }: FilterPanelProps) {
   const update = <K extends keyof FilterState>(key: K, val: FilterState[K]) => {
@@ -142,7 +144,7 @@ export function FilterPanel({
       )}
 
       {/* Grade */}
-      {value.condition !== "new" && (
+      {!hideGradeFilter && value.condition !== "new" && (
         <fieldset className="space-y-2">
           <legend className="block px-3 text-xs font-semibold text-[var(--text-muted)]">
             เกรดสินค้ามือสอง

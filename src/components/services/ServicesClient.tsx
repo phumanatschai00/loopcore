@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import {
   Calendar,
+  ChevronRight,
   Clock,
   Cpu,
   Search,
@@ -92,7 +93,7 @@ export function ServicesClient() {
   const searchParams = useSearchParams();
   const { lang, t, user } = useApp();
 
-  const initialQuery = searchParams.get("q") || "LC-20261209-4001";
+  const initialQuery = (searchParams.get("q") || "LC-20261209-4001").trim();
   const initialToken = searchParams.get("token") || "";
   const initialTab = searchParams.get("tab") === "booking" ? "booking" : "claim";
   const initialService = searchParams.get("service") || "custom_build";
@@ -102,6 +103,7 @@ export function ServicesClient() {
   const [trackingLoading, setTrackingLoading] = useState(false);
   const [trackedRecords, setTrackedRecords] = useState<TrackedRecord[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
+  const trackingResultsRef = useRef<HTMLDivElement>(null);
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<"claim" | "booking">(initialTab);
@@ -135,7 +137,24 @@ export function ServicesClient() {
   const [myRepairs, setMyRepairs] = useState<RepairJob[]>([]);
   const [refreshTick, setRefreshTick] = useState(0);
 
-  const runTrackingSearch = async (queryStr: string) => {
+  const scrollToTrackingResults = () => {
+    requestAnimationFrame(() => {
+      const el = trackingResultsRef.current;
+      if (!el) return;
+      const prefersReduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({
+        behavior: prefersReduced ? "auto" : "smooth",
+        block: "start",
+      });
+    });
+  };
+
+  const runTrackingSearch = async (
+    queryStr: string,
+    opts?: { scrollToResults?: boolean }
+  ) => {
     const clean = queryStr.trim();
     if (!clean) return;
     setTrackingLoading(true);
@@ -149,6 +168,9 @@ export function ServicesClient() {
         setTrackedRecords([]);
       }
       setHasSearched(true);
+      if (opts?.scrollToResults) {
+        scrollToTrackingResults();
+      }
     } finally {
       setTrackingLoading(false);
     }
@@ -156,8 +178,10 @@ export function ServicesClient() {
 
   useEffect(() => {
     let active = true;
+    const cleanInitial = initialQuery.trim();
+    if (!cleanInitial) return;
     const tokenQ = initialToken ? `&token=${encodeURIComponent(initialToken)}` : "";
-    fetch(`/api/tracking?q=${encodeURIComponent(initialQuery)}${tokenQ}`)
+    fetch(`/api/tracking?q=${encodeURIComponent(cleanInitial)}${tokenQ}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!active || !d) return;
@@ -316,7 +340,10 @@ export function ServicesClient() {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
         {/* Hero & Unified Multi-Key Status Search */}
-        <section className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 sm:p-8 space-y-5">
+        <section
+          id="track"
+          className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 sm:p-8 space-y-5 scroll-mt-24"
+        >
           <div className="space-y-2 max-w-3xl">
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full badge-grade-b text-xs font-semibold">
               <Wrench className="w-3.5 h-3.5" />
@@ -343,8 +370,9 @@ export function ServicesClient() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="ค้นหาสถานะด้วยรหัสเคลม งานซ่อม เทิร์น ออเดอร์ หรือ Serial Number"
                 placeholder="กรอก LC-..., REP-..., TI-..., เลขออเดอร์ หรือ Serial Number"
-                className="w-full pl-10 pr-3 py-2.5 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] text-sm font-mono text-[var(--text)]"
+                className="w-full pl-10 pr-3 py-2.5 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] text-sm font-mono text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
               />
             </div>
             <Button type="submit" size="lg" disabled={trackingLoading} className="cursor-pointer shrink-0">
@@ -373,7 +401,10 @@ export function ServicesClient() {
 
           {/* Search Results */}
           {hasSearched && (
-            <div className="loop-drawer-in space-y-4 pt-2 border-t border-[var(--border)]">
+            <div
+              ref={trackingResultsRef}
+              className="loop-drawer-in space-y-4 pt-2 border-t border-[var(--border)] scroll-mt-28"
+            >
               {trackedRecords.length === 0 ? (
                 <AlertBox variant="info" title="ไม่พบรายการที่ค้นหา">
                   <p className="text-xs">
@@ -583,30 +614,50 @@ export function ServicesClient() {
                   <p className="text-xs text-[var(--text-muted)]">ยังไม่มีรายการแจ้งเคลมในบัญชีนี้</p>
                 ) : (
                   <div className="space-y-3">
-                    {myClaims.map((c) => (
-                      <div
-                        key={c.id}
-                        className="rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] p-3.5 space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSearchQuery(c.claim_code);
-                              runTrackingSearch(c.claim_code);
-                            }}
-                            className="font-mono text-xs font-bold text-[var(--grade-b-text)] hover:underline cursor-pointer"
-                          >
-                            {c.claim_code}
-                          </button>
-                          <span className="text-[11px] font-semibold text-[var(--grade-a-text)]">
-                            {WORK_STATUS_LABELS[c.work_status]?.labelTh || c.work_status}
-                          </span>
-                        </div>
-                        <div className="text-xs font-semibold text-[var(--text)]">{c.product_name}</div>
-                        <div className="text-[11px] text-[var(--text-muted)]">{c.issue_description}</div>
-                      </div>
-                    ))}
+                    {myClaims.map((c) => {
+                      const isActive = trackedRecords.some(
+                        (rec) =>
+                          rec.entityType === "claim" &&
+                          rec.code.trim().toUpperCase() === c.claim_code.trim().toUpperCase()
+                      );
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            const code = c.claim_code.trim();
+                            setSearchQuery(code);
+                            runTrackingSearch(code, { scrollToResults: true });
+                          }}
+                          aria-label={`ตรวจสอบสถานะใบเคลม ${c.claim_code}${c.product_name ? ` ${c.product_name}` : ""}`}
+                          aria-pressed={isActive}
+                          className={`group w-full text-left rounded-[var(--radius-btn)] p-3.5 space-y-1.5 border transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)] ${
+                            isActive
+                              ? "bg-[var(--surface-elevated)] border-[var(--border-strong)]"
+                              : "bg-[var(--bg)] border-[var(--border)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-xs font-bold text-[var(--grade-b-text)] group-hover:underline">
+                              {c.claim_code}
+                            </span>
+                            <span className="text-[11px] font-semibold text-[var(--grade-a-text)]">
+                              {WORK_STATUS_LABELS[c.work_status]?.labelTh || c.work_status}
+                            </span>
+                          </div>
+                          <div className="text-xs font-semibold text-[var(--text)]">
+                            {c.product_name}
+                          </div>
+                          <div className="text-[11px] text-[var(--text-muted)]">
+                            {c.issue_description}
+                          </div>
+                          <div className="flex items-center justify-end gap-1 pt-1 text-[11px] font-medium text-[var(--text-muted)] group-hover:text-[var(--text)]">
+                            <span>ดูไทม์ไลน์ 7 ขั้น</span>
+                            <ChevronRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>

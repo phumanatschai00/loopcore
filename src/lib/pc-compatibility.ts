@@ -28,6 +28,117 @@ export type BuilderSlotKey =
   | "case"
   | "monitor";
 
+export const MULTI_QTY_SLOTS: readonly BuilderSlotKey[] = ["ram", "storage"] as const;
+
+export type BuilderQuantities = Partial<Record<BuilderSlotKey, number>>;
+
+export function isMultiQtySlot(slot: BuilderSlotKey): boolean {
+  return (MULTI_QTY_SLOTS as readonly string[]).includes(slot);
+}
+
+function normalizeSlotQuantity(slot: BuilderSlotKey, rawQty?: number): number {
+  if (!isMultiQtySlot(slot)) return 1;
+  if (typeof rawQty !== "number" || !Number.isFinite(rawQty)) return 1;
+  return Math.max(1, Math.floor(rawQty));
+}
+
+function parsePositiveInt(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value) && value >= 1) {
+    return Math.floor(value);
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value.trim());
+    if (Number.isFinite(parsed) && parsed >= 1) {
+      return Math.floor(parsed);
+    }
+  }
+  return null;
+}
+
+function getMainboardRamSlots(mb?: PcPartItem | null): number {
+  const explicit =
+    parsePositiveInt(mb?.compatibility_meta?.ram_slots) ??
+    parsePositiveInt(mb?.compatibility_meta?.memory_slots);
+  if (explicit !== null) return explicit;
+  if (!mb) return 4;
+  const form = String(mb.compatibility_meta?.form_factor || "").toLowerCase();
+  if (form.includes("itx")) return 2;
+  return 4;
+}
+
+function getMainboardStorageSlots(mb?: PcPartItem | null): number {
+  const explicit =
+    parsePositiveInt(mb?.compatibility_meta?.m2_slots) ??
+    parsePositiveInt(mb?.compatibility_meta?.storage_slots);
+  if (explicit !== null) return explicit;
+  if (!mb) return 4;
+  const form = String(mb.compatibility_meta?.form_factor || "").toLowerCase();
+  if (form.includes("matx") || form.includes("micro") || form.includes("itx")) return 2;
+  return 3;
+}
+
+function getRamSticksPerKit(ram?: PcPartItem | null): number {
+  if (!ram) return 1;
+  const explicit =
+    parsePositiveInt(ram.compatibility_meta?.ram_sticks) ??
+    parsePositiveInt(ram.compatibility_meta?.sticks_per_kit);
+  if (explicit !== null) return explicit;
+
+  const sources = [
+    String(ram.compatibility_meta?.kit || ""),
+    String(ram.compatibility_meta?.configuration || ""),
+    String(ram.name || ""),
+    String(ram.name_th || ""),
+  ];
+  const combined = sources.join(" ").toLowerCase();
+
+  // Match parenthesized kit specs like "(2x16GB)", "(2x16)", "(4x8)", "(16x2)", "(32x2)"
+  const parenMatch = /\(\s*(\d{1,2})\s*x\s*(\d{1,2})\s*(?:gb)?\s*\)/.exec(combined);
+  if (parenMatch) {
+    const a = Number(parenMatch[1]);
+    const b = Number(parenMatch[2]);
+    if (a >= 1 && a <= 8 && b >= a) return a;
+    if (b >= 1 && b <= 8 && a >= 4) return b;
+  }
+
+  // Match inline kit specs like "2x16GB", "4x8GB", "16x2", or leading "2x"
+  const sticksFirstGb = /\b([1-8])\s*x\s*(?:4|8|16|24|32|48|64)\s*gb\b/.exec(combined);
+  if (sticksFirstGb) return Number(sticksFirstGb[1]);
+
+  const gbFirstSticks = /\b(?:4|8|16|24|32|48|64)\s*x\s*([1-8])\b/.exec(combined);
+  if (gbFirstSticks) return Number(gbFirstSticks[1]);
+
+  const genericMultiplier = /\b([1-8])\s*x\b/.exec(combined);
+  if (genericMultiplier) return Number(genericMultiplier[1]);
+
+  if (/\bdual[\s-]*(?:kit|channel)\b/.test(combined)) return 2;
+
+  return 1;
+}
+
+export function getSlotMaxQuantity(
+  slot: BuilderSlotKey,
+  selected: Partial<Record<BuilderSlotKey, PcPartItem | null>>
+): number {
+  if (!isMultiQtySlot(slot)) return 1;
+
+  let maxByBoard = 4;
+  if (slot === "ram") {
+    const mbRamSlots = getMainboardRamSlots(selected.mainboard);
+    const kitSticks = getRamSticksPerKit(selected.ram);
+    maxByBoard = Math.max(1, Math.floor(mbRamSlots / kitSticks));
+  } else if (slot === "storage") {
+    maxByBoard = getMainboardStorageSlots(selected.mainboard);
+  }
+
+  const part = selected[slot];
+  if (part && part.stock_qty > 0) {
+    return Math.max(1, Math.min(maxByBoard, Math.floor(part.stock_qty)));
+  }
+
+  return Math.max(1, maxByBoard);
+}
+
 export interface CompatibilityIssue {
   severity: "error" | "warning";
   code: string;
@@ -70,6 +181,7 @@ export interface CompatibilityReport {
   recommendedPsuWattage: number;
   totalPrice: number;
   partCount: number;
+  totalUnitCount: number;
 }
 
 /**
@@ -115,7 +227,8 @@ export function parsePowerConnectors(raw?: string | null): ParsedPowerConnectors
 }
 
 export function evaluatePcCompatibility(
-  selected: Partial<Record<BuilderSlotKey, PcPartItem | null>>
+  selected: Partial<Record<BuilderSlotKey, PcPartItem | null>>,
+  quantities?: BuilderQuantities
 ): CompatibilityReport {
   const issues: CompatibilityIssue[] = [];
   const cpu = selected.cpu;
@@ -126,6 +239,9 @@ export function evaluatePcCompatibility(
   const cooling = selected.cooling;
   const psu = selected.psu;
   const pcCase = selected.case;
+
+  const ramQty = ram ? normalizeSlotQuantity("ram", quantities?.ram) : 0;
+  const storageQty = storage ? normalizeSlotQuantity("storage", quantities?.storage) : 0;
 
   // 1. CPU <-> Mainboard socket check
   let socketCheck: CompatibilityCheckItem = {
@@ -195,12 +311,34 @@ export function evaluatePcCompatibility(
     ramHasError = true;
   }
 
+  if (mb && ram) {
+    const mbRamSlots = getMainboardRamSlots(mb);
+    const kitSticks = getRamSticksPerKit(ram);
+    const totalSticks = ramQty * kitSticks;
+    if (totalSticks > mbRamSlots) {
+      const msgTh = `จำนวนแถว RAM เกินช่องบนเมนบอร์ด (${totalSticks} แถว > เมนบอร์ดรองรับ ${mbRamSlots} ช่อง)`;
+      const msgEn = `RAM stick count exceeds motherboard slots (${totalSticks} sticks > ${mbRamSlots} slots)`;
+      issues.push({
+        severity: "error",
+        code: "RAM_SLOTS_EXCEEDED",
+        messageTh: msgTh,
+        messageEn: msgEn,
+      });
+      if (!ramHasError) {
+        ramCheck = { ...ramCheck, status: "error", detailTh: msgTh, detailEn: msgEn };
+      }
+      ramHasError = true;
+    }
+  }
+
   if (!ramHasError && ram && (mb || cpu)) {
+    const kitSuffixTh = ramQty > 1 ? ` • ${ramQty} ชุด (${ramQty * getRamSticksPerKit(ram)} แถว)` : "";
+    const kitSuffixEn = ramQty > 1 ? ` • ${ramQty} kits (${ramQty * getRamSticksPerKit(ram)} sticks)` : "";
     ramCheck = {
       ...ramCheck,
       status: "pass",
-      detailTh: `ตรงกัน (${ramMem || mbMem || "รองรับ"})`,
-      detailEn: `Compatible (${ramMem || mbMem || "supported"})`,
+      detailTh: `ตรงกัน (${ramMem || mbMem || "รองรับ"}${kitSuffixTh})`,
+      detailEn: `Compatible (${ramMem || mbMem || "supported"}${kitSuffixEn})`,
     };
   }
 
@@ -319,8 +457,8 @@ export function evaluatePcCompatibility(
   );
   const baseSystemWatts =
     (mb ? 50 : 0) +
-    (ram ? 15 : 0) +
-    (storage ? 12 : 0) +
+    (ram ? 15 * ramQty : 0) +
+    (storage ? 12 * storageQty : 0) +
     coolingTdp +
     (pcCase ? 18 : 0);
   const estimatedWattage = cpuTdp + gpuTdp + baseSystemWatts;
@@ -433,20 +571,36 @@ export function evaluatePcCompatibility(
     }
   }
 
-  // 8. Stock availability warning
-  for (const part of Object.values(selected)) {
-    if (part && part.stock_qty <= 0) {
+  // 8. Stock availability warning & totals
+  let totalPrice = 0;
+  let partCount = 0;
+  let totalUnitCount = 0;
+
+  for (const [slot, part] of Object.entries(selected) as Array<
+    [BuilderSlotKey, PcPartItem | null | undefined]
+  >) {
+    if (!part) continue;
+    const qty = normalizeSlotQuantity(slot, quantities?.[slot]);
+    partCount += 1;
+    totalUnitCount += qty;
+    totalPrice += Number(part.sale_price ?? 0) * qty;
+
+    if (part.stock_qty <= 0) {
       issues.push({
         severity: "warning",
         code: "OUT_OF_STOCK",
         messageTh: `${part.name_th} สินค้าหมดชั่วคราว (สามารถส่งให้ทีมจัดหาเช็กสต็อกได้)`,
         messageEn: `${part.name} is currently out of stock`,
       });
+    } else if (qty > part.stock_qty) {
+      issues.push({
+        severity: "warning",
+        code: "INSUFFICIENT_STOCK_QTY",
+        messageTh: `${part.name_th} ต้องการ ${qty} ชิ้น แต่มีในสต็อก ${part.stock_qty} ชิ้น`,
+        messageEn: `${part.name} requested quantity (${qty}) exceeds available stock (${part.stock_qty})`,
+      });
     }
   }
-
-  const allParts = Object.values(selected).filter(Boolean) as PcPartItem[];
-  const totalPrice = allParts.reduce((sum, p) => sum + Number(p.sale_price ?? 0), 0);
 
   return {
     isCompatible: !issues.some((i) => i.severity === "error"),
@@ -463,6 +617,7 @@ export function evaluatePcCompatibility(
     estimatedWattage,
     recommendedPsuWattage,
     totalPrice,
-    partCount: allParts.length,
+    partCount,
+    totalUnitCount,
   };
 }

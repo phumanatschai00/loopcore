@@ -9,7 +9,6 @@ import {
   Clock,
   ShieldCheck,
   Recycle,
-  Cpu,
   MessageCircle,
 } from "lucide-react";
 import { LoopcoreLogo } from "@/components/brand/LoopcoreLogo";
@@ -138,12 +137,6 @@ export function StoreFooter() {
             <li>
               <Link href="/terms" className="hover:text-[var(--text)] transition">
                 {t("เงื่อนไขการซื้อขาย & คืนสินค้า", "Terms & Return Policy")}
-              </Link>
-            </li>
-            <li>
-              <Link href="/admin/dashboard" className="hover:text-[var(--primary)] transition inline-flex items-center gap-1.5">
-                <Cpu className="w-3.5 h-3.5" />
-                {t("ระบบจัดการหลังบ้าน (Admin)", "Staff Admin Dashboard")}
               </Link>
             </li>
           </ul>

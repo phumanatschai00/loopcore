@@ -5,13 +5,22 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   ArrowRight,
+  Box,
+  Calculator,
   CheckCircle2,
+  ChevronDown,
   Coins,
+  FileText,
+  HardDriveDownload,
+  IdCard,
   Package,
+  PackageCheck,
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Truck,
   Upload,
+  Wallet,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -71,6 +80,176 @@ const CATEGORY_DEFAULT_BASE: Record<string, number> = {
   Notebook: 18500,
   "Gaming PC": 22000,
 };
+
+const TRADE_IN_PREVIEW_STEPS = [
+  {
+    step: "01",
+    title: "ส่งข้อมูล",
+    description: "กรอกรุ่น สภาพ และ Serial Number พร้อมรูปอุปกรณ์",
+    icon: FileText,
+    highlight: false,
+  },
+  {
+    step: "02",
+    title: "ประเมินราคาเบื้องต้น",
+    description: "ดูช่วงราคารับซื้อและโบนัสเครดิตร้านทันที",
+    icon: Calculator,
+    highlight: false,
+  },
+  {
+    step: "03",
+    title: "ส่งของ / นัดรับ",
+    description: "ส่งพัสดุ มาส่งหน้าร้าน หรือเรียกแมสเซนเจอร์ (กทม.)",
+    icon: Truck,
+    highlight: false,
+  },
+  {
+    step: "04",
+    title: "ตรวจ Lab 32 จุด",
+    description: "ทีมช่างทดสอบสภาพจริงและเช็กความสมบูรณ์",
+    icon: ShieldCheck,
+    highlight: false,
+  },
+  {
+    step: "05",
+    title: "ยืนยันราคาจริง",
+    description: "ตกลงรับราคาสุดท้าย หรือปฏิเสธขอรับของคืนได้ฟรี",
+    icon: CheckCircle2,
+    highlight: false,
+  },
+  {
+    step: "06",
+    title: "รับเงินโอน / เครดิตส่วนลด",
+    description: "โอนเงินหรือรับเครดิต +โบนัสสูงสุด 10%",
+    icon: Wallet,
+    highlight: true,
+  },
+] as const;
+
+const TRADE_IN_PREP_TIPS = [
+  {
+    text: "สำรองข้อมูลและล้างข้อมูลส่วนตัวออกจาก SSD / โน้ตบุ๊กก่อนส่ง",
+    icon: HardDriveDownload,
+  },
+  {
+    text: "แพ็กกันกระแทกและห่อซองกันไฟฟ้าสถิตให้แน่นหนา",
+    icon: PackageCheck,
+  },
+  {
+    text: "แนบกล่องเดิม ใบเสร็จ หรืออุปกรณ์เสริมเพื่อรับโบนัสมูลค่าเพิ่ม",
+    icon: Box,
+  },
+  {
+    text: "เตรียมบัตรประชาชนตัวจริงสำหรับยืนยันตัวตน KYC ตาม พ.ร.บ. ค้าของเก่า",
+    icon: IdCard,
+  },
+] as const;
+
+function TradeInGuidePanels({ nested = false }: { nested?: boolean }) {
+  const panelSurface = nested
+    ? "bg-[var(--bg)] border border-[var(--border)]"
+    : "bg-[var(--surface)] border border-[var(--border)]";
+
+  return (
+    <div className="space-y-4">
+      <section
+        aria-labelledby="trade-in-preview-timeline-heading"
+        className={`rounded-[var(--radius-card)] p-5 space-y-4 ${panelSurface}`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3
+            id="trade-in-preview-timeline-heading"
+            className="text-sm font-semibold text-[var(--text)]"
+          >
+            Preview ไทม์ไลน์ 6 ขั้นตอน
+          </h3>
+          <span className="font-mono text-xs text-[var(--text-muted)]">
+            01–06
+          </span>
+        </div>
+
+        <ol className="m-0 p-0 list-none">
+          {TRADE_IN_PREVIEW_STEPS.map((item, idx) => {
+            const Icon = item.icon;
+            const isLast = idx === TRADE_IN_PREVIEW_STEPS.length - 1;
+            return (
+              <li
+                key={item.step}
+                className={`relative flex items-start gap-3.5 ${isLast ? "" : "pb-5"}`}
+              >
+                {!isLast && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-[18px] top-9 bottom-0 w-px -translate-x-1/2 bg-[var(--border)]"
+                  />
+                )}
+                <span
+                  aria-hidden="true"
+                  className={`relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
+                    item.highlight
+                      ? "bg-[var(--grade-a-bg)] border-[var(--grade-a)]/40 text-[var(--grade-a-text)]"
+                      : "bg-[var(--surface-elevated)] border-[var(--border)] text-[var(--text)]"
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </span>
+                <div className="min-w-0 pt-0.5 space-y-0.5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-mono text-xs text-[var(--text-muted)]">
+                      {item.step}
+                    </span>
+                    <span
+                      className={`text-sm font-semibold leading-snug ${
+                        item.highlight
+                          ? "text-[var(--grade-a-text)]"
+                          : "text-[var(--text)]"
+                      }`}
+                    >
+                      {item.title}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                    {item.description}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <section
+        aria-labelledby="trade-in-prep-tips-heading"
+        className={`rounded-[var(--radius-card)] p-5 space-y-3.5 ${panelSurface}`}
+      >
+        <h3
+          id="trade-in-prep-tips-heading"
+          className="text-sm font-semibold text-[var(--text)]"
+        >
+          ข้อแนะนำก่อนส่งของ
+        </h3>
+        <ul className="m-0 p-0 list-none space-y-3">
+          {TRADE_IN_PREP_TIPS.map((tip) => {
+            const Icon = tip.icon;
+            return (
+              <li key={tip.text} className="flex items-start gap-3">
+                <span
+                  aria-hidden="true"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-btn)] bg-[var(--surface-elevated)] border border-[var(--border)] text-[var(--grade-a-text)]"
+                >
+                  <Icon className="w-4 h-4" />
+                </span>
+                <span className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed pt-1">
+                  {tip.text}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  );
+}
 
 export interface TradeInClientProps {
   initialCatalog: TradeInCatalogItem[];
@@ -692,15 +871,22 @@ export function TradeInClient({
             </h2>
 
             {!user ? (
-              <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-8 text-center text-sm text-[var(--text-muted)]">
-                เข้าสู่ระบบเพื่อดูสถานะ 6 ขั้นตอนและยืนยันราคาสุดท้าย
-              </div>
+              <>
+                <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-8 text-center text-sm text-[var(--text-muted)]">
+                  เข้าสู่ระบบเพื่อดูสถานะ 6 ขั้นตอนและยืนยันราคาสุดท้าย
+                </div>
+                <TradeInGuidePanels />
+              </>
             ) : tradeIns.length === 0 ? (
-              <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-8 text-center text-sm text-[var(--text-muted)]">
-                ยังไม่มีคำขอเทิร์นของเก่าในบัญชีของคุณ
-              </div>
+              <>
+                <div className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-8 text-center text-sm text-[var(--text-muted)]">
+                  ยังไม่มีคำขอเทิร์นของเก่าในบัญชีของคุณ
+                </div>
+                <TradeInGuidePanels />
+              </>
             ) : (
-              tradeIns.map((ti) => {
+              <>
+                {tradeIns.map((ti) => {
                 const st = TRADE_IN_STATUS_LABELS[ti.status] || TRADE_IN_STATUS_LABELS.submitted;
                 const item = ti.items?.[0];
                 return (
@@ -806,7 +992,24 @@ export function TradeInClient({
                     </div>
                   </div>
                 );
-              })
+              })}
+
+                <details className="group rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden">
+                  <summary className="flex items-center justify-between gap-3 px-5 py-4 text-sm font-semibold text-[var(--text)] list-none [&::-webkit-details-marker]:hidden hover:bg-[var(--surface-elevated)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]">
+                    <span className="flex items-center gap-2 min-w-0">
+                      <FileText className="w-4 h-4 shrink-0 text-[var(--text-muted)]" />
+                      <span>Preview ไทม์ไลน์ 6 ขั้นตอนและข้อแนะนำก่อนส่งของ</span>
+                    </span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="w-4 h-4 shrink-0 text-[var(--text-muted)] transition-transform duration-150 group-open:rotate-180"
+                    />
+                  </summary>
+                  <div className="border-t border-[var(--border)] p-4">
+                    <TradeInGuidePanels nested />
+                  </div>
+                </details>
+              </>
             )}
           </div>
         </div>

@@ -177,3 +177,134 @@ export function evaluateCouponEligibility(params: {
     expiresAt: coupon.ends_at,
   };
 }
+
+export type CartCouponPreviewInput = Omit<
+  CouponRecord,
+  "id" | "is_active" | "usage_limit" | "used_count" | "starts_at"
+> & {
+  id?: string;
+  is_active?: boolean;
+  usage_limit?: number;
+  used_count?: number;
+  starts_at?: string;
+};
+
+export type CartCouponPreviewResult =
+  | Extract<CouponEvaluationResult, { valid: true }>
+  | {
+      valid: false;
+      error: string;
+      shortReasonTh: string;
+    };
+
+export function evaluateCartCouponPreview(params: {
+  coupon: CartCouponPreviewInput | null | undefined;
+  items: CouponCartItem[];
+  fallbackSubtotal?: number;
+  customerOrderCount?: number;
+  isGuest: boolean;
+  paymentMethod?: string | null;
+  allowCouponWithInstallment0?: boolean;
+}): CartCouponPreviewResult {
+  const {
+    coupon,
+    items,
+    fallbackSubtotal = 0,
+    customerOrderCount = 0,
+    isGuest,
+    paymentMethod,
+    allowCouponWithInstallment0 = false,
+  } = params;
+
+  const normalizedCoupon: CouponRecord | null | undefined = coupon
+    ? {
+        ...coupon,
+        id: coupon.id ?? coupon.code,
+        is_active: coupon.is_active ?? true,
+        usage_limit: coupon.usage_limit ?? 999999,
+        used_count: coupon.used_count ?? 0,
+        starts_at: coupon.starts_at ?? "2000-01-01T00:00:00Z",
+      }
+    : coupon;
+
+  const result = evaluateCouponEligibility({
+    coupon: normalizedCoupon,
+    items,
+    fallbackSubtotal,
+    customerOrderCount,
+    isGuest,
+    paymentMethod,
+    allowCouponWithInstallment0,
+  });
+
+  if (result.valid) {
+    return result;
+  }
+
+  let shortReasonTh = "ไม่ร่วมกับสินค้าในตะกร้า";
+
+  if (!allowCouponWithInstallment0 && paymentMethod === "installment_0") {
+    shortReasonTh = "ใช้ไม่ได้ร่วมกับผ่อน 0%";
+  } else if (!normalizedCoupon || !normalizedCoupon.is_active) {
+    shortReasonTh = "คูปองถูกปิดใช้งาน";
+  } else {
+    const now = Date.now();
+    const totalSubtotal =
+      items.length > 0
+        ? items.reduce((sum, it) => sum + Number(it.lineTotal || 0), 0)
+        : Number(fallbackSubtotal || 0);
+    const minAmount = Number(normalizedCoupon.min_order_amount || 0);
+    const rules = (normalizedCoupon.rules || {}) as CouponRulesMeta;
+
+    if (
+      now < new Date(normalizedCoupon.starts_at).getTime() ||
+      now > new Date(normalizedCoupon.ends_at).getTime()
+    ) {
+      shortReasonTh = "คูปองหมดอายุ";
+    } else if (normalizedCoupon.used_count >= normalizedCoupon.usage_limit) {
+      shortReasonTh = "ใช้ครบสิทธิ์แล้ว";
+    } else if (totalSubtotal < minAmount) {
+      shortReasonTh = `ยอดขั้นต่ำ ฿${minAmount.toLocaleString()}`;
+    } else if (rules.new_member_only && (isGuest || customerOrderCount > 0)) {
+      shortReasonTh = "เฉพาะสมาชิกใหม่";
+    } else if (items.length > 0) {
+      let eligibleItems = [...items];
+      let matchedReason = false;
+
+      if (
+        Array.isArray(rules.only_condition_types) &&
+        rules.only_condition_types.length > 0
+      ) {
+        const allowed = new Set(rules.only_condition_types);
+        eligibleItems = eligibleItems.filter((it) =>
+          allowed.has(it.conditionType)
+        );
+        if (eligibleItems.length === 0) {
+          shortReasonTh = "เฉพาะสินค้า LOOP Certified";
+          matchedReason = true;
+        }
+      }
+
+      if (
+        !matchedReason &&
+        Array.isArray(rules.exclude_new_categories) &&
+        rules.exclude_new_categories.length > 0
+      ) {
+        const excludedCats = new Set(rules.exclude_new_categories);
+        eligibleItems = eligibleItems.filter(
+          (it) =>
+            !(it.conditionType === "new" && excludedCats.has(it.categorySlug))
+        );
+        if (eligibleItems.length === 0) {
+          shortReasonTh = "ไม่ร่วมกับ CPU/GPU มือหนึ่ง";
+        }
+      }
+    }
+  }
+
+  return {
+    valid: false,
+    error: result.error,
+    shortReasonTh,
+  };
+}

@@ -1,5 +1,7 @@
 import {
   evaluatePcCompatibility,
+  isMultiQtySlot,
+  type BuilderQuantities,
   type BuilderSlotKey,
   type CompatibilityIssue,
   type CompatibilityReport,
@@ -39,8 +41,10 @@ export const BUILDER_ADDON_PRICING = {
 } as const;
 
 export interface AddonBreakdown {
+  hasSelectedParts: boolean;
   assemblyFee: number;
   assemblyFree: boolean;
+  assemblyMicroLabelTh: string;
   corePartCount: number;
   windowsFee: number;
   totalAddonFee: number;
@@ -246,28 +250,46 @@ export function calculateBuilderAddons(
   referenceDate: Date = new Date(),
   scheduleConfig?: ShipScheduleConfig
 ): AddonBreakdown {
+  const hasSelectedParts =
+    typeof selectedOrCoreCount === "number"
+      ? selectedOrCoreCount > 0
+      : Object.values(selectedOrCoreCount).some(Boolean);
   const corePartCount =
     typeof selectedOrCoreCount === "number"
       ? selectedOrCoreCount
       : countCoreAssemblyParts(selectedOrCoreCount);
-  const assemblyFree = corePartCount >= BUILDER_ADDON_PRICING.assemblyFreeMinParts;
-  const assemblyFee = addons.assembly
-    ? assemblyFree
-      ? 0
-      : BUILDER_ADDON_PRICING.assemblyBaseFee
+
+  const assemblyFree = hasSelectedParts
+    ? corePartCount >= BUILDER_ADDON_PRICING.assemblyFreeMinParts
+    : false;
+  const assemblyFee = hasSelectedParts
+    ? addons.assembly
+      ? assemblyFree
+        ? 0
+        : BUILDER_ADDON_PRICING.assemblyBaseFee
+      : 0
     : 0;
-  const windowsFee = addons.windows ? BUILDER_ADDON_PRICING.windowsFee : 0;
+  const windowsFee = hasSelectedParts && addons.windows ? BUILDER_ADDON_PRICING.windowsFee : 0;
+  const totalAddonFee = assemblyFee + windowsFee;
+  const assemblyMicroLabelTh = !hasSelectedParts
+    ? ""
+    : addons.assembly
+      ? assemblyFree
+        ? "(ฟรีค่าประกอบครบ 6 ชิ้นหลัก)"
+        : `(รวมค่าประกอบ ฿${BUILDER_ADDON_PRICING.assemblyBaseFee.toLocaleString()})`
+      : "(ไม่รวมค่าประกอบ)";
+
   const shipEstimate = calculateEstimatedShipDate(addons, referenceDate, scheduleConfig);
 
   const summaryLinesTh: string[] = [];
-  if (addons.assembly) {
+  if (hasSelectedParts && addons.assembly) {
     summaryLinesTh.push(
       assemblyFree
         ? "บริการเสริม: ประกอบและจัดสาย + Stress Test 24 ชม. (ฟรี เมื่อเลือกชิ้นหลักครบ 6 ชิ้น)"
         : `บริการเสริม: ประกอบและจัดสาย + Stress Test 24 ชม. (+฿${assemblyFee.toLocaleString()})`
     );
   }
-  if (addons.windows) {
+  if (hasSelectedParts && addons.windows) {
     summaryLinesTh.push(
       `บริการเสริม: ${WINDOWS_INSTALL_LABEL_TH} (+฿${windowsFee.toLocaleString()})`
     );
@@ -278,11 +300,13 @@ export function calculateBuilderAddons(
   summaryLinesTh.push(shipEstimate.estimatedShipLabelTh);
 
   return {
+    hasSelectedParts,
     assemblyFee,
     assemblyFree,
+    assemblyMicroLabelTh,
     corePartCount,
     windowsFee,
-    totalAddonFee: assemblyFee + windowsFee,
+    totalAddonFee,
     estimatedShipDateIso: shipEstimate.estimatedShipDateIso,
     estimatedShipLeadDays: shipEstimate.estimatedShipLeadDays,
     afterCutoff: shipEstimate.afterCutoff,
@@ -641,9 +665,10 @@ export interface CandidateEvaluation {
 export function evaluateCandidateForSlot(
   selected: Partial<Record<BuilderSlotKey, PcPartItem | null>>,
   slot: BuilderSlotKey,
-  candidate: PcPartItem
+  candidate: PcPartItem,
+  quantities?: BuilderQuantities
 ): CandidateEvaluation {
-  const report = evaluatePcCompatibility({ ...selected, [slot]: candidate });
+  const report = evaluatePcCompatibility({ ...selected, [slot]: candidate }, quantities);
   const errors = report.issues.filter((i) => i.severity === "error");
   const warnings = report.issues.filter((i) => i.severity === "warning");
 
@@ -667,14 +692,27 @@ const SHARE_SLOT_ORDER: BuilderSlotKey[] = [
   "monitor",
 ];
 
+function normalizeMultiSlotQty(slot: BuilderSlotKey, rawQty?: number): number {
+  if (!isMultiQtySlot(slot)) return 1;
+  if (typeof rawQty !== "number" || !Number.isFinite(rawQty)) return 1;
+  return Math.max(1, Math.floor(rawQty));
+}
+
 export function encodeBuildShareParams(
   selected: Partial<Record<BuilderSlotKey, PcPartItem | null>>,
-  addons: BuilderAddonsState
+  addons: BuilderAddonsState,
+  quantities?: BuilderQuantities
 ): string {
-  const skus = SHARE_SLOT_ORDER.map((slot) => selected[slot]?.sku).filter(Boolean) as string[];
+  const tokens: string[] = [];
+  for (const slot of SHARE_SLOT_ORDER) {
+    const sku = selected[slot]?.sku;
+    if (!sku) continue;
+    const qty = normalizeMultiSlotQty(slot, quantities?.[slot]);
+    tokens.push(qty > 1 ? `${sku}*${qty}` : sku);
+  }
   const params = new URLSearchParams();
-  if (skus.length > 0) {
-    params.set("parts", skus.join(","));
+  if (tokens.length > 0) {
+    params.set("parts", tokens.join(","));
   }
   const activeAddons: string[] = [];
   if (addons.assembly) activeAddons.push("assembly");
@@ -693,17 +731,28 @@ export function decodeBuildShareParams(
 ): {
   selected: Partial<Record<BuilderSlotKey, PcPartItem | null>>;
   addons: BuilderAddonsState;
+  quantities: BuilderQuantities;
 } {
   const selected: Partial<Record<BuilderSlotKey, PcPartItem | null>> = {};
+  const quantities: BuilderQuantities = {};
   if (partsParam) {
     const tokens = partsParam
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
     for (const token of tokens) {
-      const found = allParts.find((p) => p.sku === token || p.id === token);
+      const [rawId, rawQty] = token.split("*").map((s) => s.trim());
+      if (!rawId) continue;
+      const found = allParts.find((p) => p.sku === rawId || p.id === rawId);
       if (found && found.pc_builder_role) {
-        selected[found.pc_builder_role as BuilderSlotKey] = found;
+        const slot = found.pc_builder_role as BuilderSlotKey;
+        selected[slot] = found;
+        if (isMultiQtySlot(slot) && rawQty) {
+          const parsed = Number.parseInt(rawQty, 10);
+          if (Number.isFinite(parsed) && parsed > 1) {
+            quantities[slot] = parsed;
+          }
+        }
       }
     }
   }
@@ -721,7 +770,7 @@ export function decodeBuildShareParams(
     addons.tradeIn = set.has("tradeIn");
   }
 
-  return { selected, addons };
+  return { selected, addons, quantities };
 }
 
 export function formatBuildSummaryForLine(input: {
@@ -730,6 +779,7 @@ export function formatBuildSummaryForLine(input: {
   report: CompatibilityReport;
   addons: BuilderAddonsState;
   shareUrl: string;
+  quantities?: BuilderQuantities;
 }): {
   text: string;
   lineShareUrl: string;
@@ -740,7 +790,11 @@ export function formatBuildSummaryForLine(input: {
     `[LOOPCORE PC Builder] ${input.buildName}`,
     ...SHARE_SLOT_ORDER.filter((slot) => input.selected[slot]).map((slot) => {
       const item = input.selected[slot]!;
-      return `- ${SLOT_SHORT_TH[slot]}: ${item.name_th} (฿${item.sale_price.toLocaleString()})`;
+      const qty = normalizeMultiSlotQty(slot, input.quantities?.[slot]);
+      const lineTotal = item.sale_price * qty;
+      return qty > 1
+        ? `- ${SLOT_SHORT_TH[slot]}: ${item.name_th} x${qty} (฿${lineTotal.toLocaleString()})`
+        : `- ${SLOT_SHORT_TH[slot]}: ${item.name_th} (฿${item.sale_price.toLocaleString()})`;
     }),
     `กำลังไฟโดยประมาณ: ${input.report.estimatedWattage}W (แนะนำ PSU ${input.report.recommendedPsuWattage}W+)`,
     ...addonCalc.summaryLinesTh.map((l) => `* ${l}`),

@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ChevronDown,
@@ -11,24 +11,32 @@ import {
   ChevronRight,
   ChevronUp,
   Cpu,
-  ExternalLink,
   Heart,
   Package,
   Scale,
   ShoppingCart,
   Star,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { StoreNavbar } from "@/components/layout/StoreNavbar";
 import { StoreFooter } from "@/components/layout/StoreFooter";
 import { ProductCard, type ProductCardData } from "@/components/product/ProductCard";
 import { CompareBar } from "@/components/product/CompareBar";
+import { ProductRichOverview } from "@/components/product/ProductRichOverview";
+import { ProductPrebuiltSpecs } from "@/components/product/ProductPrebuiltSpecs";
+import { ProductBenchmarkPanel } from "@/components/product/ProductBenchmarkPanel";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { AlertBox } from "@/components/shared/AlertBox";
-import { StickyCtaBar } from "@/components/shared/StickyCtaBar";
+import { StickyCtaBar, type StickyCtaBadgeVariant } from "@/components/shared/StickyCtaBar";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/components/providers/AppProvider";
 import { formatDate, formatTHB } from "@/lib/format";
+import type {
+  PrebuiltComponentSpec,
+  ProductBenchmarkData,
+  RichOverviewItem,
+} from "@/lib/product-schema";
 
 interface ProductImageItem {
   id: string;
@@ -51,13 +59,9 @@ interface ProductDetailPayload {
     warehouse_location?: string;
     category_slug: string;
     official_url?: string;
-    rich_overview?: Array<{
-      title: string;
-      subtitle?: string;
-      body: string;
-      image_url?: string;
-      image_alt?: string;
-    }>;
+    rich_overview?: RichOverviewItem[];
+    prebuilt_components?: PrebuiltComponentSpec[];
+    benchmarks?: ProductBenchmarkData | null;
   };
   images: ProductImageItem[];
   specs: Array<{ id: string; spec_label: string; spec_value: string }>;
@@ -75,6 +79,7 @@ interface ProductDetailPayload {
 
 export function ProductDetailClient() {
   const { slug } = useParams<{ slug: string }>();
+  const router = useRouter();
   const {
     lang,
     t,
@@ -91,11 +96,37 @@ export function ProductDetailClient() {
   const [activeImage, setActiveImage] = useState(0);
   const [qty, setQty] = useState(1);
   const [labExpanded, setLabExpanded] = useState(false);
+  const [clearanceAckSlug, setClearanceAckSlug] = useState<string | null>(null);
+  const [stickyVisible, setStickyVisible] = useState(false);
+  const heroCtaRef = useRef<HTMLDivElement | null>(null);
+  const clearanceAckRef = useRef<HTMLInputElement | null>(null);
 
   const [revRating, setRevRating] = useState(5);
   const [revTitle, setRevTitle] = useState("");
   const [revComment, setRevComment] = useState("");
   const [submittingRev, setSubmittingRev] = useState(false);
+
+  const productId = data?.product?.id;
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const target = heroCtaRef.current;
+    if (!target) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setStickyVisible(!entry.isIntersecting);
+      },
+      { threshold: 0 }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [productId]);
 
   const reloadProduct = useCallback(async () => {
     const res = await fetch(`/api/products/${slug}`);
@@ -185,29 +216,65 @@ export function ProductDetailClient() {
       : [{ id: "0", url: "/images/hardware/cpu.jpg", alt_text: p.name_th, is_actual_photo: false }];
 
   const isClearance = p.condition_type === "clearance" || p.condition_grade === "Clearance";
+  const clearanceAck = clearanceAckSlug === slug;
   const isUsed = isClearance || p.condition_type === "used_certified" || p.is_loop_certified;
   const isWishlisted = wishlistIds.includes(p.id);
   const isCompared = compareIds.includes(p.id);
 
-  const handleAddToCart = () => {
-    addToCart(
-      {
-        productId: p.id,
-        slug: p.slug,
-        sku: p.sku,
-        name: p.name,
-        nameTh: p.name_th,
-        salePrice: p.sale_price,
-        imageUrl: gallery[0].url,
-        conditionType: p.condition_type,
-        conditionGrade: p.condition_grade,
-        warrantyDays: p.warranty_days,
-        requiresConsent: p.requires_consent ?? isClearance,
-        stockQty: p.stock_qty,
-      },
-      qty
-    );
+  const buildCartPayload = () => ({
+    productId: p.id,
+    slug: p.slug,
+    sku: p.sku,
+    name: p.name,
+    nameTh: p.name_th,
+    salePrice: p.sale_price,
+    imageUrl: gallery[0].url,
+    conditionType: p.condition_type,
+    conditionGrade: p.condition_grade,
+    warrantyDays: p.warranty_days,
+    requiresConsent: p.requires_consent ?? isClearance,
+    stockQty: p.stock_qty,
+  });
+
+  const ensureClearanceAck = () => {
+    if (isClearance && !clearanceAck) {
+      toast.error(
+        t(
+          "กรุณากดยืนยันรับทราบสภาพสินค้า Clearance ก่อนเพิ่มลงตะกร้าหรือสั่งซื้อ",
+          "Please acknowledge the Clearance condition before proceeding"
+        )
+      );
+      clearanceAckRef.current?.focus();
+      return false;
+    }
+    return true;
   };
+
+  const handleAddToCart = () => {
+    if (p.stock_qty <= 0 || !ensureClearanceAck()) return;
+    addToCart(buildCartPayload(), qty);
+  };
+
+  const handleBuyNow = () => {
+    if (p.stock_qty <= 0 || !ensureClearanceAck()) return;
+    addToCart(buildCartPayload(), qty);
+    router.push("/cart");
+  };
+
+  const stickyBadgeVariant: StickyCtaBadgeVariant =
+    p.stock_qty <= 0
+      ? "error"
+      : isClearance || (p.condition_type === "used_certified" && p.condition_grade === "C")
+        ? "warning"
+        : "pass";
+  const stickyBadgeText =
+    p.stock_qty <= 0
+      ? "สินค้าหมด"
+      : isClearance
+        ? "Clearance"
+        : p.condition_type === "used_certified" && p.condition_grade
+          ? `เกรด ${p.condition_grade}`
+          : "มือหนึ่ง";
 
   const activePhoto = gallery[activeImage] || gallery[0];
   const activeUrl = activePhoto?.url || "/images/hardware/cpu.jpg";
@@ -222,6 +289,17 @@ export function ProductDetailClient() {
   const hasSerialPill = Boolean(activePhoto?.serial_number?.trim());
   const hasDefectBadge = Boolean(activePhoto?.is_defect_photo && activePhoto?.defect_location?.trim());
   const hasRichOverview = Boolean(p.rich_overview && p.rich_overview.length > 0);
+  const hasPrebuiltComponents = Boolean(p.prebuilt_components && p.prebuilt_components.length > 0);
+  const hasBenchmarks = Boolean(p.benchmarks);
+  const primitiveTestResults = p.test_results
+    ? Object.entries(p.test_results).filter(
+        ([, v]) => v === null || (typeof v !== "object" && typeof v !== "function")
+      )
+    : [];
+  const fallbackHighlights = data.specs.slice(0, 4).map((s) => ({
+    label: s.spec_label,
+    value: s.spec_value,
+  }));
   const hasRichDetails =
     hasRichOverview ||
     Boolean(p.official_url) ||
@@ -245,7 +323,7 @@ export function ProductDetailClient() {
     <div className="min-h-screen flex flex-col">
       <StoreNavbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 pb-28 lg:pb-16 space-y-12">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 pb-28 lg:pb-24 space-y-12">
         <div className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
           <Link href="/shop" className="hover:text-[var(--text)] inline-flex items-center gap-1">
             <ArrowLeft className="w-4 h-4" />
@@ -438,59 +516,100 @@ export function ProductDetailClient() {
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <div className="flex items-center rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)]">
-                  <button
+              {isClearance && (
+                <label
+                  htmlFor="clearance-ack-checkbox"
+                  className="flex items-start gap-3 rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)] p-3 cursor-pointer"
+                >
+                  <input
+                    ref={clearanceAckRef}
+                    id="clearance-ack-checkbox"
+                    type="checkbox"
+                    checked={clearanceAck}
+                    onChange={(e) => setClearanceAckSlug(e.target.checked ? slug : null)}
+                    className="mt-0.5 h-5 w-5 shrink-0 rounded border-[var(--border-strong)] accent-[var(--ring)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]"
+                  />
+                  <span className="text-xs text-[var(--text)] leading-relaxed">
+                    ข้าพเจ้ารับทราบสภาพสินค้า Clearance ตามจริง ตำหนิ/อุปกรณ์ไม่ครบ และไม่มีประกันร้าน (คืนได้ภายใน 7 วันหากใช้งานไม่ได้)
+                  </span>
+                </label>
+              )}
+
+              <div ref={heroCtaRef} className="space-y-3 pt-1">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border-strong)]">
+                    <button
+                      type="button"
+                      aria-label={t("ลดจำนวนสินค้า", "Decrease quantity")}
+                      onClick={() => setQty((q) => Math.max(1, q - 1))}
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text)] hover:text-[var(--primary)] font-bold cursor-pointer rounded-l-[var(--radius-btn)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                    >
+                      -
+                    </button>
+                    <span className="px-3 font-mono tabular-nums text-sm font-bold">{qty}</span>
+                    <button
+                      type="button"
+                      aria-label={t("เพิ่มจำนวนสินค้า", "Increase quantity")}
+                      onClick={() => setQty((q) => Math.min(Math.max(1, p.stock_qty), q + 1))}
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text)] hover:text-[var(--primary)] font-bold cursor-pointer rounded-r-[var(--radius-btn)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  <Button
                     type="button"
-                    aria-label={t("ลดจำนวนสินค้า", "Decrease quantity")}
-                    onClick={() => setQty((q) => Math.max(1, q - 1))}
-                    className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text)] hover:text-[var(--primary)] font-bold cursor-pointer"
+                    size="lg"
+                    disabled={p.stock_qty <= 0}
+                    onClick={handleBuyNow}
+                    className="flex-1 min-w-[140px] h-11 cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                   >
-                    -
-                  </button>
-                  <span className="px-3 font-mono tabular-nums text-sm font-bold">{qty}</span>
-                  <button
+                    <Zap className="w-4 h-4 mr-1.5" />
+                    {t("ซื้อเลย", "Buy Now")}
+                  </Button>
+
+                  <Button
                     type="button"
-                    aria-label={t("เพิ่มจำนวนสินค้า", "Increase quantity")}
-                    onClick={() => setQty((q) => Math.min(Math.max(1, p.stock_qty), q + 1))}
-                    className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text)] hover:text-[var(--primary)] font-bold cursor-pointer"
+                    variant="outline"
+                    size="lg"
+                    disabled={p.stock_qty <= 0}
+                    onClick={handleAddToCart}
+                    className="flex-1 min-w-[150px] h-11 border-[var(--border-strong)] cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                   >
-                    +
-                  </button>
+                    <ShoppingCart className="w-4 h-4 mr-1.5" />
+                    {t("เพิ่มลงตะกร้า", "Add to Cart")}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-lg"
+                    onClick={() => toggleWishlist(p.id)}
+                    aria-label="รายการโปรด"
+                    className={
+                      isWishlisted
+                        ? "border-[var(--danger)] text-[var(--danger-text)] cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                        : "cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                    }
+                  >
+                    <Heart className={`w-4 h-4 ${isWishlisted ? "fill-current" : ""}`} />
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-lg"
+                    onClick={() => toggleCompare(p.id)}
+                    aria-label="เปรียบเทียบ"
+                    className={
+                      isCompared
+                        ? "border-[var(--grade-b)] text-[var(--grade-b-text)] cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                        : "cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                    }
+                  >
+                    <Scale className="w-4 h-4" />
+                  </Button>
                 </div>
-
-                <Button
-                  type="button"
-                  size="lg"
-                  disabled={p.stock_qty <= 0}
-                  onClick={handleAddToCart}
-                  className="flex-1 h-11 cursor-pointer"
-                >
-                  <ShoppingCart className="w-4 h-4 mr-1.5" />
-                  {t("เพิ่มลงตะกร้า", "Add to Cart")}
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-lg"
-                  onClick={() => toggleWishlist(p.id)}
-                  aria-label="รายการโปรด"
-                  className={isWishlisted ? "border-[var(--danger)] text-[var(--danger-text)] cursor-pointer" : "cursor-pointer"}
-                >
-                  <Heart className={`w-4 h-4 ${isWishlisted ? "fill-current" : ""}`} />
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-lg"
-                  onClick={() => toggleCompare(p.id)}
-                  aria-label="เปรียบเทียบ"
-                  className={isCompared ? "border-[var(--grade-b)] text-[var(--grade-b-text)] cursor-pointer" : "cursor-pointer"}
-                >
-                  <Scale className="w-4 h-4" />
-                </Button>
               </div>
             </div>
 
@@ -522,9 +641,9 @@ export function ProductDetailClient() {
                     {p.inspection_summary && (
                       <p className="text-xs text-[var(--text-muted)]">{p.inspection_summary}</p>
                     )}
-                    {p.test_results && Object.keys(p.test_results).length > 0 && (
+                    {primitiveTestResults.length > 0 && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {Object.entries(p.test_results).map(([k, v]) => (
+                        {primitiveTestResults.map(([k, v]) => (
                           <div
                             key={k}
                             className="rounded-[var(--radius-btn)] bg-[var(--bg)] border border-[var(--border)] px-3 py-2 text-xs flex justify-between gap-2"
@@ -560,6 +679,14 @@ export function ProductDetailClient() {
           >
             คุณสมบัติสินค้า
           </a>
+          {hasBenchmarks && (
+            <a
+              href="#benchmarks"
+              className="px-3.5 py-1.5 rounded-[var(--radius-btn)] bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--border-strong)] transition shrink-0"
+            >
+              ผลเทสต์ &amp; FPS
+            </a>
+          )}
           {hasRichDetails && (
             <a
               href="#details"
@@ -576,125 +703,66 @@ export function ProductDetailClient() {
           </a>
         </nav>
 
-        <section id="specs" className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-4 scroll-mt-20">
-          <h2 className="type-h2 text-[var(--text)] flex items-center gap-2">
-            <Cpu className="w-5 h-5 text-[var(--text-muted)]" />
-            รายละเอียดสเปกทางเทคนิค
-          </h2>
-          <div className="divide-y divide-[var(--border)] text-sm rounded-[var(--radius-btn)] border border-[var(--border)] overflow-hidden">
-            {data.specs.length === 0 ? (
-              <p className="text-[var(--text-muted)] py-3 px-4">สเปกมาตรฐานจากผู้ผลิต</p>
-            ) : (
-              data.specs.map((s) => (
-                <div
-                  key={s.id}
-                  className="py-3 px-4 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 even:bg-[var(--bg)]/60"
-                >
-                  <span className="sm:col-span-5 text-[var(--text-muted)]">{s.spec_label}</span>
-                  <span className="sm:col-span-7 text-[var(--text)] font-mono tabular-nums sm:text-right break-words">
-                    {s.spec_value}
+        <section id="specs" className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-6 scroll-mt-20">
+          {hasPrebuiltComponents && (
+            <ProductPrebuiltSpecs
+              components={p.prebuilt_components!}
+              productName={lang === "th" ? p.name_th : p.name}
+            />
+          )}
+          <div className="space-y-4">
+            <h2 className="type-h2 text-[var(--text)] flex items-center gap-2">
+              <Cpu className="w-5 h-5 text-[var(--text-muted)]" />
+              รายละเอียดสเปกทางเทคนิค
+            </h2>
+            <div className="divide-y divide-[var(--border)] text-sm rounded-[var(--radius-btn)] border border-[var(--border)] overflow-hidden">
+              {data.specs.length === 0 ? (
+                <p className="text-[var(--text-muted)] py-3 px-4">สเปกมาตรฐานจากผู้ผลิต</p>
+              ) : (
+                data.specs.map((s) => (
+                  <div
+                    key={s.id}
+                    className="py-3 px-4 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 even:bg-[var(--bg)]/60"
+                  >
+                    <span className="sm:col-span-5 text-[var(--text-muted)]">{s.spec_label}</span>
+                    <span className="sm:col-span-7 text-[var(--text)] font-mono tabular-nums sm:text-right break-words">
+                      {s.spec_value}
+                    </span>
+                  </div>
+                ))
+              )}
+              {p.shipping && (
+                <div className="py-3 px-4 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 even:bg-[var(--bg)]/60">
+                  <span className="sm:col-span-5 text-[var(--text-muted)]">ข้อมูลจัดส่ง (น้ำหนัก / ขนาดกล่อง)</span>
+                  <span className="sm:col-span-7 text-[var(--text)] font-mono tabular-nums sm:text-right">
+                    {p.shipping.weight_kg} กก. / {p.shipping.dimensions_cm} ซม.
+                    {p.shipping.fragile ? " (แพ็กกันกระแทกพิเศษ)" : ""}
                   </span>
                 </div>
-              ))
-            )}
-            {p.shipping && (
-              <div className="py-3 px-4 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 even:bg-[var(--bg)]/60">
-                <span className="sm:col-span-5 text-[var(--text-muted)]">ข้อมูลจัดส่ง (น้ำหนัก / ขนาดกล่อง)</span>
-                <span className="sm:col-span-7 text-[var(--text)] font-mono tabular-nums sm:text-right">
-                  {p.shipping.weight_kg} กก. / {p.shipping.dimensions_cm} ซม.
-                  {p.shipping.fragile ? " (แพ็กกันกระแทกพิเศษ)" : ""}
-                </span>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </section>
 
+        {hasBenchmarks && (
+          <section id="benchmarks" className="scroll-mt-20">
+            <ProductBenchmarkPanel
+              benchmarks={p.benchmarks!}
+              productName={lang === "th" ? p.name_th : p.name}
+              categorySlug={p.category_slug}
+            />
+          </section>
+        )}
+
         {hasRichDetails && (
-          <section
-            id="details"
-            className="rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] p-6 space-y-6 scroll-mt-20"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-4">
-              <h2 className="type-h2 text-[var(--text)]">รายละเอียดสินค้า</h2>
-              <span className="text-xs font-mono text-[var(--text-muted)]">
-                {hasRichOverview || Boolean(p.official_url)
-                  ? `ข้อมูลจากผู้ผลิตอย่างเป็นทางการ · ${p.brand}`
-                  : p.brand}
-              </span>
-            </div>
-
-            {p.description && p.description.trim() !== "" && (
-              <p className="text-sm text-[var(--text-muted)] leading-relaxed whitespace-pre-line">
-                {p.description}
-              </p>
-            )}
-
-            {hasRichOverview && (
-              <div className="space-y-6">
-                {p.rich_overview!.map((block, idx) => (
-                  <div
-                    key={`${block.title}-${idx}`}
-                    className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center rounded-[var(--radius-card)] bg-[var(--bg)] border border-[var(--border)] p-5"
-                  >
-                    {block.image_url && (
-                      <div
-                        className={`md:col-span-5 relative aspect-[16/9] rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden ${
-                          idx % 2 === 1 ? "md:order-2" : ""
-                        }`}
-                      >
-                        <Image
-                          src={block.image_url}
-                          alt={block.image_alt || block.title}
-                          fill
-                          sizes="(max-width: 768px) 100vw, 40vw"
-                          unoptimized={
-                            block.image_url.startsWith("data:") || block.image_url.startsWith("/api/")
-                          }
-                          className={
-                            block.image_url.startsWith("/images/products/") ||
-                            block.image_url.endsWith(".svg")
-                              ? "object-contain p-3"
-                              : "object-cover"
-                          }
-                        />
-                      </div>
-                    )}
-                    <div
-                      className={`${
-                        block.image_url ? "md:col-span-7" : "md:col-span-12"
-                      } space-y-2 ${idx % 2 === 1 && block.image_url ? "md:order-1" : ""}`}
-                    >
-                      {block.subtitle && (
-                        <div className="text-xs font-mono uppercase tracking-wider text-[var(--grade-a-text)]">
-                          {block.subtitle}
-                        </div>
-                      )}
-                      <h3 className="text-lg font-semibold text-[var(--text)] leading-snug">
-                        {block.title}
-                      </h3>
-                      <p className="text-sm text-[var(--text-muted)] leading-relaxed whitespace-pre-line">
-                        {block.body}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {p.official_url && (
-              <div className="pt-4 border-t border-[var(--border)] flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                <span>ที่มา:</span>
-                <a
-                  href={p.official_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 font-mono text-[var(--text)] hover:text-[var(--primary)] underline underline-offset-4 break-all"
-                >
-                  {p.official_url}
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                </a>
-              </div>
-            )}
+          <section id="details" className="scroll-mt-20">
+            <ProductRichOverview
+              brand={p.brand}
+              description={p.description}
+              richOverview={p.rich_overview}
+              officialUrl={p.official_url}
+              fallbackHighlights={fallbackHighlights}
+            />
           </section>
         )}
 
@@ -791,12 +859,20 @@ export function ProductDetailClient() {
       </main>
 
       <StickyCtaBar
+        showOnDesktop
+        visible={stickyVisible}
+        title={lang === "th" ? p.name_th : p.name}
         priceLabel="ราคาสินค้า"
         price={p.sale_price}
+        badgeText={stickyBadgeText}
+        badgeVariant={stickyBadgeVariant}
         sublabel={p.stock_qty > 0 ? `พร้อมส่ง ${p.stock_qty} ชิ้น` : "สินค้าหมดชั่วคราว"}
-        ctaLabel={p.stock_qty > 0 ? "เพิ่มลงตะกร้า" : "สินค้าหมด"}
+        ctaLabel={p.stock_qty > 0 ? "ซื้อเลย" : "สินค้าหมด"}
+        onCtaClick={handleBuyNow}
+        secondaryLabel="เพิ่มลงตะกร้า"
+        onSecondaryClick={handleAddToCart}
         disabled={p.stock_qty <= 0}
-        onCtaClick={handleAddToCart}
+        secondaryDisabled={p.stock_qty <= 0}
       />
 
       <CompareBar />

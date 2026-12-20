@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Heart, Scale, ShoppingCart } from "lucide-react";
+import { CheckCircle2, Heart, Scale, ShoppingCart } from "lucide-react";
 import { useApp } from "@/components/providers/AppProvider";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -40,31 +40,55 @@ export interface ProductCardData {
   compatibility_meta?: Record<string, unknown>;
 }
 
-function buildOneLineMonoSpec(product: ProductCardData): string {
-  const isUsed =
-    product.condition_type === "used_certified" ||
-    product.condition_type === "clearance" ||
-    product.is_loop_certified;
+function formatTimeSpy(score: number): string {
+  if (score >= 10000) {
+    return `${(score / 1000).toFixed(1).replace(/\.0$/, "")}K`;
+  }
+  return score.toLocaleString();
+}
 
-  if (isUsed) {
-    const parts: string[] = [];
-    const timeSpy = product.qc?.time_spy ?? product.test_results?.time_spy;
-    const maxTemp = product.qc?.max_temp_c ?? product.test_results?.max_temp_c;
-    const burnIn = product.qc?.burn_in_hours ?? product.test_results?.burn_in_hours;
+interface UsedTelemetryData {
+  timeSpy: number | null;
+  maxTemp: number | null;
+  burnInHours: number | null;
+  passedLabel: string | null;
+  summaryTitle: string;
+}
 
-    if (typeof timeSpy === "number" && timeSpy > 0) {
-      parts.push(`Time Spy ${timeSpy.toLocaleString()}`);
-    }
-    if (typeof maxTemp === "number" && maxTemp > 0) {
-      parts.push(`${maxTemp}°C`);
-    }
-    if (typeof burnIn === "number" && burnIn > 0) {
-      parts.push(`Burn-in ${burnIn} ชม. ผ่าน`);
-    }
-    if (parts.length > 0) return parts.join(" · ");
-    return "ตรวจ Lab 32 จุด · Burn-in 24 ชม. ผ่าน";
+function getUsedTelemetry(product: ProductCardData): UsedTelemetryData {
+  const rawTimeSpy = product.qc?.time_spy ?? product.test_results?.time_spy;
+  const rawMaxTemp = product.qc?.max_temp_c ?? product.test_results?.max_temp_c;
+  const rawBurnIn = product.qc?.burn_in_hours ?? product.test_results?.burn_in_hours;
+
+  const timeSpy = typeof rawTimeSpy === "number" && rawTimeSpy > 0 ? rawTimeSpy : null;
+  const maxTemp = typeof rawMaxTemp === "number" && rawMaxTemp > 0 ? rawMaxTemp : null;
+  const burnInHours = typeof rawBurnIn === "number" && rawBurnIn > 0 ? rawBurnIn : null;
+
+  const titleParts: string[] = [];
+  if (timeSpy !== null) titleParts.push(`Time Spy ${timeSpy.toLocaleString()}`);
+  if (maxTemp !== null) titleParts.push(`${maxTemp}°C`);
+  if (burnInHours !== null) titleParts.push(`Burn-in ${burnInHours} ชม. ผ่าน`);
+
+  let passedLabel: string | null = null;
+  if (burnInHours !== null) {
+    passedLabel = `${burnInHours}h ผ่าน`;
+  } else if (timeSpy === null && maxTemp === null) {
+    passedLabel = "24h ผ่าน";
+  } else if (product.qc?.passed !== false) {
+    passedLabel = "Lab ผ่าน";
   }
 
+  return {
+    timeSpy,
+    maxTemp,
+    burnInHours,
+    passedLabel,
+    summaryTitle:
+      titleParts.length > 0 ? titleParts.join(" · ") : "ตรวจ Lab 32 จุด · Burn-in 24 ชม. ผ่าน",
+  };
+}
+
+function buildBrandNewMonoSpec(product: ProductCardData): string {
   const meta = product.compatibility_meta || {};
   const specs: string[] = [];
   if (meta.socket) specs.push(`Socket ${String(meta.socket)}`);
@@ -102,18 +126,36 @@ export function ProductCard({ product }: { product: ProductCardData }) {
     product.condition_type === "clearance" || product.condition_grade === "Clearance";
   const imageSrc =
     imgError || !product.image_url ? "/images/hardware/cpu.svg" : product.image_url;
+  const isUsed =
+    product.condition_type === "used_certified" ||
+    product.condition_type === "clearance" ||
+    product.is_loop_certified;
   const isSvg = imageSrc.endsWith(".svg");
   const isOfficialProductPhoto =
     imageSrc.startsWith("/images/products/") ||
     (imageSrc.startsWith("/images/hardware/") &&
       !imageSrc.startsWith("/images/hardware/used/") &&
       imageSrc.endsWith(".webp"));
-  const monoSpecLine = buildOneLineMonoSpec(product);
+  const isCutoutImage = isOfficialProductPhoto || isSvg;
+  const usedTelemetry = isUsed ? getUsedTelemetry(product) : null;
+  const brandNewMonoSpec = !isUsed ? buildBrandNewMonoSpec(product) : "";
 
   return (
     <article className="group loop-card-hover rounded-[var(--radius-card)] bg-[var(--surface)] border border-[var(--border)] overflow-hidden flex flex-col hover:border-[var(--text-muted)]/60">
       {/* 1. Image */}
-      <div className="relative aspect-[4/3] bg-[var(--bg)] overflow-hidden">
+      <div
+        className={`relative aspect-[4/3] overflow-hidden ${
+          isCutoutImage ? "bg-[var(--surface-elevated)]" : "bg-[var(--bg)]"
+        }`}
+        style={
+          isCutoutImage
+            ? {
+                backgroundImage:
+                  "radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--text) 14%, var(--surface-elevated)), var(--surface) 78%)",
+              }
+            : undefined
+        }
+      >
         <Link href={`/product/${product.slug}`} className="relative block w-full h-full">
           <Image
             src={imageSrc}
@@ -186,20 +228,52 @@ export function ProductCard({ product }: { product: ProductCardData }) {
             {lang === "th" ? product.name_th : product.name}
           </Link>
 
-          {/* 4. 1-line Mono QC / spec */}
-          <p className="font-mono text-xs text-[var(--text-muted)] truncate" title={monoSpecLine}>
-            {monoSpecLine}
-          </p>
+          {/* 4. QC telemetry micro-pills (used) or 1-line Mono spec (new) */}
+          {usedTelemetry ? (
+            <div
+              className="flex flex-wrap items-center gap-1.5 font-mono tabular-nums text-[11px] leading-tight"
+              title={usedTelemetry.summaryTitle}
+            >
+              {usedTelemetry.timeSpy !== null && (
+                <span className="inline-flex items-center whitespace-nowrap rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[var(--text-muted)]">
+                  TS {formatTimeSpy(usedTelemetry.timeSpy)}
+                </span>
+              )}
+              {usedTelemetry.maxTemp !== null && (
+                <span className="inline-flex items-center whitespace-nowrap rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[var(--text-muted)]">
+                  {usedTelemetry.maxTemp}°C
+                </span>
+              )}
+              {usedTelemetry.timeSpy === null && usedTelemetry.maxTemp === null && (
+                <span className="inline-flex items-center whitespace-nowrap rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[var(--text-muted)]">
+                  Lab 32 จุด
+                </span>
+              )}
+              {usedTelemetry.passedLabel && (
+                <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[var(--grade-a)]/35 bg-[var(--grade-a-bg)] px-1.5 py-0.5 text-[var(--grade-a-text)]">
+                  <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{usedTelemetry.passedLabel}</span>
+                </span>
+              )}
+            </div>
+          ) : (
+            <p
+              className="font-mono tabular-nums text-xs text-[var(--text-muted)] truncate"
+              title={brandNewMonoSpec}
+            >
+              {brandNewMonoSpec}
+            </p>
+          )}
         </div>
 
         {/* 5. Price + Reference New Price + Secondary Add-to-Cart */}
         <div className="pt-3 border-t border-[var(--border)] space-y-2.5">
           <div className="flex items-baseline justify-between gap-2 flex-wrap">
-            <span className="font-mono text-lg font-bold text-[var(--price)]">
+            <span className="font-mono tabular-nums text-lg font-bold text-[var(--price)]">
               {formatTHB(product.sale_price)}
             </span>
             {product.compare_at_price && product.compare_at_price > product.sale_price && (
-              <span className="text-xs text-[var(--text-muted)] line-through font-mono">
+              <span className="text-xs text-[var(--text-muted)] line-through font-mono tabular-nums">
                 {t("ราคามือหนึ่ง", "New Ref.")} {formatTHB(product.compare_at_price)}
               </span>
             )}

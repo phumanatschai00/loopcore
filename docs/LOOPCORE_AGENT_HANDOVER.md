@@ -10,10 +10,11 @@
 **LOOPCORE** คือแพลตฟอร์ม E-Commerce และศูนย์บริการฮาร์ดแวร์คอมพิวเตอร์ครบวงจร (สินค้ามือหนึ่ง + มือสองคัดเกรด + จัดสเปค + เทิร์น/รับซื้อ + ซ่อม/เคลม) ภายใต้แนวคิด **"Dark, Restrained, Lab-Precision Data-First"** ที่เน้นความโปร่งใสของผลการทดสอบและสภาพสินค้า:
 
 1. **สินค้ามือหนึ่ง (Brand-New Retail):** อุปกรณ์ DIY (CPU, GPU, Mainboard, RAM, SSD, PSU, Case, Cooling) และ Gaming Gear / Monitor พร้อมสเปคทางการจากแบรนด์และรูปภาพพื้นหลังโปร่งใส
-2. **LOOP Certified (สินค้ามือสองคัดเกรด):** สินค้ามือสองที่ผ่านการทดสอบ **QC Lab 32 จุด** และ **Stress Test 24 ชม.** แบ่งเกรดโปร่งใส:
-   - **เกรด A:** ประกันร้าน **90 วัน**
-   - **เกรด B:** ประกันร้าน **60 วัน**
-   - **เกรด C / Clearance:** ประกันร้าน **30 วัน** (Clearance บังคับแสดงตำหนิรายชิ้นพร้อมรูปและให้ลูกค้ากดยอมรับก่อนสั่งซื้อ)
+2. **LOOP Certified (สินค้ามือสองคัดเกรด):** สินค้ามือสองที่ผ่านการทดสอบ **QC Lab 32 จุด** และ **Stress Test 24 ชม.** แบ่งเกรดโปร่งใส (อ้างอิง `src/lib/standards.ts`):
+   - **เกรด A:** ประกันร้าน **90 วัน** (สภาพ 95–100% • คืนสินค้าได้ใน 7 วัน)
+   - **เกรด B:** ประกันร้าน **60 วัน** (สภาพ 85–94% • คืนสินค้าได้ใน 7 วัน)
+   - **เกรด C:** ประกันร้าน **30 วัน** (สภาพ 75–84% • คืนสินค้าได้ใน 7 วัน)
+   - **Clearance:** **ไม่มีประกันร้าน (0 วัน)** • คืนสินค้าได้ใน 7 วันหากใช้งานไม่ได้ตามที่ระบุ (สภาพ `<75%` หรืออุปกรณ์ไม่ครบ • บังคับแสดงตำหนิรายชิ้นพร้อมรูปและให้ลูกค้ากดยอมรับก่อนสั่งซื้อ)
 3. **Smart PC Builder (`/pc-builder`):** ระบบจัดสเปคคอมพิวเตอร์ที่ตรวจความเข้ากันได้อัตโนมัติ (Socket, RAM DDR4/DDR5, กำลังวัตต์ PSU, ความยาว GPU, ความสูง Cooler, ขนาดเคส) + คำนวณค่าประกอบฟรีและวันจัดส่งจริง
 4. **Trade-in & Repair Center (`/trade-in`, `/services`):** ระบบประเมินราคารับซื้อ/เทิร์นแบบเห็นช่วงราคาก่อนแล้วยืนยันราคาหลังตรวจจริง พร้อมการยืนยันตัวตน KYC ตามกฎหมายค้าของเก่า และศูนย์แจ้งซ่อม/เคลม/ติดตามสถานะครบวงจร
 5. **Backoffice & RBAC 6 ระดับ (`/admin/*`):** ระบบหลังบ้านสำหรับจัดการสินค้า, คิว QC 32 จุด, คลัง & Serial Number, คำสั่งซื้อ & ตรวจสลิป, Trade-in & KYC, งานซ่อม/เคลม, ลูกค้า, โปรโมชั่น, CMS, รายงาน และตั้งค่าระบบ
@@ -95,15 +96,13 @@
 
 ### 4.1 อัตลักษณ์แบรนด์และธีมปัจจุบัน
 - **โลโก้:** **Option A3 — Monolith LC** (`src/components/brand/LoopcoreLogo.tsx`, `public/images/brand/*`)
-- **Gotcha สำคัญ (Source of Truth Conflict):**
-  - ในการพัฒนาล่าสุด มีการเปลี่ยนธีมหลักเป็น **Obsidian Monochrome + QC Green** ใน `src/app/globals.css` แล้ว:
+- **Single Source of Truth:** ไฟล์ `src/app/globals.css` คือแหล่งข้อมูลหลักของ Design Tokens ปัจจุบัน (**Obsidian Monochrome + QC Green**) และ `design-system/MASTER.md` ถูก sync ให้ตรงกันครบแล้ว:
     - `--bg: #07080A`, `--surface: #111318`, `--surface-elevated: #181B22`
     - `--border: #232732`, `--border-strong: #6B7280`
     - `--text: #F4F6F8`, `--text-muted: #9CA3AF`
     - `--primary: #F4F6F8`, `--primary-hover: #DDE2E9`, `--primary-foreground: #07080A`
     - `--ring: #22C55E`
     - 3-Tier Status Tokens: `--grade-a: #22C55E` (เขียว QC), `--grade-b: #3B82F6`, `--grade-c: #D4A12A`, `--clearance: #6B7280`, `--danger: #EF4444`
-  - **ข้อควรระวัง:** ไฟล์ `design-system/MASTER.md` ยังมีตารางสี Navy/Orange รุ่นเก่า (`#0B1220` / `#FF6A1A`) ค้างอยู่ **ห้ามย้อนกลับไปใช้สี Navy/Orange** ให้ยึดค่าสีจาก `src/app/globals.css` เป็นหลัก และอัปเดต `MASTER.md` ให้ตรงกันใน Phase ถัดไป
 
 ### 4.2 กฎ Typography, WCAG 2.2 AA, Motion และข้อห้ามเด็ดขาด
 กฎเชิงโครงสร้างใน `design-system/MASTER.md` ยังมีผลบังคับใช้ทุกประการ:
@@ -209,7 +208,7 @@
 ## บทที่ 8: แนวทางการพัฒนาต่อและแผนงานคงค้าง (Continuation Roadmap)
 
 ### ระยะ A — งานวิศวกรรมและเชื่อมต่อระบบ (AI Agent ดำเนินการต่อได้ทันที)
-1. **Sync `design-system/MASTER.md`:** อัปเดตตาราง Design Tokens ใน `design-system/MASTER.md` จากชุดสี Navy/Orange เก่า ให้ตรงกับ **Obsidian Monochrome + QC Green** ใน `src/app/globals.css` เพื่อขจัดความสับสนระหว่างไฟล์
+1. ~~**Sync `design-system/MASTER.md`:**~~ *(ดำเนินการเสร็จแล้ว — `design-system/MASTER.md` ตรงกับ **Obsidian Monochrome + QC Green** ใน `src/app/globals.css` แล้ว)*
 2. **เชื่อมต่อ Payment Gateway จริง:** รองรับการชำระผ่านบัตรเครดิต/เดบิต (3DS/OTP) และผ่อนชำระ 0% ผ่าน Gateway จริง พร้อม Webhook verification (ตรวจ signature + idempotency + บันทึก `audit_logs` โดยไม่เก็บเลขบัตรเต็ม)
 3. **เชื่อมต่อ SMS OTP Provider จริง:** เชื่อม `SMS_PROVIDER_URL` และ `SMS_PROVIDER_API_KEY` สำหรับ `/api/auth/otp/request` และ `/api/auth/otp/verify` เพื่อเลิกใช้โหมด localhost sandbox บน Production
 4. **ทดสอบ LINE / Google OAuth จริง:** ตั้งค่า Callback URL กับ Provider จริง ทดสอบการล็อกอินบน Staging/Production ให้ผ่านก่อนเปิด `ENABLE_OAUTH_LOGIN=true` และ `NEXT_PUBLIC_ENABLE_OAUTH_LOGIN=true`

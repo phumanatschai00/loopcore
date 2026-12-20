@@ -109,14 +109,15 @@ export function CertifiedClient({
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2">
               <button
                 type="button"
+                aria-pressed={filters.grade === "all"}
                 onClick={() => selectGrade("all")}
-                className={`loop-press p-3 rounded-[var(--radius-card)] text-left border cursor-pointer ${
+                className={`loop-press p-3 rounded-[var(--radius-card)] text-left border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
                   filters.grade === "all"
-                    ? "bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
-                    : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)]"
+                    ? "bg-[var(--surface-elevated)] border-[var(--ring)] ring-1 ring-[var(--ring)]/40 text-[var(--text)]"
+                    : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--text-muted)] hover:text-[var(--text)]"
                 }`}
               >
-                <div className="text-sm font-semibold">ทุกเกรด</div>
+                <div className="text-sm font-semibold">ทั้งหมด</div>
                 <div className="text-[11px] text-[var(--text-muted)] mt-0.5">ผ่าน Lab 32 จุด</div>
               </button>
               {(["A", "B", "C", "Clearance"] as ProductGrade[]).map((gKey) => {
@@ -126,11 +127,12 @@ export function CertifiedClient({
                   <button
                     key={gKey}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => selectGrade(gKey)}
-                    className={`loop-press p-3 rounded-[var(--radius-card)] text-left border cursor-pointer ${
+                    className={`loop-press p-3 rounded-[var(--radius-card)] text-left border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
                       active
-                        ? "bg-[var(--surface-elevated)] border-[var(--border-strong)] text-[var(--text)]"
-                        : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--text-muted)]"
+                        ? "bg-[var(--surface-elevated)] border-[var(--ring)] ring-1 ring-[var(--ring)]/40 text-[var(--text)]"
+                        : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--text-muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     <div className="text-sm font-semibold">{spec.shortLabelTh}</div>
@@ -185,6 +187,7 @@ export function CertifiedClient({
             categories={categories}
             facets={facets}
             hideConditionTabs
+            hideGradeFilter
           />
         </aside>
 
